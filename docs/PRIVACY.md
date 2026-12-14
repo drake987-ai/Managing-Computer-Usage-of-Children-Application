@@ -147,6 +147,10 @@
 | `web_session.expires_at` | Hết hạn 12 giờ | Như trên | Hệ thống |
 | `web_session.revoked_at` | Đăng xuất / bị hủy | Như trên | Hệ thống |
 
+Vai trò **admin** (F5-6) không lưu trong cơ sở dữ liệu: là danh sách email phụ huynh trong biến
+môi trường `OGK_ADMIN_EMAILS` trên server. Admin chỉ làm được việc hệ thống (vd bảng phân loại
+tên miền); admin **không** xem được dữ liệu của gia đình khác.
+
 ### 3.12 `category` — bảng phân loại tên miền (F2-4)
 Không chứa dữ liệu cá nhân.
 
