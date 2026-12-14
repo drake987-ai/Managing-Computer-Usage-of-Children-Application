@@ -1,0 +1,22 @@
+[project]
+name = "openguard-kids"
+version = "0.1.0"
+description = "OpenGuard Kids — công cụ đồng hành giúp phụ huynh quản lý việc dùng máy tính của trẻ"
+requires-python = ">=3.11"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = [".claude", "server/alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = [
+    "S101", # assert is fine in tests
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"] # dummy passwords in test data
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "engine", "sync", "dns_proxy", "enforcer", "service", "storage", "tray_ui", "winapi"]

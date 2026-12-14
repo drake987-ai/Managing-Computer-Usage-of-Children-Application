@@ -1,0 +1,177 @@
+# OpenGuard Kids — Dữ liệu được lưu và lý do (bản nháp)
+
+> Áp dụng F3-5 và NT2 (tối thiểu dữ liệu). Bảng dưới liệt kê **mọi cột** trong cơ sở dữ liệu server
+> (`server/app/db/models.py`). Trường nào không giải thích được mục đích thì phải bỏ khỏi lược đồ.
+> Thêm hay đổi cột ⇒ sửa file này trong **cùng commit** (test `tests/unit/test_privacy_doc.py` sẽ báo lỗi nếu thiếu).
+
+## 1. Những gì OpenGuard Kids **không bao giờ** thu thập
+- Nội dung tin nhắn, email, tài liệu; nội dung gõ phím; ảnh chụp màn hình (CAM1).
+- URL đầy đủ, đường dẫn trang, tham số tìm kiếm; tiêu đề cửa sổ (NT2).
+- Họ tên thật, ngày sinh, ảnh, vị trí của trẻ — chỉ có **biệt danh** (mã hóa) và **nhóm tuổi**.
+- Không gửi dữ liệu cho bên thứ ba (CAM3). Ngoại lệ kỹ thuật duy nhất: truy vấn DNS được chuyển tiếp tới máy chủ DNS gốc để phân giải tên miền.
+
+## 2. Quy ước
+- **Thời hạn**: "90 ngày" = tác vụ dọn dữ liệu tự động xóa bản ghi cũ hơn 90 ngày (F3-4, `OGK_RETENTION_DAYS`).
+  "Theo tài khoản" = còn khi tài khoản/trẻ/thiết bị còn; bị xóa theo (xóa dây chuyền) khi phụ huynh xóa.
+  Nút **"Xóa toàn bộ dữ liệu của con tôi"** xóa ngay mọi dòng gắn với trẻ đó trên server và bộ đệm trên máy trẻ.
+- **Ai xem**: *PH* = phụ huynh sở hữu (qua dashboard), *Trẻ* = trẻ (màn hình "child-view"/tray, NT5),
+  *Hệ thống* = chỉ mã server dùng nội bộ, không hiển thị.
+- Mọi thời gian lưu ở **UTC**.
+
+## 3. Bảng dữ liệu server
+
+### 3.1 `parent` — tài khoản phụ huynh
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `parent.id` | Khóa nội bộ | Theo tài khoản | Hệ thống |
+| `parent.email` | Tên đăng nhập | Theo tài khoản | PH |
+| `parent.password_hash` | Xác thực; chỉ lưu băm argon2id, không lưu mật khẩu (F5-1) | Theo tài khoản | Hệ thống |
+| `parent.display_name` | Tên hiển thị cho trẻ biết **ai đặt luật** (NT4), vd "Mẹ Lan" | Theo tài khoản | PH, Trẻ |
+| `parent.totp_secret_enc` | Xác thực 2 lớp TOTP (tùy chọn, F5-1); mã hóa AES-GCM (F5-5) | Theo tài khoản | Hệ thống |
+| `parent.failed_logins` | Đếm số lần sai mật khẩu để khóa tạm (F5-1) | Đặt lại khi đăng nhập đúng | Hệ thống |
+| `parent.locked_until` | Thời điểm hết khóa tạm 15 phút (F5-1) | Đến khi hết khóa | Hệ thống |
+| `parent.created_at` | Ngày tạo tài khoản | Theo tài khoản | PH |
+
+### 3.2 `child` — hồ sơ trẻ
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `child.id` | Khóa nội bộ | Theo tài khoản | Hệ thống |
+| `child.parent_id` | Gắn trẻ với phụ huynh sở hữu (phân quyền, F5-6) | Theo tài khoản | Hệ thống |
+| `child.nickname_enc` | Biệt danh để phụ huynh phân biệt các con; mã hóa AES-GCM (F5-5), không dùng họ tên thật | Theo tài khoản | PH, Trẻ |
+| `child.age_band` | Nhóm tuổi (`6-11`, `12-15`, `16-17`) để chọn chính sách mặc định (F2-4); không lưu ngày sinh | Theo tài khoản | PH, Trẻ |
+| `child.created_at` | Ngày tạo hồ sơ | Theo tài khoản | PH |
+
+### 3.3 `device` — máy tính của trẻ đã ghép đôi
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `device.id` | Mã thiết bị ngẫu nhiên (UUID) | Theo thiết bị | PH |
+| `device.child_id` | Máy này thuộc trẻ nào | Theo thiết bị | Hệ thống |
+| `device.label` | Tên do phụ huynh đặt, vd "Máy học của Bin" | Theo thiết bị | PH, Trẻ |
+| `device.fingerprint_hash` | Băm SHA-256 của định danh máy + muối: phát hiện token bị chép sang máy khác (P-1). Không đọc được định danh gốc | Theo thiết bị | Hệ thống |
+| `device.refresh_hash` | Băm của refresh token hiện hành; không lưu token gốc (F5-4, F5-5) | Đến khi xoay vòng/thu hồi | Hệ thống |
+| `device.revoked_at` | Thời điểm phụ huynh gỡ thiết bị → mọi token mất hiệu lực (F5-4) | Theo thiết bị | PH |
+| `device.last_seen_at` | Lần cuối máy liên lạc server — cho phụ huynh biết agent còn chạy | Theo thiết bị | PH, Trẻ |
+| `device.last_policy_version` | Phiên bản luật máy đang áp dụng — phát hiện máy chưa nhận luật mới | Theo thiết bị | PH, Trẻ |
+| `device.created_at` | Ngày ghép đôi | Theo thiết bị | PH, Trẻ |
+
+### 3.4 `enroll_code` — mã ghép đôi (điểm ghi nhận đồng ý, P-1)
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `enroll_code.code_hash` | Băm HMAC-SHA256 của mã 8 ký tự; không lưu mã gốc | Hết hạn sau 10 phút, dọn theo chu kỳ 90 ngày | Hệ thống |
+| `enroll_code.parent_id` | Phụ huynh tạo mã (người đồng ý) | Như trên | Hệ thống |
+| `enroll_code.child_id` | Mã dùng cho hồ sơ trẻ nào | Như trên | Hệ thống |
+| `enroll_code.expires_at` | Hạn dùng 10 phút | Như trên | PH |
+| `enroll_code.used_at` | Đảm bảo mã chỉ dùng 1 lần | Như trên | Hệ thống |
+| `enroll_code.created_at` | Thời điểm tạo mã | Như trên | Hệ thống |
+
+### 3.5 `token_revocation` — token thiết bị đã bị thu hồi
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `token_revocation.jti` | Mã định danh token bị thu hồi — từ chối nếu dùng lại (F5-4) | Đến khi token đó hết hạn | Hệ thống |
+| `token_revocation.device_id` | Token của thiết bị nào | Như trên | Hệ thống |
+| `token_revocation.revoked_at` | Thời điểm thu hồi | Như trên | Hệ thống |
+
+### 3.6 `policy` — luật do phụ huynh đặt (bất biến, F4-3)
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `policy.id` | Khóa nội bộ, cũng là `policy_id` trong sự kiện | Theo trẻ | Hệ thống |
+| `policy.child_id` | Luật áp cho trẻ nào | Theo trẻ | Hệ thống |
+| `policy.version` | Số phiên bản tăng dần; agent từ chối bản cũ hơn (F4-3) | Theo trẻ | PH, Trẻ |
+| `policy.body_json` | Nội dung luật: giờ dùng, lịch, app/tên miền bị chặn, lý do chặn | Theo trẻ | PH, Trẻ |
+| `policy.signature` | Chữ ký Ed25519 để agent phát hiện luật bị sửa trái phép (D-003) | Theo trẻ | Hệ thống |
+| `policy.created_by` | Ai đặt luật — hiện cho trẻ cùng lý do chặn (NT4) | Theo trẻ | PH, Trẻ |
+| `policy.created_at` | Thời điểm đặt luật | Theo trẻ | PH, Trẻ |
+
+### 3.7 `event` — sự kiện sử dụng (đúng lược đồ F3-1)
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `event.id` | Khóa nội bộ | 90 ngày | Hệ thống |
+| `event.ts` | Thời điểm xảy ra — vẽ biểu đồ ngày/tuần (F3-2) | 90 ngày | PH, Trẻ |
+| `event.device_id` | Máy phát sinh sự kiện | 90 ngày | PH, Trẻ |
+| `event.child_id` | Sự kiện của trẻ nào | 90 ngày | PH, Trẻ |
+| `event.type` | Một trong 9 loại cố định của F3-1 (mở/đóng app, truy vấn tên miền, bị chặn, cảnh báo, khóa…) | 90 ngày | PH, Trẻ |
+| `event.subject` | **Tên ứng dụng** hoặc **tên miền cấp hai** (vd `example.com`), **không bao giờ** là URL | 90 ngày | PH, Trẻ |
+| `event.duration_sec` | Thời lượng sử dụng (giây) | 90 ngày | PH, Trẻ |
+| `event.policy_id` | Luật nào đang áp dụng khi xảy ra — giải thích vì sao bị chặn (NT4) | 90 ngày | PH, Trẻ |
+| `event.idempotency_key` | **Cột kỹ thuật**: UUID ngẫu nhiên do agent sinh, giúp gửi lại sau khi mất mạng mà không bị trùng (P-4). Không mang thông tin về trẻ | 90 ngày | Hệ thống |
+
+### 3.8 `child_request` — yêu cầu của trẻ (NT3)
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `child_request.id` | Khóa nội bộ | 90 ngày | Hệ thống |
+| `child_request.child_id` | Yêu cầu của trẻ nào | 90 ngày | PH, Trẻ |
+| `child_request.device_id` | Gửi từ máy nào (để cộng giờ đúng máy) | 90 ngày | PH |
+| `child_request.kind` | Loại: xin thêm giờ / báo chặn nhầm | 90 ngày | PH, Trẻ |
+| `child_request.subject` | App hoặc tên miền cấp hai bị chặn nhầm (không phải URL) | 90 ngày | PH, Trẻ |
+| `child_request.reason_code` | Lý do chọn sẵn (`homework`, `almost_done`, `wrong_block`, `other`) — **không có ô chữ tự do** (D-007) | 90 ngày | PH, Trẻ |
+| `child_request.status` | Đang chờ / đồng ý / từ chối — mọi yêu cầu đều có phản hồi (NT3) | 90 ngày | PH, Trẻ |
+| `child_request.response` | Lời nhắn phụ huynh trả lời trẻ (≤280 ký tự) | 90 ngày | PH, Trẻ |
+| `child_request.created_at` | Thời điểm gửi | 90 ngày | PH, Trẻ |
+| `child_request.responded_at` | Thời điểm phụ huynh trả lời | 90 ngày | PH, Trẻ |
+
+### 3.9 `command` — lệnh gửi xuống máy trẻ
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `command.id` | Khóa nội bộ, dùng để xác nhận đã nhận (ack) | 90 ngày | Hệ thống |
+| `command.device_id` | Lệnh cho máy nào | 90 ngày | Hệ thống |
+| `command.type` | Khóa ngay / mở khóa / cộng giờ / xóa dữ liệu / có luật mới / đã trả lời yêu cầu | 90 ngày | PH |
+| `command.args_json` | Tham số lệnh, vd số phút cộng thêm | 90 ngày | PH |
+| `command.created_at` | Thời điểm tạo lệnh | 90 ngày | PH |
+| `command.delivered_at` | Đã gửi xuống máy | 90 ngày | PH |
+| `command.acked_at` | Máy xác nhận đã thực hiện | 90 ngày | PH |
+
+### 3.10 `audit_log` — nhật ký thay đổi (F4-4, NT5)
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `audit_log.id` | Khóa nội bộ | 90 ngày | Hệ thống |
+| `audit_log.ts` | Lúc nào | 90 ngày | PH, Trẻ |
+| `audit_log.actor_type` | Ai thực hiện: phụ huynh / thiết bị / hệ thống | 90 ngày | PH, Trẻ |
+| `audit_log.actor_id` | Mã của người/thiết bị thực hiện | 90 ngày | PH, Trẻ |
+| `audit_log.ip` | Thực hiện từ IP nào — F4-4 yêu cầu; chỉ IP của phiên phụ huynh/thiết bị | 90 ngày | PH |
+| `audit_log.action` | Hành động, vd `policy.create`, `enroll_code.create` (= bằng chứng đồng ý), `device.clock_tamper` (D-005) | 90 ngày | PH, Trẻ |
+| `audit_log.target_type` | Loại đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
+| `audit_log.target_id` | Đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
+| `audit_log.old_json` | Giá trị cũ — **không bao giờ** chứa mật khẩu, băm, token hay khóa | 90 ngày | PH, Trẻ |
+| `audit_log.new_json` | Giá trị mới — cùng ràng buộc như trên | 90 ngày | PH, Trẻ |
+| `audit_log.child_id` | Thay đổi liên quan trẻ nào (để trẻ xem được). Không phải khóa ngoại: dòng "đã xóa dữ liệu của trẻ" phải còn lại làm bằng chứng sau khi xóa | 90 ngày | PH, Trẻ |
+
+### 3.11 `web_session` — phiên đăng nhập dashboard (F5-2)
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `web_session.id_hash` | Băm của cookie phiên; không lưu giá trị cookie | 12 giờ hoặc đến khi đăng xuất | Hệ thống |
+| `web_session.role` | `parent` hoặc `child_view` — quyết định được xem gì | Như trên | Hệ thống |
+| `web_session.parent_id` | Phiên của phụ huynh nào | Như trên | Hệ thống |
+| `web_session.child_id` | Phiên xem của trẻ nào | Như trên | Hệ thống |
+| `web_session.csrf_token` | Chống giả mạo yêu cầu (CSRF) | Như trên | Hệ thống |
+| `web_session.created_at` | Lúc đăng nhập | Như trên | Hệ thống |
+| `web_session.expires_at` | Hết hạn 12 giờ | Như trên | Hệ thống |
+| `web_session.revoked_at` | Đăng xuất / bị hủy | Như trên | Hệ thống |
+
+### 3.12 `category` — bảng phân loại tên miền (F2-4)
+Không chứa dữ liệu cá nhân.
+
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `category.domain` | Tên miền cấp hai | Lâu dài | PH |
+| `category.category` | Một trong 6 nhóm (giáo dục, giải trí, mạng xã hội, trò chơi, không phù hợp lứa tuổi, chưa phân loại) | Lâu dài | PH, Trẻ |
+| `category.source` | Nguồn phân loại (vd `manual`) để biết mục nào do nhóm tự gán | Lâu dài | PH |
+
+## 4. Dữ liệu trên máy trẻ (agent — dự kiến, sẽ hoàn thiện ở P2)
+`%ProgramData%\OpenGuardKids\agent.db`, chỉ SYSTEM/Administrators ghi được:
+- `policy_cache` — bản luật đã kiểm chữ ký (để vẫn áp dụng khi mất mạng).
+- `event_queue` — sự kiện chờ gửi (cùng trường F3-1), xóa sau khi server nhận.
+- `counters` — số giây đã dùng trong ngày theo nhóm, để tính hạn mức.
+- `time_anchor` — mốc giờ server, chống lùi đồng hồ (M6).
+Lệnh "Xóa toàn bộ dữ liệu" xóa cả các bảng này.
+
+## 5. Phiên bản cho em đọc (nháp)
+> **Ứng dụng này ghi nhận gì về em?**
+> - Em mở **ứng dụng nào** và dùng **bao lâu**.
+> - Em vào **trang web nào** — chỉ tên trang, ví dụ `example.com`, không ghi em xem gì trong đó.
+> - Khi nào máy bị khóa hoặc một trang bị chặn, và **vì sao**.
+> - Những lần em xin thêm giờ và câu trả lời của bố mẹ.
+>
+> **Ứng dụng KHÔNG bao giờ:** đọc tin nhắn của em, ghi lại những gì em gõ, hay chụp màn hình của em.
+>
+> Em xem được đúng những gì bố mẹ xem, và xem được cả lúc nào bố mẹ đổi luật.
+> Dữ liệu tự xóa sau 90 ngày.
