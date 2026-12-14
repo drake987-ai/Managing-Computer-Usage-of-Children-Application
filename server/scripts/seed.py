@@ -14,9 +14,10 @@ No secret is hardcoded (F5-5): the demo password comes from ``--password``,
 ``OGK_SEED_PASSWORD`` or is generated randomly and printed once. Refuses to run when
 ``OGK_ENV=production``.
 
-The small crypto helpers below are interim: P1-T1 (``core/security.py``), P1-T5
-(enrollment), P1-T6 (policy signing) and P1-T10 (``core/crypto.py``) will provide the
-canonical implementations; this script must then switch to them.
+Password hashing comes from ``app.core.security`` (P1-T1). The remaining crypto helpers
+below are interim: P1-T5 (enrollment), P1-T6 (policy signing) and P1-T10
+(``core/crypto.py``) will provide the canonical implementations; this script must then
+switch to them.
 """
 
 from __future__ import annotations
@@ -41,11 +42,11 @@ if str(SERVER_DIR) not in sys.path:  # allow `python server/scripts/seed.py`
 from cryptography.hazmat.primitives import serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: E402
-from passlib.hash import argon2  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.core.config import Settings, decode_b64_key  # noqa: E402
+from app.core.security import MIN_PASSWORD_LEN, hash_password  # noqa: E402
 from app.db.base import utcnow  # noqa: E402
 from app.db.models import AuditLog, Child, EnrollCode, Parent, Policy  # noqa: E402
 from app.db.session import make_engine, make_session_factory  # noqa: E402
@@ -58,14 +59,9 @@ DEFAULT_POLICY_PATH = SERVER_DIR / "app" / "data" / "default_policy_6_11.json"
 ENROLL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I (P-1)
 ENROLL_CODE_LEN = 8
 ENROLL_TTL = timedelta(minutes=10)
-MIN_PASSWORD_LEN = 10  # F5-1
 
 
 # --- interim helpers (to be replaced by core/* in P1) ---------------------------------
-
-
-def hash_password(password: str) -> str:
-    return argon2.using(type="ID").hash(password)
 
 
 def encrypt_field(key: bytes, plaintext: str) -> bytes:
