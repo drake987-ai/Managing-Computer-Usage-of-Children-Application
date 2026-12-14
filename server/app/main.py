@@ -9,7 +9,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app.api import auth
 from app.core.config import Settings, get_settings
+from app.core.csrf import CSRFMiddleware
 from app.db.session import make_engine, make_session_factory
 
 APP_VERSION = "0.1.0"
@@ -39,6 +41,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.env == "development" else None,
     )
     app.state.settings = settings
+    # CSRF on every POST/PUT/PATCH/DELETE outside the bearer-token agent API (F5-2).
+    app.add_middleware(CSRFMiddleware)
+    app.include_router(auth.router)
 
     @app.get("/healthz", include_in_schema=False)
     def healthz(request: Request) -> JSONResponse:
