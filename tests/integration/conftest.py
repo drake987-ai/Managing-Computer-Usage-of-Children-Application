@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -27,6 +29,8 @@ def api_settings(tmp_path: Path) -> Settings:
         _env_file=None,
         env="development",
         db_url=f"sqlite:///{(tmp_path / 'api.db').as_posix()}",
+        aes_key=base64.urlsafe_b64encode(os.urandom(32)).decode(),
+        hmac_secret=base64.urlsafe_b64encode(os.urandom(32)).decode(),
     )
 
 
