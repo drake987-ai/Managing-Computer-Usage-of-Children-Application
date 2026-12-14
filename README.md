@@ -38,4 +38,22 @@ pip install -r agent\requirements.txt
 
 ## 4. Tài khoản Demo & Hướng dẫn cài đặt 15 phút
 
-*(Sẽ bổ sung chi tiết khi hoàn thiện `/server` và `/agent`.)*
+### Tài khoản demo (dữ liệu mẫu)
+Chạy ở thư mục gốc repo (dùng venv server):
+```powershell
+C:\venvs\ogk-server\Scripts\python.exe server\scripts\gen_secrets.py        # tạo .env + khóa ký policy (1 lần)
+C:\venvs\ogk-server\Scripts\python.exe -m alembic -c server\alembic.ini upgrade head
+C:\venvs\ogk-server\Scripts\python.exe server\scripts\seed.py --password "<mật khẩu ≥10 ký tự>"
+```
+
+| Mục | Giá trị |
+|---|---|
+| Phụ huynh demo | `me.lan@demo.example` — tên hiển thị "Mẹ Lan" |
+| Mật khẩu | giá trị `--password` (hoặc `OGK_SEED_PASSWORD`); bỏ trống → sinh ngẫu nhiên và in ra **một lần** |
+| Trẻ | "Bin" và "Na", nhóm tuổi 6–11, mỗi trẻ có policy mặc định v1 (đã ký Ed25519) |
+| Mã ghép thiết bị | 8 ký tự, in ra khi chạy seed, hạn 10 phút, dùng 1 lần — chạy lại `seed.py` để lấy mã mới |
+
+Seed chạy lại nhiều lần được (không tạo trùng), và từ chối chạy khi `OGK_ENV=production`.
+Không có mật khẩu nào được ghi sẵn trong mã nguồn (F5-5).
+
+*(Hướng dẫn cài agent 15 phút sẽ bổ sung khi hoàn thiện `/agent`.)*

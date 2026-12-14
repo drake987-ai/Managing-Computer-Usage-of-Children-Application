@@ -82,7 +82,16 @@ def generate(root: Path, force: bool = False) -> Path:
     return env_path
 
 
+def _utf8_console() -> None:
+    """Vietnamese output must not crash on a cp1252 Windows console or pipe."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_console()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--force", action="store_true", help="ghi đè .env và khóa hiện có")
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help="thư mục chứa .env")
