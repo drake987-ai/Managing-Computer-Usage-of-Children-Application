@@ -103,6 +103,12 @@ class Settings(BaseSettings):
             raise RuntimeError("OGK_AES_KEY chưa được cấu hình (chạy gen_secrets.py)")
         return decode_b64_key(self.aes_key.get_secret_value())
 
+    @property
+    def hmac_key_bytes(self) -> bytes:
+        if self.hmac_secret is None:
+            raise RuntimeError("OGK_HMAC_SECRET chưa được cấu hình (chạy gen_secrets.py)")
+        return decode_b64_key(self.hmac_secret.get_secret_value())
+
 
 @lru_cache
 def get_settings() -> Settings:

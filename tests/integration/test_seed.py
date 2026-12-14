@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, decode_b64_key
+from app.core.crypto import NICKNAME, FieldCipher, keyed_hash
 from app.db.models import AuditLog, Child, EnrollCode, Parent, Policy
 from app.db.session import make_engine, make_session_factory
 from server.scripts import gen_secrets, seed
@@ -72,11 +73,11 @@ def test_seed_creates_demo_dataset(session: Session, settings: Settings) -> None
 def test_child_nickname_is_encrypted(session: Session, settings: Settings) -> None:
     """F5-5: biệt danh trẻ lưu mã hóa AES-GCM, không ở dạng rõ."""
     seed.seed(session, settings, PASSWORD)
-    key = settings.aes_key_bytes
+    cipher = FieldCipher.from_settings(settings)
     names = set()
     for child in session.scalars(select(Child)):
-        assert b"Bin" not in child.nickname_enc and len(child.nickname_enc) >= 12 + 16
-        names.add(seed.decrypt_field(key, child.nickname_enc))
+        assert b"Bin" not in child.nickname_enc and len(child.nickname_enc) >= 1 + 12 + 16
+        names.add(cipher.decrypt(child.nickname_enc, NICKNAME))
     assert names == {"Bin", "Na"}
 
 
@@ -123,7 +124,7 @@ def test_enroll_code_is_hashed_one_time_and_audited(session: Session, settings: 
     assert row.code_hash != code and code not in row.code_hash
     assert settings.hmac_secret is not None
     hmac_key = decode_b64_key(settings.hmac_secret.get_secret_value())
-    assert row.code_hash == seed.hash_enroll_code(hmac_key, code)
+    assert row.code_hash == keyed_hash(hmac_key, code)
     assert row.used_at is None
     ttl = row.expires_at - row.created_at
     assert abs(ttl.total_seconds() - 600) < 5
