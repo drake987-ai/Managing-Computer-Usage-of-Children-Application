@@ -1,0 +1,97 @@
+"""Unit tests for Tray UI state models, MockServiceClient, and mascot assets."""
+
+from __future__ import annotations
+
+from tray_ui.ipc_client import MockServiceClient
+from tray_ui.models import (
+    DailyStat,
+    WarningStage,
+    compute_streak,
+    compute_warning_stage,
+    format_duration_mmss,
+    format_minutes_vi,
+    summarize_period,
+)
+from tray_ui.theme import ASSETS_DIR, MASCOT_BASE_PATH, TRAY_ICO_PATH, TRAY_ICON_PATH
+
+
+def test_mascot_and_tray_assets_exist() -> None:
+    assert ASSETS_DIR.is_dir()
+    assert MASCOT_BASE_PATH.is_file()
+    assert TRAY_ICON_PATH.is_file()
+    assert TRAY_ICO_PATH.is_file()
+
+
+def test_compute_warning_stage_transitions() -> None:
+    assert compute_warning_stage(900, 60, False) == WarningStage.NONE
+    assert compute_warning_stage(600, 60, False) == WarningStage.MIN_10
+    assert compute_warning_stage(300, 60, False) == WarningStage.MIN_5
+    assert compute_warning_stage(60, 60, False) == WarningStage.MIN_1
+    assert compute_warning_stage(0, 45, False) == WarningStage.GRACE_60S
+    assert compute_warning_stage(0, 0, False) == WarningStage.LOCKED
+    assert compute_warning_stage(500, 60, True) == WarningStage.LOCKED
+
+
+def test_streak_and_period_summary() -> None:
+    history = [
+        DailyStat("2026-12-10", "T5", 40, 100, 0, 90),  # over
+        DailyStat("2026-12-11", "T6", 50, 60, 10, 90),  # ok
+        DailyStat("2026-12-12", "T7", 30, 80, 20, 120),  # ok
+        DailyStat("2026-12-13", "CN", 45, 70, 10, 120),  # ok
+    ]
+    assert compute_streak(history) == 3
+
+    summary = summarize_period(history, days=3)
+    assert summary["days"] == 3
+    assert summary["study_min"] == 125
+    assert summary["entertainment_min"] == 210
+    assert summary["other_min"] == 40
+    assert summary["on_target_days"] == 3
+
+
+def test_formatting_helpers() -> None:
+    assert format_duration_mmss(305) == "05:05"
+    assert format_duration_mmss(3900) == "1g 05p"
+    assert format_minutes_vi(90) == "1 giờ 30 phút"
+    assert format_minutes_vi(45) == "45 phút"
+
+
+def test_mock_service_requests_and_demo_events() -> None:
+    client = MockServiceClient(initial_remaining_sec=2500)
+    snap = client.get_snapshot()
+    assert len(snap.today_schedule_slots) == 48
+    assert len(snap.daily_history) == 30
+    assert any(res.value == "111" for res in snap.emergency_resources)
+
+    req = client.submit_more_time("homework", "Còn 1 bài Toán", 15)
+    assert req.kind == "more_time"
+    assert req.status == "pending"
+
+    client.trigger_demo_event("approve_15m")
+    after_approve = client.get_snapshot()
+    assert after_approve.bonus_min == 15
+    assert any(r.id == req.id and r.status == "approved" for r in after_approve.requests)
+
+    client.trigger_demo_event("block_app")
+    assert client.get_snapshot().latest_block is not None
+    client.dismiss_block_notice()
+    assert client.get_snapshot().latest_block is None
+
+    client.trigger_demo_event("lock_schedule")
+    assert client.get_snapshot().is_locked is True
+    client.trigger_demo_event("reset_day")
+    assert client.get_snapshot().is_locked is False
+
+
+def test_legitimate_uninstall_validation() -> None:
+    demo_pw = "MeLan@Test2026!"
+    client = MockServiceClient(uninstall_secret=demo_pw)
+    ok_short, _ = client.request_uninstall("123")
+    assert ok_short is False
+
+    ok_wrong, _ = client.request_uninstall("wrong-password-123")
+    assert ok_wrong is False
+
+    ok_valid, msg = client.request_uninstall(demo_pw)
+    assert ok_valid is True
+    assert "nhật ký" in msg.lower()
