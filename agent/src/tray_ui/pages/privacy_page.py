@@ -1,0 +1,169 @@
+"""Tab 4 (Transparency & Rule Audit): NT1 elementary-friendly explanation + NT5 audit log."""
+
+from __future__ import annotations
+
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QVBoxLayout,
+    QWidget,
+)
+
+from tray_ui.models import AgentSnapshot, MascotMood
+from tray_ui.theme import PALETTE
+from tray_ui.widgets.mascot import MascotWidget
+
+
+class PrivacyPage(QWidget):
+    """NT1 ('Ứng dụng này ghi nhận gì về em') & NT5 (Parent rule-change log)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._compact = False
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(16)
+
+        # Header banner
+        banner = QFrame()
+        banner.setProperty("class", "FlatCard")
+        b_lay = QHBoxLayout(banner)
+        b_lay.setContentsMargins(22, 18, 22, 18)
+        b_lay.setSpacing(18)
+        b_lay.addWidget(MascotWidget(MascotMood.STUDY, size=108))
+
+        text_col = QVBoxLayout()
+        text_col.setSpacing(6)
+        title = QLabel("Ứng dụng này ghi nhận gì về em?")
+        title.setStyleSheet("font-size: 20px; font-weight: 800;")
+        desc = QLabel(
+            "OpenGuard Kids là bạn đồng hành cùng em và ba mẹ — không phải phần mềm theo dõi lén. "
+            "Mọi dữ liệu chỉ được giữ tối đa 90 ngày và ba mẹ có thể xóa sạch bất cứ lúc nào."
+        )
+        desc.setWordWrap(True)
+        desc.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 13px;")
+        text_col.addWidget(title)
+        text_col.addWidget(desc)
+        b_lay.addLayout(text_col, 1)
+        root.addWidget(banner)
+
+        # Two side-by-side transparency cards (NT1 + NT2)
+        self._cols_grid = QGridLayout()
+        self._cols_grid.setSpacing(16)
+
+        self._yes_card = QFrame()
+        self._yes_card.setProperty("class", "SoftGreenCard")
+        y_lay = QVBoxLayout(self._yes_card)
+        y_lay.setContentsMargins(20, 18, 20, 18)
+        y_lay.setSpacing(8)
+        y_title = QLabel("✓ Những gì ứng dụng CÓ ghi nhận")
+        y_title.setStyleSheet(
+            f"font-size: 15px; font-weight: 800; color: {PALETTE['accent_green']};"
+        )
+        y_lay.addWidget(y_title)
+        for line in (
+            "• Tên ứng dụng em đã mở (ví dụ: Word, Scratch).",
+            "• Tên trang web chính (ví dụ: vio.edu.vn) để lọc trang không phù hợp lứa tuổi.",
+            "• Thời gian em dùng máy bao lâu trong ngày để tính giờ nghỉ mắt và hạn mức.",
+            "• Lịch sử khi có trang bị chặn hoặc khi em bấm gửi 'Xin thêm giờ'.",
+        ):
+            lbl = QLabel(line)
+            lbl.setWordWrap(True)
+            y_lay.addWidget(lbl)
+        y_lay.addStretch()
+
+        self._no_card = QFrame()
+        self._no_card.setProperty("class", "SoftRoseCard")
+        n_lay = QVBoxLayout(self._no_card)
+        n_lay.setContentsMargins(20, 18, 20, 18)
+        n_lay.setSpacing(8)
+        n_title = QLabel("✕ Những gì ứng dụng KHÔNG BAO GIỜ xem")
+        n_title.setStyleSheet(
+            f"font-size: 15px; font-weight: 800; color: {PALETTE['accent_rose']};"
+        )
+        n_lay.addWidget(n_title)
+        for line in (
+            "• KHÔNG đọc tin nhắn, email hay bài làm riêng của em.",
+            "• KHÔNG ghi lại những phím em đã gõ (mật khẩu, bài viết).",
+            "• KHÔNG chụp ảnh màn hình hay bật camera/micro của em.",
+            "• KHÔNG lưu đường dẫn chi tiết bên trong trang web hay tiêu đề cửa sổ.",
+        ):
+            lbl = QLabel(line)
+            lbl.setWordWrap(True)
+            n_lay.addWidget(lbl)
+        n_lay.addStretch()
+
+        self._cols_grid.addWidget(self._yes_card, 0, 0)
+        self._cols_grid.addWidget(self._no_card, 0, 1)
+        root.addLayout(self._cols_grid)
+
+        # Parent rule-change audit log (NT5)
+        audit_card = QFrame()
+        audit_card.setProperty("class", "FlatCard")
+        a_lay = QVBoxLayout(audit_card)
+        a_lay.setContentsMargins(20, 18, 20, 18)
+        a_lay.setSpacing(10)
+        a_title = QLabel("Nhật ký thay đổi luật của phụ huynh (NT5)")
+        a_title.setStyleSheet("font-size: 15px; font-weight: 800;")
+        a_sub = QLabel(
+            "Mỗi lần ba mẹ thay đổi hạn mức hoặc danh sách trang web, "
+            "hệ thống đều ghi rõ để em biết."
+        )
+        a_sub.setWordWrap(True)
+        a_sub.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
+        a_lay.addWidget(a_title)
+        a_lay.addWidget(a_sub)
+        self._audit_body = QVBoxLayout()
+        self._audit_body.setSpacing(8)
+        a_lay.addLayout(self._audit_body)
+        root.addWidget(audit_card)
+        root.addStretch()
+
+    def set_compact_mode(self, compact: bool) -> None:
+        if self._compact == compact:
+            return
+        self._compact = compact
+        self._cols_grid.removeWidget(self._yes_card)
+        self._cols_grid.removeWidget(self._no_card)
+        if compact:
+            self._cols_grid.addWidget(self._yes_card, 0, 0)
+            self._cols_grid.addWidget(self._no_card, 1, 0)
+        else:
+            self._cols_grid.addWidget(self._yes_card, 0, 0)
+            self._cols_grid.addWidget(self._no_card, 0, 1)
+
+    def update_snapshot(self, snap: AgentSnapshot) -> None:
+        while self._audit_body.count():
+            item = self._audit_body.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+        for entry in snap.audit_logs:
+            row = QFrame()
+            row.setStyleSheet(
+                f"background-color: {PALETTE['bg_canvas']}; border-radius: 12px; border: none;"
+            )
+            r_lay = QVBoxLayout(row)
+            r_lay.setContentsMargins(14, 10, 14, 10)
+            r_lay.setSpacing(4)
+
+            top = QHBoxLayout()
+            act = QLabel(f"<b>{entry.action}</b> · bởi {entry.actor_name}")
+            ts = QLabel(entry.ts)
+            ts.setStyleSheet(f"color: {PALETTE['text_muted']}; font-size: 11px;")
+            top.addWidget(act)
+            top.addStretch()
+            top.addWidget(ts)
+            r_lay.addLayout(top)
+
+            summary = QLabel(entry.summary)
+            summary.setWordWrap(True)
+            diff = QLabel(f"Trước: {entry.old_value}  →  Mới: <b>{entry.new_value}</b>")
+            diff.setWordWrap(True)
+            diff.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
+            r_lay.addWidget(summary)
+            r_lay.addWidget(diff)
+            self._audit_body.addWidget(row)
