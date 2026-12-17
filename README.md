@@ -66,4 +66,15 @@ powershell -ExecutionPolicy Bypass -File server\scripts\run_server.ps1     # htt
 - Script in **SPKI pin** (SHA-256, base64) của CA và server — agent lưu pin khi ghép đôi và từ chối server không khớp.
 - Server không chạy HTTP trần: thiếu `OGK_TLS_CERT_PATH`/`OGK_TLS_KEY_PATH` → dừng với hướng dẫn. Đổi `OGK_HOST=0.0.0.0` khi agent chạy ở VM khác.
 
-*(Hướng dẫn cài agent 15 phút sẽ bổ sung khi hoàn thiện `/agent`.)*
+### Ghép đôi máy của trẻ (P-1)
+Chép `.secrets/tls/ca.pem` (chỉ chứng chỉ công khai, **không** chép khóa CA) sang máy của trẻ, rồi chạy trong PowerShell **Run as Administrator** ở thư mục gốc repo:
+```powershell
+$env:PYTHONPATH = "agent\src"
+C:\venvs\ogk-agent\Scripts\python.exe -m service enroll --server https://<IP server>:8443 `
+    --code <mã 8 ký tự> --ca-cert ca.pem --pin <SPKI pin CA do make_lab_ca.py in ra>
+```
+- Sai pin → từ chối trước khi kết nối. Server có chứng chỉ không do CA lab cấp → không gửi gì (F5-3).
+- Dữ liệu agent ở `%ProgramData%\OpenGuardKids\` (chỉ SYSTEM/Administrators ghi; `credentials.json` chỉ họ đọc, token mã hóa DPAPI). Dev không cần admin: đặt `$env:OGK_AGENT_DATA_DIR = "C:\tmp\ogk-agent"` (bỏ qua bước khóa ACL).
+- Ghép đôi lại máy đã ghép: thêm `--force`.
+
+*(Hướng dẫn cài service + tray 15 phút sẽ bổ sung ở P5.)*

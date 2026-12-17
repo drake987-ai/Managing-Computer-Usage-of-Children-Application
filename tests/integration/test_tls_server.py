@@ -5,48 +5,13 @@ from __future__ import annotations
 import http.client
 import socket
 import ssl
-import threading
-import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-import uvicorn
 
 from app.core.config import Settings
 from app.core.tls import spki_pin_from_der
 from server.scripts import make_lab_ca, run_server
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-@pytest.fixture
-def tls_server(api_settings: Settings, tmp_path: Path) -> Iterator[tuple[int, make_lab_ca.LabTLS]]:
-    tls = make_lab_ca.make(tmp_path / "tls", ["localhost", "127.0.0.1"])
-    settings = api_settings.model_copy(
-        update={
-            "host": "127.0.0.1",
-            "port": _free_port(),
-            "tls_cert_path": tls.server_cert,
-            "tls_key_path": tls.server_key,
-        }
-    )
-    config = run_server.build_config(settings)
-    config.log_level = "warning"
-    server = uvicorn.Server(config)
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    deadline = time.monotonic() + 10
-    while not server.started:
-        assert time.monotonic() < deadline, "server did not start"
-        time.sleep(0.05)
-    yield settings.port, tls
-    server.should_exit = True
-    thread.join(timeout=10)
 
 
 def _client_ctx(ca: Path) -> ssl.SSLContext:

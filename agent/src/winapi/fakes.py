@@ -2,19 +2,47 @@
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 
 
 class FakeFolderAcl:
-    """Records which folders would have been locked down instead of calling `icacls`."""
+    """Records which folders/files would have been locked down instead of calling `icacls`."""
 
     def __init__(self, fail: bool = False) -> None:
         self.restricted: list[Path] = []
+        self.restricted_files: list[Path] = []
         self.fail = fail
 
-    def restrict_to_admins(self, path: Path) -> None:
+    def _check(self) -> None:
         from winapi.acl import AclError
 
         if self.fail:
             raise AclError("giả lập: không có quyền quản trị")
+
+    def restrict_to_admins(self, path: Path) -> None:
+        self._check()
         self.restricted.append(path)
+
+    def restrict_file_to_admins(self, path: Path) -> None:
+        self._check()
+        self.restricted_files.append(path)
+
+
+class FakeProtector:
+    """Reversible stand-in for DPAPI: marks blobs so tests can tell they were "protected".
+
+    Not encryption — only for tests and dev mode (`OGK_AGENT_DATA_DIR`).
+    """
+
+    PREFIX = b"FAKE-DPAPI:"
+
+    def protect(self, data: bytes) -> bytes:
+        return self.PREFIX + base64.b64encode(data[::-1])
+
+    def unprotect(self, blob: bytes) -> bytes:
+        from winapi.dpapi import DpapiError
+
+        if not blob.startswith(self.PREFIX):
+            raise DpapiError("giả lập: blob không do máy này bảo vệ")
+        return base64.b64decode(blob[len(self.PREFIX) :])[::-1]

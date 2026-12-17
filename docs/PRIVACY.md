@@ -182,6 +182,19 @@ tài khoản của trẻ chỉ đọc (F5-7). Dữ liệu không rời máy tr�
 | agent · `time_anchor.mono_at` | Đồng hồ đơn điệu của máy lúc nhận giờ server | Ghi đè mỗi heartbeat | Hệ thống |
 | agent · `time_anchor.wall_at` | Giờ hệ thống lúc đó — so sánh sau khi khởi động lại máy | Ghi đè mỗi heartbeat | Hệ thống |
 
+Tệp `credentials.json` (cùng thư mục, **chỉ** SYSTEM/Administrators đọc được — trẻ không đọc được):
+
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| tệp · `server_url` | Địa chỉ server của gia đình | Tới khi gỡ agent | Hệ thống |
+| tệp · `device_id` | Mã thiết bị server cấp khi ghép đôi (giống `device.id`) | Tới khi gỡ agent | Hệ thống |
+| tệp · `child_id` | Mã hồ sơ trẻ gắn với máy (không có tên) | Tới khi gỡ agent | Hệ thống |
+| tệp · `ca_pem`, `ca_pin` | Chứng chỉ công khai + mã pin của CA lab — chỉ nói chuyện với đúng server (F5-3) | Tới khi gỡ agent | Hệ thống |
+| tệp · `policy_verify_key` | Khóa công khai kiểm chữ ký luật (F4-3) | Tới khi gỡ agent | Hệ thống |
+| tệp · `access_token`, `refresh_token` | Xác thực máy với server; **mã hóa DPAPI** (bản sao chép sang máy khác không dùng được) | Xoay vòng mỗi 15' | Hệ thống |
+
+Khi ghép đôi, agent chỉ gửi **băm SHA-256 có muối** của MachineGuid (không gửi định danh máy gốc).
+
 Lệnh **"Xóa toàn bộ dữ liệu của con tôi"** (`purge_data`, F3-4) xóa toàn bộ `event_queue` và mọi
 bộ đếm của các ngày trước. Bộ đếm **hôm nay** được giữ lại (nếu xóa, trẻ được tính lại hạn mức từ 0);
 luật đã ký và mốc giờ được giữ như trên server (D-021, D-022).

@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import base64
 import os
+import socket
+import threading
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -19,7 +23,7 @@ from app.db.base import Base
 from app.db.models import Parent
 from app.db.session import make_engine, make_session_factory
 from app.main import create_app
-from server.scripts import gen_secrets
+from server.scripts import gen_secrets, make_lab_ca, run_server
 
 PARENT_PASSWORD = "lab-only-pass-123"
 
@@ -78,3 +82,34 @@ def login(client: TestClient, email: str, password: str = PARENT_PASSWORD) -> st
     r = client.post("/auth/login", data={"email": email, "password": password})
     assert r.status_code == 200, r.text
     return r.json()["csrf_token"]
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+@pytest.fixture
+def tls_server(api_settings: Settings, tmp_path: Path) -> Iterator[tuple[int, make_lab_ca.LabTLS]]:
+    tls = make_lab_ca.make(tmp_path / "tls", ["localhost", "127.0.0.1"])
+    settings = api_settings.model_copy(
+        update={
+            "host": "127.0.0.1",
+            "port": _free_port(),
+            "tls_cert_path": tls.server_cert,
+            "tls_key_path": tls.server_key,
+        }
+    )
+    config = run_server.build_config(settings)
+    config.log_level = "warning"
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not server.started:
+        assert time.monotonic() < deadline, "server did not start"
+        time.sleep(0.05)
+    yield settings.port, tls
+    server.should_exit = True
+    thread.join(timeout=10)

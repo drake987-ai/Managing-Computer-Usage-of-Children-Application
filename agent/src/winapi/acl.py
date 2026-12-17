@@ -38,6 +38,22 @@ class FolderAcl(Protocol):
 
     def restrict_to_admins(self, path: Path) -> None: ...
 
+    def restrict_file_to_admins(self, path: Path) -> None: ...
+
+
+def icacls_file_args(path: Path) -> list[str]:
+    """argv for a secret file (credentials): SYSTEM + Administrators only, Users get nothing."""
+    return [
+        "icacls",
+        str(path),
+        "/inheritance:r",
+        "/grant:r",
+        f"*{SID_SYSTEM}:F",
+        "/grant:r",
+        f"*{SID_ADMINISTRATORS}:F",
+        "/Q",
+    ]
+
 
 def icacls_args(path: Path) -> list[str]:
     """argv for `icacls`: protected DACL, admins full, users read (inherited by children)."""
@@ -59,10 +75,17 @@ class IcaclsFolderAcl:
     """Real implementation — needs an elevated process (the agent service runs as SYSTEM)."""
 
     def restrict_to_admins(self, path: Path) -> None:
+        self._run(icacls_args(path))
+
+    def restrict_file_to_admins(self, path: Path) -> None:
+        self._run(icacls_file_args(path))
+
+    @staticmethod
+    def _run(args: list[str]) -> None:
         if os.name != "nt":
             raise AclError("ACL chỉ áp dụng trên Windows")
         result = subprocess.run(  # noqa: S603 — argv built from constants + our own path
-            icacls_args(path), capture_output=True, text=True, check=False
+            args, capture_output=True, text=True, check=False
         )
         if result.returncode != 0:
             detail = result.stderr.strip() or result.stdout.strip()
