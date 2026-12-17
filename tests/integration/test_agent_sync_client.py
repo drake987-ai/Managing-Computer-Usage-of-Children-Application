@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.api.agent_v1 import enroll_limiter, refresh_limiter
 from app.db.models import Parent
+from engine.policy_model import PolicyRejected
 from server.scripts import make_lab_ca
 from service.__main__ import build_parser, cmd_enroll
 from storage import AgentStore
@@ -23,6 +24,7 @@ from sync.client import (
     make_http,
 )
 from sync.credentials import CredentialStore
+from sync.policy import PolicyKeeper
 from sync.tls import PinMismatchError, spki_pin
 from tests.integration.conftest import login
 from winapi.fakes import FakeFolderAcl, FakeProtector
@@ -244,3 +246,33 @@ def test_cli_enroll_wrong_pin_refused(
     with pytest.raises(PinMismatchError):
         cmd_enroll(args, env={"OGK_AGENT_DATA_DIR": str(data)}, protector=FakeProtector())
     assert not data.exists()
+
+
+# -- signed policy end to end (F4-3) -------------------------------------------------------
+
+
+def test_policy_from_server_verified_tamper_refused(
+    enrolled: Enrolled, family: tuple[TestClient, int], tmp_path: Path
+) -> None:
+    """F4-3: luật thật được nhận; bản bị sửa trên đường → từ chối, giữ v1; PH đổi luật → v2."""
+    api, _, _ = enrolled
+    parent, child_id = family
+    creds = api.credentials
+    with AgentStore(tmp_path / "agent.db") as store:
+        keeper = PolicyKeeper(store, creds.policy_verify_key, creds.child_id)
+        v1 = keeper.offer(api.request("GET", "/api/v1/policy"))
+        assert v1.version == 1 and v1.child_id == child_id
+
+        body = parent.get(f"/parent/children/{child_id}/policy").json()["body"]
+        body["quota"]["weekday_min"] = 60
+        r = parent.post(f"/parent/children/{child_id}/policy", json=body)
+        assert r.status_code == 201, r.text
+
+        forged = api.request("GET", "/api/v1/policy")
+        forged["body"]["quota"]["weekday_min"] = 600  # MITM / edited response
+        with pytest.raises(PolicyRejected):
+            keeper.offer(forged)
+        assert keeper.version == 1
+
+        v2 = keeper.offer(api.request("GET", "/api/v1/policy"))
+        assert v2.version == 2 and v2.body["quota"]["weekday_min"] == 60

@@ -229,6 +229,25 @@ class AgentStore:
             ).fetchone()
         return CachedPolicy(*row) if row else None
 
+    def cached_policies(self) -> list[CachedPolicy]:
+        """Newest first — lets the caller fall back to the previous last-good version."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT version, body_json, signature, received_at FROM policy_cache "
+                "ORDER BY version DESC"
+            ).fetchall()
+        return [CachedPolicy(*r) for r in rows]
+
+    def drop_policies(self, versions: Iterable[int]) -> int:
+        """Remove cache rows that failed verification (else a forged high version would block
+        every genuine update as "stale")."""
+        versions = list(versions)
+        with self._tx() as cur:
+            return sum(
+                cur.execute("DELETE FROM policy_cache WHERE version = ?", (v,)).rowcount
+                for v in versions
+            )
+
     # -- event queue (P-4) ---------------------------------------------------------------
     def enqueue_event(self, event: Mapping[str, Any]) -> str:
         clean = validate_event(event)
