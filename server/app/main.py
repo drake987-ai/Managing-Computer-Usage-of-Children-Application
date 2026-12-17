@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,6 +15,7 @@ from app.core.config import Settings, get_settings
 from app.core.csrf import CSRFMiddleware
 from app.core.device_tokens import TokenError
 from app.db.session import make_engine, make_session_factory
+from app.services import retention
 from app.services.commands import CommandBus
 
 APP_VERSION = "0.1.0"
@@ -28,9 +30,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = make_engine(settings.db_url)
         app.state.engine = engine
         app.state.session_factory = make_session_factory(engine)
+        # F3-4: delete data past OGK_RETENTION_DAYS at startup, then daily.
+        retention_task = asyncio.create_task(
+            retention.retention_loop(app.state.session_factory, settings.retention_days)
+        )
         try:
             yield
         finally:
+            await retention.stop(retention_task)
             engine.dispose()
 
     app = FastAPI(

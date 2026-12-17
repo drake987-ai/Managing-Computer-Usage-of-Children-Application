@@ -19,6 +19,7 @@ from app.api.pagination import Page, PageNo, PageSize, paginate
 from app.core.crypto import NICKNAME, FieldCipher
 from app.core.policy_schema import PolicyBody
 from app.core.ratelimit import client_ip
+from app.core.security import LoginStatus, authenticate_parent
 from app.core.signing import signing_key_from_settings
 from app.db import scoping
 from app.db.models import Child, Device, Parent, Policy
@@ -32,6 +33,7 @@ from app.services.policy import (
     latest_policy,
     policy_body,
 )
+from app.services.retention import purge_child_data
 
 router = APIRouter(prefix="/parent", tags=["parent"])
 
@@ -398,6 +400,50 @@ def send_command(
     for d in devices:
         bus.notify(d.id)
     return CommandsOut(command_ids=[c.id for c in cmds])
+
+
+# --- delete all data of a child (F3-4) ------------------------------------------------
+
+
+class PurgeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=1, max_length=256)  # re-confirm: irreversible action
+
+
+class PurgeOut(BaseModel):
+    deleted_events: int
+    deleted_requests: int
+    command_ids: list[int]
+
+
+@router.post("/children/{child_id}/purge")
+def purge_child(
+    child_id: int, body: PurgeIn, request: Request, p: ParentPrincipal, db: DbSession
+) -> PurgeOut:
+    """F3-4 "Xóa toàn bộ dữ liệu của con tôi": server now, agents via ``purge_data``.
+
+    The parent types their password again; wrong password counts toward the login
+    lockout (F5-1): 403 wrong, 423 locked."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    parent = db.get(Parent, p.parent_id)
+    assert parent is not None
+    check = authenticate_parent(db, parent.email, body.password)
+    if check.status is not LoginStatus.OK:
+        db.commit()  # keep the failure count
+        if check.status is LoginStatus.LOCKED:
+            raise HTTPException(status.HTTP_423_LOCKED, "Tạm khóa 15 phút do nhập sai nhiều lần.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Mật khẩu không đúng.")
+    result = purge_child_data(db, child, parent_id=p.parent_id, ip=client_ip(request))
+    db.commit()
+    bus = request.app.state.command_bus
+    for d in active_devices(db, child.id):
+        bus.notify(d.id)
+    return PurgeOut(
+        deleted_events=result.events,
+        deleted_requests=result.requests,
+        command_ids=result.command_ids,
+    )
 
 
 # --- devices --------------------------------------------------------------------------

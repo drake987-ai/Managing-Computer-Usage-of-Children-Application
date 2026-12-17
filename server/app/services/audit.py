@@ -233,6 +233,7 @@ def _describe(
         "device.replace": "Ứng dụng được cài lại, máy cũ đã được gỡ.",
         "device.clock_tamper": "Đồng hồ máy tính bị lệch giờ. Thời gian vẫn được tính đúng.",
         "command.unlock": "Mở khóa máy.",
+        "child.purge": "Xóa toàn bộ dữ liệu sử dụng máy của em.",
     }
     return simple.get(action, "Có một thay đổi."), []
 
