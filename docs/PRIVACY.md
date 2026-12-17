@@ -129,7 +129,7 @@
 | `audit_log.actor_type` | Ai thực hiện: phụ huynh / thiết bị / hệ thống | 90 ngày | PH, Trẻ |
 | `audit_log.actor_id` | Mã của người/thiết bị thực hiện (trẻ chỉ thấy tên hiển thị của PH / "Máy tính của em" / "Ứng dụng", không thấy mã) | 90 ngày | PH |
 | `audit_log.ip` | Thực hiện từ IP nào — F4-4 yêu cầu; chỉ IP của phiên phụ huynh/thiết bị | 90 ngày | PH |
-| `audit_log.action` | Hành động, vd `policy.create`, `enroll_code.create` (= bằng chứng đồng ý), `device.clock_tamper` (D-005), `device.uninstall` / `device.uninstall_failed` (gỡ cài đặt bằng mật khẩu phụ huynh — không lưu mật khẩu, F4-5) | 90 ngày | PH, Trẻ |
+| `audit_log.action` | Hành động, vd `policy.create`, `enroll_code.create` (= bằng chứng đồng ý), `device.clock_tamper` (D-005), `device.uninstall` / `device.uninstall_failed` (gỡ cài đặt bằng mật khẩu phụ huynh — không lưu mật khẩu, F4-5), `device.tray_missing` (biểu tượng khay bị tắt nên agent tạm dừng, F5-9; tối đa 1 dòng/30 phút) | 90 ngày | PH, Trẻ |
 | `audit_log.target_type` | Loại đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
 | `audit_log.target_id` | Đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
 | `audit_log.old_json` | Giá trị cũ — **không bao giờ** chứa mật khẩu, băm, token hay khóa. Đổi luật: chỉ các luật thay đổi (vd `quota.weekday_min: 90`). Trẻ xem dưới dạng câu ngắn | 90 ngày | PH, Trẻ |

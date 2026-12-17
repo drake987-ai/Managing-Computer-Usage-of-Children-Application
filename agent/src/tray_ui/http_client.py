@@ -153,6 +153,25 @@ class HttpServiceClient:
     def today(self) -> dict[str, Any]:
         return self._call("GET", "/today")
 
+    def send_heartbeat(self) -> bool:
+        """Every 5 s from the tray (F5-9): read idle + foreground file name in *this* session
+        (the service in session 0 cannot, D-024) and report them. False if the service is down."""
+        from winapi.activity import foreground_app_name, last_input_idle_sec
+
+        try:
+            idle = last_input_idle_sec()
+        except OSError:
+            idle = 0.0  # unknown → "in use" (never gives free time)
+        try:
+            fg = foreground_app_name()
+        except OSError:
+            fg = None
+        try:
+            self.heartbeat(idle, fg)
+        except ServiceUnavailableError:
+            return False
+        return True
+
     def heartbeat(self, idle_sec: float, foreground: str | None) -> None:
         """F5-9 + D-024: the icon is visible; idle seconds and foreground app *file name*."""
         self._call("POST", "/tray/heartbeat", {"idle_sec": idle_sec, "foreground": foreground})

@@ -15,6 +15,7 @@ from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from tray_ui.demo_panel import DemoControlPanel  # noqa: E402
+from tray_ui.http_client import HttpServiceClient, ServiceUnavailableError  # noqa: E402
 from tray_ui.ipc_client import MockServiceClient  # noqa: E402
 from tray_ui.main_window import MainWindow  # noqa: E402
 from tray_ui.models import WarningStage  # noqa: E402
@@ -35,7 +36,8 @@ class TrayAppCoordinator:
     def __init__(self, app: QApplication, demo_mode: bool = False) -> None:
         self.app = app
         self.demo_mode = demo_mode
-        self.client = MockServiceClient()
+        # --demo: scripted data; otherwise the real service over local IPC (D-004)
+        self.client = MockServiceClient() if demo_mode else self._real_client()
         self.tray = TrayController(demo_mode=demo_mode)
         self.window = MainWindow(demo_mode=demo_mode)
         self.lock_screen = LockScreenWindow(demo_mode=demo_mode)
@@ -44,6 +46,22 @@ class TrayAppCoordinator:
         self._grace_shown_for_cycle = False
         self._eye_dialog_open = False
         self._last_block_ts: str | None = None
+
+    @staticmethod
+    def _real_client() -> HttpServiceClient:
+        from storage.paths import resolve_data_dir
+
+        return HttpServiceClient(resolve_data_dir().path)
+
+    def _heartbeat(self) -> None:
+        """F5-9: tell the service the icon is visible (+ idle / foreground app, D-024)."""
+        if isinstance(self.client, HttpServiceClient):
+            self.client.send_heartbeat()
+
+    def _say(self, exc: Exception) -> None:
+        from PySide6.QtWidgets import QMessageBox
+
+        QMessageBox.information(self.window, "OpenGuard Kids", str(exc))
 
     def start(self) -> int:
         # F5 Chống lạm dụng: if tray icon cannot be shown, agent UI must stop immediately
@@ -83,10 +101,17 @@ class TrayAppCoordinator:
         self._timer = QTimer(self.window)
         self._timer.timeout.connect(self.refresh)
         self._timer.start(1000)
+        self._heartbeat()
+        self._beat_timer = QTimer(self.window)
+        self._beat_timer.timeout.connect(self._heartbeat)
+        self._beat_timer.start(5000)
         return self.app.exec()
 
     def refresh(self) -> None:
-        snap = self.client.get_snapshot()
+        try:
+            snap = self.client.get_snapshot()
+        except ServiceUnavailableError:
+            return  # service restarting: keep the last view, retry next second
         self.tray.update_from_snapshot(snap)
         self.window.update_snapshot(snap)
         self.lock_screen.update_snapshot(snap)
@@ -127,11 +152,17 @@ class TrayAppCoordinator:
         self.window.activateWindow()
 
     def _on_more_time(self, reason_code: str) -> None:
-        self.client.submit_more_time(reason_code)
+        try:
+            self.client.submit_more_time(reason_code)
+        except ServiceUnavailableError as exc:
+            self._say(exc)
         self.refresh()
 
     def _on_wrong_block(self, subject: str, reason_code: str) -> None:
-        self.client.submit_wrong_block(subject, reason_code)
+        try:
+            self.client.submit_wrong_block(subject, reason_code)
+        except ServiceUnavailableError as exc:
+            self._say(exc)
         self.refresh()
 
     def _show_eye_rest(self) -> None:

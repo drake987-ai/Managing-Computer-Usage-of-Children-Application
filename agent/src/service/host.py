@@ -27,7 +27,7 @@ from enforcer.lock import LockController
 from engine.offline import LocalUnlock
 from engine.timekeeper import Timekeeper
 from service.ipc import IpcServer, IpcViews, TrayLink
-from service.runtime import AgentRuntime
+from service.runtime import AgentRuntime, TrayWatch
 from service.uninstall import UninstallGuard, server_verifier
 from storage import AgentStore, prepare_data_dir, resolve_data_dir
 from sync.client import AgentClient
@@ -183,6 +183,7 @@ def build_host(
     )
     views = IpcViews(runtime, link)
     runtime.foreground_group = views.foreground_group
+    runtime.tray_watch = TrayWatch(link.beat_age)  # F5-9: no icon → stop controlling
     api = AgentClient(creds, creds_store) if creds is not None else None
     guard = UninstallGuard(
         store,

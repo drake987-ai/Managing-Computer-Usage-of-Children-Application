@@ -45,6 +45,7 @@ Write-Host '3/4 Trả DNS và tường lửa như cũ, gỡ chính sách trình 
 & $Python -m service dns restore
 if ($LASTEXITCODE -ne 0) { Write-Warning 'dns restore báo lỗi — kiểm tra DNS card mạng bằng tay.' }
 reg.exe import (Join-Path $PSScriptRoot 'browser_policies_remove.reg') | Out-Null
+Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'OpenGuardKidsTray' -ErrorAction SilentlyContinue
 
 Write-Host '4/4 Xóa service và dữ liệu...'
 if (Get-Service $ServiceName -ErrorAction SilentlyContinue) {

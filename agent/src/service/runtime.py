@@ -19,6 +19,11 @@ in the foreground comes from the tray's heartbeat (``foreground_group``, F1-6).
 
 A failing step is logged (no names, NT2) and the loop carries on: one bad tick must never stop
 enforcement (M5).
+
+F5-9 (no hidden mode): when someone uses the unlocked computer and the tray icon has not said
+it is visible (``TrayWatch``), the agent **stops controlling** — no lock, no closed apps, DNS
+only forwards, no time counted — logs it, and the heartbeat state becomes ``no_tray`` so the
+parent sees it in the audit log. Control resumes as soon as the tray is back.
 """
 
 from __future__ import annotations
@@ -46,6 +51,9 @@ TICK_SEC = 1.0
 APP_SCAN_SEC = 2.0
 DNS_CHECK_SEC = 30.0
 CHECKPOINT_SEC = 60.0
+TRAY_GRACE_SEC = 120.0  # after logon/unlock or service start: time for the tray to start
+TRAY_TIMEOUT_SEC = 30.0  # tray heartbeats every 5 s
+NO_TRAY = "no_tray"  # heartbeat state (P-2) while control is stopped (F5-9)
 MAX_ADD_MINUTES = 240
 REASON_MAX = 80
 
@@ -61,6 +69,34 @@ class PolicySource(Protocol):
 
 class DnsRules(Protocol):
     def update_from_policy(self, body: Mapping[str, Any], set_by: str, policy_id: int) -> None: ...
+
+
+class TrayWatch:
+    """F5-9: is the tray icon missing while someone uses the computer?"""
+
+    def __init__(
+        self,
+        beat_age: Callable[[], float | None],
+        *,
+        grace_sec: float = TRAY_GRACE_SEC,
+        timeout_sec: float = TRAY_TIMEOUT_SEC,
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.beat_age, self.grace_sec, self.timeout_sec = beat_age, grace_sec, timeout_sec
+        self._mono = monotonic
+        self._open_since: float | None = None
+
+    def missing(self, session_locked: bool) -> bool:
+        if session_locked:  # Windows lock screen / nobody logged on: no tray expected
+            self._open_since = None
+            return False
+        now = self._mono()
+        if self._open_since is None:
+            self._open_since = now
+        if now - self._open_since < self.grace_sec:
+            return False
+        age = self.beat_age()
+        return age is None or age > self.timeout_sec
 
 
 @dataclass(frozen=True)
@@ -87,6 +123,7 @@ class AgentRuntime:
         notices: Callable[[Any], Any] | None = None,
         refresh_policy: Callable[[], Any] | None = None,
         foreground_group: Callable[[], str | None] | None = None,
+        tray_watch: TrayWatch | None = None,
         app_scan_sec: float = APP_SCAN_SEC,
         dns_check_sec: float = DNS_CHECK_SEC,
         monotonic: Callable[[], float] = time.monotonic,
@@ -98,6 +135,8 @@ class AgentRuntime:
         self.notices = notices
         self.refresh_policy = refresh_policy
         self.foreground_group = foreground_group  # tray heartbeat → app group (IPC, D-024)
+        self.tray_watch = tray_watch
+        self.suspended = False  # F5-9: control stopped because the tray icon is missing
         self.app_scan_sec, self.dns_check_sec = app_scan_sec, dns_check_sec
         self._mono = monotonic
         self.usage = UsageMeter(store)
@@ -158,6 +197,11 @@ class AgentRuntime:
             body, tz = policy.body, self._tz(policy.body)
 
             sample = self.activity.sample()
+            if self.tray_watch is not None and self.tray_watch.missing(sample.locked):
+                self._suspend(policy.policy_id, sample.locked)
+                return None
+            if self.suspended:
+                self._resume()
             group = (
                 self._safe("foreground", self.foreground_group)
                 if self.foreground_group is not None
@@ -217,6 +261,29 @@ class AgentRuntime:
             started = self._mono()
             self._safe("tick", self.tick)
             stop.wait(max(0.0, tick_sec - (self._mono() - started)))
+
+    # --- F5-9 ---------------------------------------------------------------------------
+    def _set_dns_enforcing(self, enforcing: bool) -> None:
+        setter = getattr(self.dns, "set_enforcing", None)
+        if setter is not None:
+            self._safe("dns_enforcing", lambda: setter(enforcing))
+
+    def _suspend(self, policy_id: int, session_locked: bool) -> None:
+        if not self.suspended:
+            log.warning("không thấy biểu tượng khay: tạm dừng kiểm soát (F5-9)")
+            self.suspended = True
+            self._set_dns_enforcing(False)
+        self.state, self.decision = NO_TRAY, None
+        if self.lock is not None:  # end a lock period in progress; never lock without the icon
+            lock = self.lock
+            self._safe("lock", lambda: lock.tick(False, None, session_locked, policy_id))
+        if self._due("checkpoint", CHECKPOINT_SEC):
+            self._safe("checkpoint", self.timekeeper.checkpoint)
+
+    def _resume(self) -> None:
+        log.warning("biểu tượng khay đã hiện lại: tiếp tục kiểm soát")
+        self.suspended = False
+        self._set_dns_enforcing(True)
 
     # --- server commands (P-3) ----------------------------------------------------------
     def on_command(self, cmd: Mapping[str, Any]) -> None:

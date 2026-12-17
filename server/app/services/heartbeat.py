@@ -30,6 +30,7 @@ from app.services.policy import latest_policy
 CLOCK_SKEW_WARN_SEC = 300  # M6 threshold: 5 minutes between agent and server clocks
 TAMPER_DEDUP_WINDOW = timedelta(minutes=30)
 TAMPER_DEDUP_DELTA_SEC = 60
+TRAY_MISSING_DEDUP = timedelta(minutes=30)
 MAX_COMMANDS_PER_BEAT = 50
 
 
@@ -81,6 +82,30 @@ def _log_clock_tamper(
     return True
 
 
+def _log_tray_missing(db: Session, device: Device, ip: str | None, now: datetime) -> None:
+    """F5-9: the agent stopped controlling because its tray icon is gone — the parent (and the
+    child, NT5) see it in the audit log, at most once per 30 minutes per device."""
+    recent = db.scalar(
+        select(AuditLog.id).where(
+            AuditLog.action == "device.tray_missing",
+            AuditLog.target_id == device.id,
+            AuditLog.ts >= now - TRAY_MISSING_DEDUP,
+        )
+    )
+    if recent is not None:
+        return
+    record_audit(
+        db,
+        actor_type="device",
+        actor_id=device.id,
+        ip=ip,
+        action="device.tray_missing",
+        target_type="device",
+        target_id=device.id,
+        child_id=device.child_id,
+    )
+
+
 def process_heartbeat(
     db: Session,
     device: Device,
@@ -92,6 +117,7 @@ def process_heartbeat(
     acked_command_ids: list[int],
     ip: str | None = None,
     now: datetime | None = None,
+    state: str | None = None,
 ) -> BeatResult:
     """Record the beat, log clock tampering, ack and hand out pending commands.
 
@@ -110,6 +136,9 @@ def process_heartbeat(
     skew = client_wall_time - now.timestamp()
     if abs(skew) > CLOCK_SKEW_WARN_SEC:
         logged |= _log_clock_tamper(db, device, source="server", delta_sec=skew, ip=ip, now=now)
+
+    if state == "no_tray":
+        _log_tray_missing(db, device, ip, now)
 
     ack_commands(db, device.id, acked_command_ids, now)
     commands = pending_commands(db, device.id, MAX_COMMANDS_PER_BEAT, now)

@@ -176,6 +176,7 @@ class FilteringResolver(BaseResolver):
         self.policy_id = policy_id
         self.activity = activity or DnsActivity()
         self.cache = TtlCache(config.cache_max_ttl, config.cache_size)
+        self.enforcing = True  # False while the tray icon is missing (F5-9): plain forwarder
 
     def set_rules(self, rules: DomainRules, policy_id: int | None) -> None:
         self.rules, self.policy_id = rules, policy_id  # plain assignment: atomic for readers
@@ -185,6 +186,8 @@ class FilteringResolver(BaseResolver):
         tcp = getattr(handler, "protocol", "udp") == "tcp"
         host = normalize_host(str(request.q.qname))
         if host is None:  # root, single-label names: nothing to filter, nothing to record
+            return self.forward(request, tcp)
+        if not self.enforcing:  # F5-9: no icon → no filtering and nothing recorded
             return self.forward(request, tcp)
         rules, policy_id = self.rules, self.policy_id
         verdict = rules.decide(host)
@@ -269,6 +272,9 @@ class DnsProxy:
 
     def update_from_policy(self, body: Mapping[str, Any], set_by: str, policy_id: int) -> None:
         self.update_rules(DomainRules.from_policy(body, set_by), policy_id)
+
+    def set_enforcing(self, enforcing: bool) -> None:
+        self.resolver.enforcing = enforcing
 
     def start(self) -> None:
         if self._servers:

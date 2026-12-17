@@ -195,3 +195,16 @@ def test_doh_canary_nxdomain_over_udp(proxy: DnsProxy, upstream: tuple[FakeUpstr
     reply = _ask(proxy, "use-application-dns.net")
     assert reply.header.rcode == RCODE.NXDOMAIN and reply.rr == []
     assert "use-application-dns.net." not in upstream[0].queries
+
+
+def test_not_enforcing_forwards_everything_and_records_nothing(
+    proxy: DnsProxy, sinks: tuple[list[dict[str, Any]], list[BlockNotice]]
+) -> None:
+    """F5-9: mất icon khay → bộ lọc DNS chỉ chuyển tiếp: không chặn, không ghi sự kiện/thông báo;
+    icon hiện lại → chặn tiếp."""
+    events, notices = sinks
+    proxy.set_enforcing(False)
+    assert _ips(_ask(proxy, "www.facebook.com")) == [UPSTREAM_IP]
+    assert events == [] and notices == []
+    proxy.set_enforcing(True)
+    assert _ips(_ask(proxy, "www.tiktok.com")) == [BLOCKED_V4]

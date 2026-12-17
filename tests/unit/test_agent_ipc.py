@@ -381,3 +381,31 @@ def test_host_serves_ipc_and_cleans_up(tmp_path: Path) -> None:
     finally:
         host.stop()
     assert not (tmp_path / IPC_FILE).exists()
+
+
+def test_tray_send_heartbeat_reports_idle_and_foreground(
+    ipc: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F5-9 + D-024: tray đọc idle + tên tệp ứng dụng phía trước trong phiên của trẻ rồi báo
+    service; service tắt → trả False (không làm treo tray)."""
+    import winapi.activity as act
+
+    monkeypatch.setattr(act, "last_input_idle_sec", lambda: 2.0)
+    monkeypatch.setattr(act, "foreground_app_name", lambda: "scratch.exe")
+    client = HttpServiceClient(tmp_path)
+    try:
+        assert client.send_heartbeat() is True
+        assert ipc.link.foreground_app() == "scratch.exe" and ipc.link.idle_sec() == 2.0
+        assert ipc.link.beat_age() is not None
+    finally:
+        client.close()
+    assert HttpServiceClient(tmp_path / "khong-co").send_heartbeat() is False
+
+
+def test_reason_codes_match_tray_and_server() -> None:
+    """D-007: mã lý do của service = tray = server (một danh sách)."""
+    from app.db.models import REASON_CODES as SERVER
+    from service.ipc import REASON_CODES as SERVICE
+    from tray_ui.models import REASON_CODES as TRAY
+
+    assert tuple(SERVICE) == tuple(TRAY) == tuple(SERVER)

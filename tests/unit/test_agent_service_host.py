@@ -86,6 +86,15 @@ def test_install_script_sets_recovery_and_visible_service() -> None:
     assert "IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)" in text
 
 
+def test_tray_starts_at_logon_and_is_removed_on_uninstall() -> None:
+    """NT1/F5-9: cài → icon khay tự chạy khi đăng nhập (HKLM Run); gỡ → xóa mục Run."""
+    install = (SCRIPTS / "install_service.ps1").read_text(encoding="utf-8-sig")
+    uninstall = (SCRIPTS / "uninstall_service.ps1").read_text(encoding="utf-8-sig")
+    assert "CurrentVersion\\Run" in install and "OpenGuardKidsTray" in install
+    assert "tray_ui\\__main__.py" in install
+    assert "Remove-ItemProperty" in uninstall and "OpenGuardKidsTray" in uninstall
+
+
 def test_uninstall_script_checks_password_before_touching_anything() -> None:
     """F4-5/D-015: kiểm mật khẩu trước; sai → thoát; đúng → dừng service rồi mới trả DNS."""
     text = (SCRIPTS / "uninstall_service.ps1").read_text(encoding="utf-8-sig")

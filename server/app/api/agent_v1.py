@@ -148,7 +148,7 @@ class ClockTamper(BaseModel):
 class HeartbeatIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     policy_version: int = Field(ge=0)
-    state: Literal["active", "idle", "locked", "offline_grace"]
+    state: Literal["active", "idle", "locked", "offline_grace", "no_tray"]
     # Validated for the agent's sake but not stored: no usage counters are kept from
     # heartbeats (NT2); usage reaches the server only as F3-1 events.
     quota_used_sec: QuotaUsed
@@ -335,6 +335,7 @@ def heartbeat(
         agent_tamper_delta_sec=body.clock_tamper.delta_sec,
         acked_command_ids=body.acked_command_ids,
         ip=client_ip(request),
+        state=body.state,
     )
     db.commit()
     return HeartbeatOut(

@@ -161,3 +161,13 @@ def test_windows_probe_uses_idle_source_outside_console_session(
     monkeypatch.setattr(activity, "session_info", lambda s: activity.SessionInfo(s, True, True))
     assert activity.WindowsActivityProbe(lambda: 1.0).sample() == ActivitySample(None, True)
     assert sid is not None
+
+
+@pytest.mark.windows
+@pytest.mark.skipif(os.name != "nt", reason="Windows API")
+def test_foreground_app_name_is_only_a_file_name() -> None:
+    """F1-6/NT2: tray chỉ lấy tên tệp của ứng dụng phía trước (không tiêu đề, không đường dẫn)."""
+    from winapi.activity import foreground_app_name
+
+    name = foreground_app_name()
+    assert name is None or ("\\" not in name and "/" not in name and name == name.lower())

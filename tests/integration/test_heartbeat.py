@@ -183,3 +183,20 @@ def test_heartbeat_requires_valid_token_and_rejects_extra_fields(
     assert client.delete(f"/parent/devices/{tokens['device_id']}").status_code == 204
     r = _beat(client, tokens)
     assert r.status_code == 401 and r.json()["error"] == "device_revoked"
+
+
+def test_no_tray_state_is_audited_once_per_window(
+    agent: tuple[TestClient, dict[str, Any], int], db: Session
+) -> None:
+    """F5-9: agent tự dừng vì mất icon khay → heartbeat state `no_tray` → audit
+    `device.tray_missing` (PH và trẻ đều thấy, NT5), tối đa 1 lần/30 phút; không tạo event."""
+    client, tokens, child_id = agent
+    assert _beat(client, tokens, state="no_tray").status_code == 200
+    assert _beat(client, tokens, state="no_tray").status_code == 200
+    assert _beat(client, tokens, state="hidden").status_code == 422
+    db.expire_all()
+    rows = db.scalars(select(AuditLog).where(AuditLog.action == "device.tray_missing")).all()
+    assert len(rows) == 1 and rows[0].child_id == child_id
+    assert db.scalars(select(Event)).first() is None
+    view = client.get(f"/parent/audit?child_id={child_id}").json()
+    assert any("Biểu tượng" in str(item) for item in view["items"])

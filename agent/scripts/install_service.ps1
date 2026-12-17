@@ -10,7 +10,8 @@
     3. cài service "OpenGuardKids" (LocalSystem, tự khởi động) — hiện rõ trong services.msc;
     4. đặt Recovery Options: khởi động lại sau 5 s / 5 s / 30 s, đếm lại sau 1 ngày (M5);
     5. trỏ DNS các card mạng về bộ lọc cục bộ + luật tường lửa 53/853 (F2-7);
-    6. nhập chính sách trình duyệt tắt DoH (F2-6) và khởi động service.
+    6. nhập chính sách trình duyệt tắt DoH (F2-6), cho biểu tượng khay tự chạy khi đăng nhập
+       (HKLM Run "OpenGuardKidsTray", NT1/F5-9) và khởi động service.
   Không có gì bị ẩn: service có tên + mô tả thật, gỡ bằng uninstall_service.ps1 + mật khẩu phụ huynh.
 
 .PARAMETER Python
@@ -60,6 +61,13 @@ if (-not $SkipDns) {
 if (-not $SkipBrowserPolicy) {
     reg.exe import (Join-Path $Scripts 'browser_policies.reg') | Out-Null
 }
+
+# NT1/F5-9: biểu tượng khay chạy khi bất kỳ ai đăng nhập (không có icon → service tự dừng kiểm soát).
+$Pythonw = Join-Path (Split-Path $Python) 'pythonw.exe'
+if (-not (Test-Path $Pythonw)) { $Pythonw = $Python }
+$runKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+$trayCmd = '"' + $Pythonw + '" "' + (Join-Path $AgentSrc 'tray_ui\__main__.py') + '"'
+New-ItemProperty -Path $runKey -Name 'OpenGuardKidsTray' -PropertyType String -Value $trayCmd -Force | Out-Null
 
 Write-Host '5/5 Khởi động service...'
 Start-Service $ServiceName
