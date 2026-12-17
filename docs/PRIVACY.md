@@ -158,7 +158,7 @@ Không chứa dữ liệu cá nhân.
 |---|---|---|---|
 | `category.domain` | Tên miền cấp hai | Lâu dài | PH |
 | `category.category` | Một trong 6 nhóm (giáo dục, giải trí, mạng xã hội, trò chơi, không phù hợp lứa tuổi, chưa phân loại) | Lâu dài | PH, Trẻ |
-| `category.source` | Nguồn phân loại (vd `manual`) để biết mục nào do nhóm tự gán | Lâu dài | PH |
+| `category.source` | Nguồn phân loại: `manual` (nhóm tự gán) hoặc `simulated` (miền mô phỏng `.test`/`.example`/`.invalid`, F2-9) | Lâu dài | PH |
 
 ## 4. Dữ liệu trên máy trẻ (agent, `agent.db`)
 `%ProgramData%\OpenGuardKids\agent.db` — thư mục bị khóa chỉ SYSTEM và Administrators ghi được,
