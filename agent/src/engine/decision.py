@@ -7,7 +7,8 @@ child-friendly message **and who set the rule** (NT4).
 
 Order of precedence:
 1. **Parent lock** (`lock_now`, F4-2) — locks at once.
-2. **Parent pause** (`paused_until`, F4-6) — every control is off until that time.
+2. **Parent pause** (`paused_until`, F4-6) or a **local unlock** typed at the computer after
+   `offline.max_days` without server (D-002) — every control is off until that time.
 3. **Machine limit** — the sooner of the weekly schedule (F1-2) and the daily quota (F1-1).
 4. **App group budgets** (F1-6) — only the over-budget group's apps are blocked.
 
@@ -37,6 +38,7 @@ DEFAULT_GRACE_SEC = 60
 # Reason codes (stable, used by tray/IPC and events) → event subject codes.
 PARENT_LOCK = "parent_lock"
 PAUSED = "paused"
+LOCAL_UNLOCK = "local_unlock"
 SCHEDULE = "schedule"
 DAILY_QUOTA = "daily_quota"
 GROUP_BUDGET = "group_budget"
@@ -44,7 +46,7 @@ GROUP_BUDGET = "group_budget"
 
 @dataclass(frozen=True)
 class Reason:
-    code: str  # parent_lock | paused | schedule | daily_quota | group_budget
+    code: str  # parent_lock | paused | local_unlock | schedule | daily_quota | group_budget
     message: str  # short Vietnamese sentence for the child (NT4)
     set_by: str  # who set the rule (NT4)
     subject: str  # event subject: "schedule", "daily", a group id, "parent"
@@ -177,6 +179,7 @@ def evaluate(
     bonus_sec: float = 0.0,
     parent_lock: ParentLock | None = None,
     foreground_group: str | None = None,
+    local_unlock_until: float | None = None,
 ) -> tuple[Decision, EngineState]:
     """Decide for trusted time `now` (epoch) with today's `usage` (bucket → seconds).
 
@@ -203,11 +206,17 @@ def evaluate(
         decision = Decision(True, reason, {}, (), (), 0.0, reason, groups, daily)
         return decision, replace(state, final_minute=frozenset(), grace_since={})
 
-    # 2. Parent pause (F4-6): every control is off.
+    # 2. Parent pause (F4-6) / local unlock (D-002): every control is off.
     pause_end = _paused_until(body)
-    if pause_end is not None and now < pause_end:
+    reason = None
+    if local_unlock_until is not None and now < local_unlock_until:
+        until_text = _hhmm(local_datetime(local_unlock_until, tz))
+        message = f"Bố mẹ đã mở khóa tại máy đến {until_text}."
+        reason = Reason(LOCAL_UNLOCK, message, set_by, LOCAL_UNLOCK, local_unlock_until)
+    elif pause_end is not None and now < pause_end:
         message = f"Bố mẹ đang tạm nghỉ kiểm soát đến {_hhmm(local_datetime(pause_end, tz))}."
         reason = Reason(PAUSED, message, set_by, "paused", pause_end)
+    if reason is not None:
         decision = Decision(False, None, {}, (), (), None, None, groups, daily, paused=reason)
         return decision, replace(state, final_minute=frozenset(), grace_since={})
 

@@ -283,3 +283,21 @@ def test_backoff_caps_and_resets() -> None:
     assert b.next_delay() == 5.0
     assert Backoff(rand=lambda: 1.0).next_delay() == pytest.approx(6.0)
     assert Backoff(rand=lambda: 0.0).next_delay() == pytest.approx(4.0)
+
+
+def test_successful_heartbeat_ends_offline_and_local_unlock(agent: Agent) -> None:
+    """P-5/D-002: heartbeat thành công → cập nhật lần liên lạc, kết thúc mở khóa tại máy."""
+    from engine.offline import LocalUnlock
+
+    loop, http, store, _ = agent
+    unlock = LocalUnlock(store, lambda: loop.keeper.current)
+    loop._on_contact = unlock.on_server_contact
+    store.update_agent_state(last_contact=1.0, local_unlock_until=time.time() + 3600)
+    http.offline = True
+    loop.sync_once()
+    assert store.agent_state().last_contact == 1.0  # still offline
+    http.offline = False
+    assert loop.sync_once().ok
+    state = store.agent_state()
+    assert state.local_unlock_until is None
+    assert state.last_contact == pytest.approx(loop.timekeeper.now(), abs=5)

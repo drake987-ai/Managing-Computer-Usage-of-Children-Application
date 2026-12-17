@@ -10,6 +10,8 @@ Tables:
   the server-corrected clock (M6), never the raw system clock.
 * `time_anchor`   — one row: trusted time (last server time, or derived from it by
   `engine.timekeeper` checkpoints) + monotonic/wall readings taken with it (M6).
+* `agent_state`   — one row (schema v2): last successful server contact (offline expiry, P-5),
+  local-unlock wrong-attempt counter / lockout and the end of an active local unlock (D-002).
 
 All methods are thread-safe (one connection + lock): the service tick, sync loop and IPC server
 share one store.
@@ -27,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 POLICY_KEEP = 2  # current + previous last-good version
 MAX_QUEUE = 50_000  # offline safety cap; oldest events are dropped first
 UPLOAD_BATCH = 500  # server limit per POST /api/v1/events
@@ -78,6 +80,17 @@ CREATE TABLE time_anchor (
 );
 """
 
+_SCHEMA_V2 = """
+CREATE TABLE agent_state (
+    id                   INTEGER PRIMARY KEY CHECK (id = 1),
+    last_contact         REAL,
+    unlock_failures      INTEGER NOT NULL DEFAULT 0,
+    unlock_locked_until  REAL,
+    local_unlock_until   REAL
+);
+INSERT INTO agent_state (id) VALUES (1);
+"""
+
 
 class StoreError(ValueError):
     """Invalid data handed to the store (programming error or tampered input)."""
@@ -96,6 +109,17 @@ class CachedPolicy:
 
     def document(self) -> dict[str, Any]:
         return json.loads(self.body_json)
+
+
+@dataclass(frozen=True)
+class AgentState:
+    last_contact: float | None  # trusted time of the last successful heartbeat
+    unlock_failures: int  # wrong local-unlock secrets in a row (D-002: 5 → 15 min lockout)
+    unlock_locked_until: float | None
+    local_unlock_until: float | None  # rules lifted at the computer by a parent until then
+
+
+_STATE_FIELDS = ("last_contact", "unlock_failures", "unlock_locked_until", "local_unlock_until")
 
 
 @dataclass(frozen=True)
@@ -192,9 +216,9 @@ class AgentStore:
             if version > SCHEMA_VERSION:
                 raise StoreError(f"agent.db schema v{version} is newer than this agent")
             if version < 1:
-                self._conn.executescript(
-                    f"BEGIN; {_SCHEMA_V1} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
-                )
+                self._conn.executescript(f"BEGIN; {_SCHEMA_V1} PRAGMA user_version = 1; COMMIT;")
+            if version < 2:
+                self._conn.executescript(f"BEGIN; {_SCHEMA_V2} PRAGMA user_version = 2; COMMIT;")
 
     def _tx(self) -> _Tx:
         return _Tx(self._conn, self._lock)
@@ -345,6 +369,27 @@ class AgentStore:
                 "SELECT server_time, mono_at, wall_at FROM time_anchor WHERE id = 1"
             ).fetchone()
         return TimeAnchor(*row) if row else None
+
+    # -- agent state (P-5, D-002) -------------------------------------------------------
+    def agent_state(self) -> AgentState:
+        with self._lock:
+            row = self._conn.execute(
+                f"SELECT {', '.join(_STATE_FIELDS)} FROM agent_state WHERE id = 1"  # noqa: S608
+            ).fetchone()
+        return AgentState(*row)
+
+    def update_agent_state(self, **values: float | int | None) -> AgentState:
+        unknown = set(values) - set(_STATE_FIELDS)
+        if unknown:
+            raise StoreError(f"unknown agent_state fields {sorted(unknown)}")
+        if values:
+            cols = ", ".join(f"{k} = ?" for k in values)
+            with self._tx() as cur:
+                cur.execute(
+                    f"UPDATE agent_state SET {cols} WHERE id = 1",  # noqa: S608 — fixed names
+                    tuple(values.values()),
+                )
+        return self.agent_state()
 
     # -- purge (F3-4, D-021) -------------------------------------------------------------
     def purge_activity(self, keep_day_key: str) -> dict[str, int]:

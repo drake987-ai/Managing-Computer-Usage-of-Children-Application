@@ -12,6 +12,7 @@ class FakeFolderAcl:
     def __init__(self, fail: bool = False) -> None:
         self.restricted: list[Path] = []
         self.restricted_files: list[Path] = []
+        self.private: list[Path] = []
         self.fail = fail
 
     def _check(self) -> None:
@@ -27,6 +28,10 @@ class FakeFolderAcl:
     def restrict_file_to_admins(self, path: Path) -> None:
         self._check()
         self.restricted_files.append(path)
+
+    def restrict_folder_private(self, path: Path) -> None:
+        self._check()
+        self.private.append(path)
 
 
 class FakeProtector:

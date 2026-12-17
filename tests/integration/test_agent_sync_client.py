@@ -216,7 +216,7 @@ def test_cli_enroll_over_real_tls(
     assert cmd_enroll(args, env=env, protector=protector, acl=acl, guid=lambda: GUID) == 0
     creds = CredentialStore(data, protector).load()
     assert creds.child_id == child_id and creds.ca_pin == tls.ca_pin
-    with AgentStore(data / "agent.db") as store:
+    with AgentStore(data / "private" / "agent.db") as store:
         assert store.time_anchor() is not None
     # Second run without --force does not overwrite the enrollment.
     again = argparse.Namespace(**{**vars(args), "code": "XXXXXXXX"})

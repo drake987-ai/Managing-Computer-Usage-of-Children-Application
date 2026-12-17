@@ -92,6 +92,7 @@ class SyncLoop:
         timekeeper: Timekeeper,
         *,
         state: Callable[[], str] = lambda: "active",
+        on_contact: Callable[[float], None] | None = None,
         on_command: Callable[[Mapping[str, Any]], None] | None = None,
         interval_sec: float = HEARTBEAT_INTERVAL_SEC,
         backoff: Backoff | None = None,
@@ -101,6 +102,7 @@ class SyncLoop:
         self.api, self.store, self.keeper, self.timekeeper = api, store, keeper, timekeeper
         self._state = state
         self._on_command = on_command
+        self._on_contact = on_contact  # e.g. LocalUnlock.on_server_contact (P-5)
         self.interval_sec = interval_sec
         self.backoff = backoff or Backoff()
         self._mono, self._wall = monotonic, wall
@@ -195,6 +197,8 @@ class SyncLoop:
         with self._lock:
             self._acks = [a for a in self._acks if a not in acks]
         self.last_success = self.timekeeper.now()
+        if self._on_contact is not None:
+            self._on_contact(self.last_success)
         result = SyncResult(ok=True, server_time=server_time)
 
         latest = int(reply.get("latest_policy_version") or 0)

@@ -71,6 +71,12 @@ def _flatten(value: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
     return out
 
 
+# Paths whose values never go into the audit log (a hash of the local unlock secret would let
+# anyone reading the log try to crack it offline): only "set"/"not set" is recorded.
+SECRET_PATHS = frozenset({"local_unlock_hash"})
+MASKED_LABEL = "đã đặt"
+
+
 def policy_changes(
     old_body: Mapping[str, Any], new_body: Mapping[str, Any]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -81,7 +87,12 @@ def policy_changes(
     """
     before, after = _flatten(old_body), _flatten(new_body)
     paths = sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
-    return {p: before.get(p) for p in paths}, {p: after.get(p) for p in paths}
+
+    def shown(values: Mapping[str, Any], path: str) -> Any:
+        value = values.get(path)
+        return (MASKED_LABEL if value else None) if path in SECRET_PATHS else value
+
+    return {p: shown(before, p) for p in paths}, {p: shown(after, p) for p in paths}
 
 
 # --- readers --------------------------------------------------------------------------
@@ -195,6 +206,8 @@ def _policy_change_lines(old: Mapping[str, Any], new: Mapping[str, Any]) -> list
             lines.append("Nhóm app và giới hạn của nhóm đã thay đổi.")
         elif path == "paused_until":
             lines.append(f"Tạm dừng luật đến {after} (giờ UTC)." if after else "Luật được bật lại.")
+        elif path == "local_unlock_hash":
+            lines.append("Bố mẹ đã đặt mật khẩu mở khóa tại máy (dùng khi mất mạng lâu ngày).")
         elif path.startswith("offline."):
             lines.append("Luật khi máy không kết nối mạng đã thay đổi.")
         else:

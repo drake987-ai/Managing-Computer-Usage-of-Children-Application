@@ -77,7 +77,7 @@
 | `policy.id` | Khóa nội bộ, cũng là `policy_id` trong sự kiện | Theo trẻ | Hệ thống |
 | `policy.child_id` | Luật áp cho trẻ nào | Theo trẻ | Hệ thống |
 | `policy.version` | Số phiên bản tăng dần; agent từ chối bản cũ hơn (F4-3) | Theo trẻ | PH, Trẻ |
-| `policy.body_json` | Tài liệu chính sách đã ký, bất biến: nội dung luật (giờ dùng, lịch, app/tên miền bị chặn, lý do chặn) + số phiên bản, thời điểm ban hành và **tên hiển thị của người đặt luật tại thời điểm đó** (để trẻ biết ai đặt luật — NT4). Chỉ nhận tên miền, không nhận URL; không có trường tự do ngoài lý do chặn | Theo trẻ | PH, Trẻ |
+| `policy.body_json` | Tài liệu chính sách đã ký, bất biến: nội dung luật (giờ dùng, lịch, app/tên miền bị chặn, lý do chặn) + số phiên bản, thời điểm ban hành và **tên hiển thị của người đặt luật tại thời điểm đó** (để trẻ biết ai đặt luật — NT4). Chỉ nhận tên miền, không nhận URL; không có trường tự do ngoài lý do chặn. Có thể chứa `local_unlock_hash` = **băm argon2id** của mật khẩu mở khóa tại máy do PH đặt (khác mật khẩu đăng nhập; dùng khi máy mất kết nối quá `offline.max_days`, D-002) — API của PH chỉ trả "đã đặt / chưa đặt", audit không ghi giá trị băm, trẻ không xem được | Theo trẻ | PH, Trẻ (trừ `local_unlock_hash`) |
 | `policy.signature` | Chữ ký Ed25519 để agent phát hiện luật bị sửa trái phép (D-003) | Theo trẻ | Hệ thống |
 | `policy.created_by` | Ai đặt luật — hiện cho trẻ cùng lý do chặn (NT4) | Theo trẻ | PH, Trẻ |
 | `policy.created_at` | Thời điểm đặt luật | Theo trẻ | PH, Trẻ |
@@ -181,6 +181,11 @@ tài khoản của trẻ chỉ đọc (F5-7). Dữ liệu không rời máy tr�
 | agent · `time_anchor.server_time` | Giờ tin cậy: giờ server ở heartbeat gần nhất, hoặc suy ra từ nó bằng đồng hồ đơn điệu khi mất mạng — chống lùi đồng hồ máy (M6, F1-5) | Ghi đè mỗi heartbeat / mỗi phút | Hệ thống |
 | agent · `time_anchor.mono_at` | Đồng hồ đơn điệu của máy lúc ghi mốc | Ghi đè mỗi heartbeat / mỗi phút | Hệ thống |
 | agent · `time_anchor.wall_at` | Giờ hệ thống lúc đó — nối giờ sau khi khởi động lại máy | Ghi đè mỗi heartbeat / mỗi phút | Hệ thống |
+| agent · `agent_state.id` | **Cột kỹ thuật**: luôn = 1 (một dòng trạng thái) | Tới khi gỡ agent | Hệ thống |
+| agent · `agent_state.last_contact` | Giờ tin cậy của lần heartbeat thành công gần nhất — tính số ngày mất kết nối (P-5, D-002) | Ghi đè mỗi heartbeat | Hệ thống (trẻ thấy thông báo "nhờ bố mẹ kết nối lại") |
+| agent · `agent_state.unlock_failures` | Số lần nhập sai mật khẩu mở khóa tại máy liên tiếp (5 lần → khóa 15', D-002) | Về 0 khi đúng hoặc khi bị khóa | Hệ thống |
+| agent · `agent_state.unlock_locked_until` | Hết hạn khóa nhập mật khẩu mở khóa tại máy | Tới khi hết hạn | Hệ thống |
+| agent · `agent_state.local_unlock_until` | PH đã mở khóa tại máy (bỏ luật) tới lúc nào; xóa khi có kết nối lại. Mỗi lần mở khóa còn ghi một sự kiện `override_granted` (subject `local_unlock`) gửi lên server | ≤ 2 giờ | Trẻ (tray), PH (sự kiện) |
 
 Tệp `credentials.json` (cùng thư mục, **chỉ** SYSTEM/Administrators đọc được — trẻ không đọc được):
 
