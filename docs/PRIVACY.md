@@ -177,10 +177,10 @@ tài khoản của trẻ chỉ đọc (F5-7). Dữ liệu không rời máy tr�
 | agent · `counters.day_key` | Ngày (theo giờ đã hiệu chỉnh từ server, M6) của bộ đếm | Chỉ ngày hôm nay (ngày cũ bị xóa) | Hệ thống |
 | agent · `counters.bucket` | `daily` hoặc mã nhóm ứng dụng (vd `games`) | Như trên | Hệ thống |
 | agent · `counters.used_sec` | Số giây đã dùng — để tính hạn mức và cảnh báo 10/5/1 phút (F1-1) | Như trên | Trẻ, PH (qua tray/heartbeat, không lưu ở server) |
-| agent · `time_anchor.id` | **Cột kỹ thuật**: luôn = 1 (chỉ một mốc) | Ghi đè mỗi heartbeat | Hệ thống |
-| agent · `time_anchor.server_time` | Giờ server ở heartbeat gần nhất — chống lùi đồng hồ máy (M6, F1-5) | Ghi đè mỗi heartbeat | Hệ thống |
-| agent · `time_anchor.mono_at` | Đồng hồ đơn điệu của máy lúc nhận giờ server | Ghi đè mỗi heartbeat | Hệ thống |
-| agent · `time_anchor.wall_at` | Giờ hệ thống lúc đó — so sánh sau khi khởi động lại máy | Ghi đè mỗi heartbeat | Hệ thống |
+| agent · `time_anchor.id` | **Cột kỹ thuật**: luôn = 1 (chỉ một mốc) | Ghi đè mỗi heartbeat / mỗi phút | Hệ thống |
+| agent · `time_anchor.server_time` | Giờ tin cậy: giờ server ở heartbeat gần nhất, hoặc suy ra từ nó bằng đồng hồ đơn điệu khi mất mạng — chống lùi đồng hồ máy (M6, F1-5) | Ghi đè mỗi heartbeat / mỗi phút | Hệ thống |
+| agent · `time_anchor.mono_at` | Đồng hồ đơn điệu của máy lúc ghi mốc | Ghi đè mỗi heartbeat / mỗi phút | Hệ thống |
+| agent · `time_anchor.wall_at` | Giờ hệ thống lúc đó — nối giờ sau khi khởi động lại máy | Ghi đè mỗi heartbeat / mỗi phút | Hệ thống |
 
 Tệp `credentials.json` (cùng thư mục, **chỉ** SYSTEM/Administrators đọc được — trẻ không đọc được):
 

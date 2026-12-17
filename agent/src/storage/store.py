@@ -8,7 +8,8 @@ Tables:
   Rows are deleted once the server answers accepted/duplicate/expired.
 * `counters`      — seconds used per day and bucket (`daily`, app group id); `day_key` comes from
   the server-corrected clock (M6), never the raw system clock.
-* `time_anchor`   — one row: last server time + monotonic/wall readings taken with it (M6).
+* `time_anchor`   — one row: trusted time (last server time, or derived from it by
+  `engine.timekeeper` checkpoints) + monotonic/wall readings taken with it (M6).
 
 All methods are thread-safe (one connection + lock): the service tick, sync loop and IPC server
 share one store.
