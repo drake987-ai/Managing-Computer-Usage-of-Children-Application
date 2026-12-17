@@ -2,7 +2,8 @@
 
 `build_host()` wires the real parts from the data folder and the enrollment credentials:
 store, trusted clock, verified policies, `AgentRuntime` (lock + app controllers, DNS guard),
-the local DNS proxy on port 53, the heartbeat/sync loop and the command WebSocket.
+the local DNS proxy on port 53, the heartbeat/sync loop, the command WebSocket and the local IPC
+server for the tray (D-004: ``ipc.json`` in the data folder).
 `AgentHost.start()` runs each long-lived part on its own daemon thread; `stop()` ends them.
 
 Not enrolled yet → only the runtime runs (it enforces nothing without a policy) so the service
@@ -16,6 +17,7 @@ import os
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from dns_proxy.proxy import PROD_PORT, DnsActivity, DnsProxy, ProxyConfig
@@ -24,7 +26,9 @@ from enforcer.dns_guard import BACKUP_NAME, DnsGuard
 from enforcer.lock import LockController
 from engine.offline import LocalUnlock
 from engine.timekeeper import Timekeeper
+from service.ipc import IpcServer, IpcViews, TrayLink
 from service.runtime import AgentRuntime
+from service.uninstall import UninstallGuard, server_verifier
 from storage import AgentStore, prepare_data_dir, resolve_data_dir
 from sync.client import AgentClient
 from sync.credentials import CredentialStore
@@ -36,6 +40,7 @@ log = logging.getLogger(__name__)
 
 ENV_DNS_PORT = "OGK_DNS_PORT"  # dev runs without admin: e.g. 15353
 ENV_DNS_UPSTREAM = "OGK_DNS_UPSTREAM"  # comma-separated, when no DNS backup exists yet
+ENV_IPC_PORT = "OGK_IPC_PORT"  # default 0: a random free port, written to ipc.json
 
 
 class _NoPolicy:
@@ -48,6 +53,9 @@ class AgentHost:
     store: AgentStore
     workers: list[tuple[str, Callable[[threading.Event], None]]] = field(default_factory=list)
     proxy: DnsProxy | None = None
+    ipc: IpcServer | None = None
+    ipc_dir: Path | None = None
+    link: TrayLink | None = None
     stop_event: threading.Event = field(default_factory=threading.Event)
     threads: list[threading.Thread] = field(default_factory=list)
 
@@ -58,6 +66,10 @@ class AgentHost:
             except OSError as exc:  # port 53 taken / no admin: keep the rest running (M5)
                 log.warning("không mở được bộ lọc DNS: %s", type(exc).__name__)
                 self.proxy = None
+        if self.ipc is not None:
+            if self.ipc_dir is not None:
+                self.ipc.write_file(self.ipc_dir)
+            self.ipc.start()
         for name, target in [("runtime", self.runtime.run), *self.workers]:
             t = threading.Thread(target=target, args=(self.stop_event,), name=f"ogk-{name}")
             t.daemon = True
@@ -70,6 +82,8 @@ class AgentHost:
             t.join(timeout)
         if self.proxy is not None:
             self.proxy.stop()
+        if self.ipc is not None:
+            self.ipc.stop()
         self.store.close()
 
 
@@ -90,6 +104,12 @@ def build_host(
     ``locker``, ``processes``, ``netdns``, ``firewall``, ``protector``, ``acl``."""
     env = dict(os.environ) if env is None else dict(env)
     factories = dict(winapi or {})
+    link = TrayLink()
+
+    def tray_notice(notice: Any) -> None:
+        link.push(notice)
+        if notices is not None:
+            notices(notice)
 
     def make(name: str) -> Any:
         if name in factories:
@@ -97,7 +117,7 @@ def build_host(
         if name == "activity":
             from winapi.activity import WindowsActivityProbe
 
-            return WindowsActivityProbe()
+            return WindowsActivityProbe(idle_source=link.idle_sec)  # D-024: idle from the tray
         if name == "locker":
             from winapi.lock import WindowsLocker
 
@@ -142,7 +162,9 @@ def build_host(
     upstreams = _upstreams(guard, env)
     proxy = None
     if upstreams:
-        proxy = DnsProxy(ProxyConfig(upstreams, port=port), activity=DnsActivity(events, notices))
+        proxy = DnsProxy(
+            ProxyConfig(upstreams, port=port), activity=DnsActivity(events, tray_notice)
+        )
     else:
         log.warning("chưa có DNS gốc (chạy `python -m service dns apply`): bộ lọc DNS tắt")
 
@@ -152,19 +174,39 @@ def build_host(
         timekeeper,
         keeper,
         make("activity"),
-        apps=AppController(make("processes"), events=events, notices=notices),
-        lock=LockController(make("locker"), events=events, notices=notices),
+        apps=AppController(make("processes"), events=events, notices=tray_notice),
+        lock=LockController(make("locker"), events=events, notices=tray_notice),
         local_unlock=local_unlock,
         dns=proxy,
         dns_guard=guard if guard.load_backup() else None,
-        notices=notices,
+        notices=tray_notice,
     )
-    host = AgentHost(runtime, store, proxy=proxy)
-    if creds is None:
+    views = IpcViews(runtime, link)
+    runtime.foreground_group = views.foreground_group
+    api = AgentClient(creds, creds_store) if creds is not None else None
+    guard = UninstallGuard(
+        store,
+        lambda: keeper.current,
+        server_verifier(api) if api is not None else None,
+        clock=timekeeper.now,
+    )
+
+    def send_request(payload: dict[str, Any]) -> int:
+        assert api is not None
+        reply = api.request("POST", "/api/v1/requests", json=payload)
+        return int(reply["request_id"])
+
+    ipc = IpcServer(
+        views,
+        port=int(env.get(ENV_IPC_PORT, "0")),
+        send_request=send_request if api is not None else None,
+        uninstall=guard.verify,
+    )
+    host = AgentHost(runtime, store, proxy=proxy, ipc=ipc, ipc_dir=data_dir.path, link=link)
+    if api is None:
         log.warning("máy chưa ghép đôi: chỉ chạy vòng lặp, chưa có luật")
         return host
 
-    api = AgentClient(creds, creds_store)
     sync = SyncLoop(
         api,
         store,

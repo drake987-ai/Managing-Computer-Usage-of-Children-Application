@@ -14,7 +14,8 @@ Every second (`AgentRuntime.tick`):
 `on_command` handles server commands from the WebSocket or heartbeat (P-3): ``lock_now``,
 ``unlock``, ``add_minutes``, ``purge_data``, ``policy_updated``, ``request_answered``.
 Notices for the tray (lock explanation, closed app, blocked site, warnings, answers) go to one
-``notices`` callback — the IPC server of P4 hands them to the tray.
+``notices`` callback — `service.ipc.TrayLink.push` hands them to the tray (D-004). The app group
+in the foreground comes from the tray's heartbeat (``foreground_group``, F1-6).
 
 A failing step is logged (no names, NT2) and the loop carries on: one bad tick must never stop
 enforcement (M5).
@@ -85,6 +86,7 @@ class AgentRuntime:
         dns_guard: DnsGuard | None = None,
         notices: Callable[[Any], Any] | None = None,
         refresh_policy: Callable[[], Any] | None = None,
+        foreground_group: Callable[[], str | None] | None = None,
         app_scan_sec: float = APP_SCAN_SEC,
         dns_check_sec: float = DNS_CHECK_SEC,
         monotonic: Callable[[], float] = time.monotonic,
@@ -95,6 +97,7 @@ class AgentRuntime:
         self.dns, self.dns_guard = dns, dns_guard
         self.notices = notices
         self.refresh_policy = refresh_policy
+        self.foreground_group = foreground_group  # tray heartbeat → app group (IPC, D-024)
         self.app_scan_sec, self.dns_check_sec = app_scan_sec, dns_check_sec
         self._mono = monotonic
         self.usage = UsageMeter(store)
@@ -155,7 +158,11 @@ class AgentRuntime:
             body, tz = policy.body, self._tz(policy.body)
 
             sample = self.activity.sample()
-            group = None  # foreground app group: reported by the tray (P4)
+            group = (
+                self._safe("foreground", self.foreground_group)
+                if self.foreground_group is not None
+                else None
+            )
             used = self.usage.tick(now, sample, group, tz)
             self.state = used.state
             st = self.store.agent_state()

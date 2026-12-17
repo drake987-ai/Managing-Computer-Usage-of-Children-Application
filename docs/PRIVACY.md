@@ -221,6 +221,15 @@ kích thước + thời điểm sửa), không ghi xuống đĩa, không gửi s
 sổ hay nội dung app. Sự kiện gửi đi chỉ là `app_start`/`app_stop`/`blocked_app` với `subject` = tên
 tệp (vd `game.exe`), đúng lược đồ F3-1.
 
+**Biểu tượng khay ↔ dịch vụ (IPC cục bộ, D-004)** — tệp `ipc.json` (cùng thư mục, chỉ SYSTEM ghi,
+người dùng đọc được) chỉ chứa **cổng** 127.0.0.1 và một **mã ngẫu nhiên** tạo lại mỗi lần dịch vụ
+khởi động; xóa khi dịch vụ dừng. Khoảng 5 giây/lần, khay báo cho dịch vụ: số giây **không chạm
+bàn phím/chuột** (để không tính giờ khi em rời máy, F1-3) và **tên tệp** của ứng dụng đang mở phía
+trước (vd `game.exe`, để tính đúng nhóm giờ chơi, F1-6). Hai giá trị này chỉ nằm **trong bộ nhớ**
+của dịch vụ (giá trị mới ghi đè giá trị cũ), không ghi xuống đĩa, không gửi server. Không có tiêu đề
+cửa sổ, đường dẫn hay nội dung. Danh sách vài ứng dụng/trang vừa bị chặn và yêu cầu em vừa gửi cũng
+chỉ giữ trong bộ nhớ (tối đa 10) để em bấm "chặn nhầm" mà không phải gõ chữ (D-007).
+
 Lệnh **"Xóa toàn bộ dữ liệu của con tôi"** (`purge_data`, F3-4) xóa toàn bộ `event_queue` và mọi
 bộ đếm của các ngày trước. Bộ đếm **hôm nay** được giữ lại (nếu xóa, trẻ được tính lại hạn mức từ 0);
 luật đã ký và mốc giờ được giữ như trên server (D-021, D-022).
