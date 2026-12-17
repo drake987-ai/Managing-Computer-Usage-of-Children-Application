@@ -7,7 +7,7 @@ Errors use the PROTOCOL shape ``{"error": "<code>", "detail": "<msg>"}``.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Request, status
 from fastapi.responses import JSONResponse
@@ -18,7 +18,9 @@ from app.core.device_tokens import ACCESS_TTL, AccessClaims, TokenError, verify_
 from app.core.ratelimit import RateLimiter, client_ip, rate_limit
 from app.core.signing import policy_verify_key_b64
 from app.db.base import utcnow
+from app.db.models import Device
 from app.services.enrollment import authenticate_device, enroll_device, refresh_tokens
+from app.services.heartbeat import process_heartbeat
 from app.services.policy import latest_policy, signed_document
 
 router = APIRouter(prefix="/api/v1", tags=["agent"])
@@ -107,6 +109,45 @@ class RefreshIn(BaseModel):
     refresh_token: str = Field(min_length=1, max_length=128)
 
 
+class QuotaUsed(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    daily: int = Field(ge=0, le=86_400)
+    groups: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,23}$")], int] = Field(
+        default_factory=dict, max_length=20
+    )
+
+
+class ClockTamper(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    detected: bool = False
+    delta_sec: float = Field(default=0, ge=-10 * 365 * 86_400, le=10 * 365 * 86_400)
+
+
+class HeartbeatIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    policy_version: int = Field(ge=0)
+    state: Literal["active", "idle", "locked", "offline_grace"]
+    # Validated for the agent's sake but not stored: no usage counters are kept from
+    # heartbeats (NT2); usage reaches the server only as F3-1 events.
+    quota_used_sec: QuotaUsed
+    client_wall_time: float = Field(gt=0)
+    mono_elapsed: float = Field(ge=0)
+    clock_tamper: ClockTamper = Field(default_factory=ClockTamper)
+    acked_command_ids: list[int] = Field(default_factory=list, max_length=100)
+
+
+class CommandOut(BaseModel):
+    id: int
+    type: str
+    args: dict[str, Any]
+
+
+class HeartbeatOut(BaseModel):
+    server_time: float
+    latest_policy_version: int
+    commands: list[CommandOut]
+
+
 # --- endpoints ------------------------------------------------------------------------
 
 
@@ -185,3 +226,29 @@ def get_policy(dev: CurrentDevice, db: DbSession) -> dict[str, Any] | JSONRespon
             status.HTTP_404_NOT_FOUND,
         )
     return signed_document(policy)
+
+
+@router.post("/heartbeat")
+def heartbeat(
+    body: HeartbeatIn, request: Request, dev: CurrentDevice, db: DbSession
+) -> HeartbeatOut:
+    """P-2 (every 60 s): server time for the agent's clock check (M6), latest policy
+    version, pending commands; clock tampering goes to the audit log (F1-5, D-005)."""
+    device = db.get(Device, dev.device_id)
+    assert device is not None  # authenticate_device just loaded it
+    result = process_heartbeat(
+        db,
+        device,
+        policy_version=body.policy_version,
+        client_wall_time=body.client_wall_time,
+        agent_tamper_detected=body.clock_tamper.detected,
+        agent_tamper_delta_sec=body.clock_tamper.delta_sec,
+        acked_command_ids=body.acked_command_ids,
+        ip=client_ip(request),
+    )
+    db.commit()
+    return HeartbeatOut(
+        server_time=result.server_time.timestamp(),
+        latest_policy_version=result.latest_policy_version,
+        commands=[CommandOut(**c) for c in result.commands],
+    )
