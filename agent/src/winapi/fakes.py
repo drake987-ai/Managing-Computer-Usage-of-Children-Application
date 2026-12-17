@@ -142,3 +142,20 @@ class FakeProcesses:
             self.killed.append(pid)
             del self.procs[pid]
         return True
+
+
+class FakeLocker:
+    """Records lock requests in place of `winapi.lock.WindowsLocker`; can drive a FakeActivity."""
+
+    def __init__(self, activity: FakeActivity | None = None, fail: bool = False) -> None:
+        self.activity = activity
+        self.fail = fail
+        self.calls = 0
+
+    def lock(self) -> bool:
+        self.calls += 1
+        if self.fail:
+            return False
+        if self.activity is not None:
+            self.activity.locked = True
+        return True
