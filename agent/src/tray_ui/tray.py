@@ -16,8 +16,9 @@ class TrayController(QObject):
     open_tab_requested = Signal(str)
     quit_requested = Signal()
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(self, demo_mode: bool = False, parent: QObject | None = None) -> None:
         super().__init__(parent)
+        self._demo_mode = demo_mode
         self._tray: QSystemTrayIcon | None = None
         self._last_notified_stage: WarningStage = WarningStage.NONE
         self._status_action: QAction | None = None
@@ -51,9 +52,12 @@ class TrayController(QObject):
             act = menu.addAction(label)
             act.triggered.connect(lambda _=False, k=tab_key: self.open_tab_requested.emit(k))
 
-        menu.addSeparator()
-        exit_act = menu.addAction("Đóng giao diện (Demo)")
-        exit_act.triggered.connect(self.quit_requested.emit)
+        # No "quit" for the child outside --demo: closing the tray would stop enforcement
+        # (F5-9), so it is not offered as a one-click menu item.
+        if self._demo_mode:
+            menu.addSeparator()
+            exit_act = menu.addAction("Đóng giao diện (Demo)")
+            exit_act.triggered.connect(self.quit_requested.emit)
 
         tray.setContextMenu(menu)
         tray.activated.connect(self._on_activated)

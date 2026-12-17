@@ -36,7 +36,7 @@ class TrayAppCoordinator:
         self.app = app
         self.demo_mode = demo_mode
         self.client = MockServiceClient()
-        self.tray = TrayController()
+        self.tray = TrayController(demo_mode=demo_mode)
         self.window = MainWindow(demo_mode=demo_mode)
         self.lock_screen = LockScreenWindow(demo_mode=demo_mode)
         self.demo_panel = DemoControlPanel() if demo_mode else None
@@ -63,9 +63,7 @@ class TrayAppCoordinator:
         self.window.eye_rest_requested.connect(self._show_eye_rest)
         self.window.uninstall_requested.connect(self._show_uninstall)
 
-        self.lock_screen.ask_more_time.connect(
-            lambda note: self._on_more_time("almost_done", note, 15)
-        )
+        self.lock_screen.ask_more_time.connect(self._on_more_time)
         self.lock_screen.demo_unlock_requested.connect(lambda: self._on_demo_action("reset_day"))
 
         if self.demo_panel is not None:
@@ -128,12 +126,12 @@ class TrayAppCoordinator:
         self.window.raise_()
         self.window.activateWindow()
 
-    def _on_more_time(self, reason_code: str, note: str, requested_min: int) -> None:
-        self.client.submit_more_time(reason_code, note, requested_min)
+    def _on_more_time(self, reason_code: str) -> None:
+        self.client.submit_more_time(reason_code)
         self.refresh()
 
-    def _on_wrong_block(self, subject: str, note: str) -> None:
-        self.client.submit_wrong_block(subject, note)
+    def _on_wrong_block(self, subject: str, reason_code: str) -> None:
+        self.client.submit_wrong_block(subject, reason_code)
         self.refresh()
 
     def _show_eye_rest(self) -> None:

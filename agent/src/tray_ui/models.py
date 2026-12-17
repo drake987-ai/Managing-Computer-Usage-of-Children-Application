@@ -61,7 +61,8 @@ class DailyStat:
 
     @property
     def within_limit(self) -> bool:
-        return self.non_study_min <= self.quota_min
+        """D-017: the daily quota (F1-1) counts *all* usage, study apps included."""
+        return self.total_min <= self.quota_min
 
 
 @dataclass(slots=True)
@@ -85,15 +86,30 @@ class BlockNotice:
     timestamp: str
 
 
+# D-007: predefined reasons only, no free-text box (NT2). Must match server REASON_CODES.
+REASON_CODES: tuple[str, ...] = ("homework", "almost_done", "wrong_block", "other")
+
+REASON_LABELS: dict[str, str] = {
+    "homework": "Em đang làm bài tập",
+    "almost_done": "Em sắp làm xong rồi",
+    "wrong_block": "Em nghĩ trang này bị chặn nhầm",
+    "other": "Lý do khác",
+}
+
+
+def reason_label(code: str | None) -> str:
+    """Kid-friendly Vietnamese label for a reason_code (D-007)."""
+    return REASON_LABELS.get(code or "", "Lý do khác")
+
+
 @dataclass(slots=True)
 class ChildRequestItem:
-    """Child voice request & parent response record (NT3)."""
+    """Child voice request & parent response record (NT3, D-007: no free text)."""
 
     id: int
     kind: str  # "more_time" | "wrong_block"
     subject: str | None
-    reason_code: str  # "homework" | "almost_done" | "wrong_block" | "other"
-    note: str
+    reason_code: str  # one of REASON_CODES
     status: str  # "pending" | "approved" | "denied"
     response: str | None
     created_at: str
@@ -152,12 +168,23 @@ class AgentSnapshot:
     eye_rest_remaining_sec: int = 1200
     eye_rest_due: bool = False
     latest_block: BlockNotice | None = None
+    # Subjects (app name / second-level domain) blocked recently: the only values the child
+    # can report as "wrong block" — no free-text input (D-007, NT2).
+    recent_blocked_subjects: list[str] = field(default_factory=list)
     last_sync_at: str = ""
     offline_mode: bool = False
 
     @property
     def effective_quota_min(self) -> int:
         return self.quota_total_min + self.bonus_min
+
+
+def normalize_subject(subject: str) -> str:
+    """F3-1/NT2: a request subject is an app name or domain, never a full URL."""
+    clean = subject.strip().lower()
+    if not clean or "/" in clean or "\\" in clean or ":" in clean or " " in clean:
+        raise ValueError("subject phải là tên ứng dụng hoặc tên miền, không phải URL")
+    return clean
 
 
 def compute_warning_stage(
@@ -182,7 +209,7 @@ def compute_warning_stage(
 
 
 def compute_streak(history: list[DailyStat]) -> int:
-    """Count consecutive recent days where non-study usage stayed within quota."""
+    """Count consecutive recent days where total usage stayed within quota (D-017)."""
     streak = 0
     for day in reversed(history):
         if day.within_limit:

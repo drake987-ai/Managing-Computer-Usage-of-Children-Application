@@ -1,17 +1,24 @@
-"""Service IPC boundary: MockServiceClient for standalone UI & NamedPipe stub for Service."""
+"""Service IPC boundary for the Tray UI.
+
+`ServiceClient` is the contract between the tray and the OGK Windows Service (D-004: HTTP on
+127.0.0.1 + local token; the real `HttpServiceClient` lands in P4-T1). `MockServiceClient`
+drives `--demo` and unit tests. This module must not import Qt (D-014: keeps a pystray
+fallback cheap).
+"""
 
 from __future__ import annotations
 
 import copy
-import json
+import hmac
 import os
 import secrets
-import sys
 import time
+from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Protocol
 
 from tray_ui.models import (
+    REASON_CODES,
     AgentSnapshot,
     AppGroupBudget,
     AuditEntry,
@@ -22,9 +29,8 @@ from tray_ui.models import (
     UsageRankItem,
     compute_warning_stage,
     current_hhmm,
+    normalize_subject,
 )
-
-PIPE_NAME = r"\\.\pipe\OpenGuardKidsAgent"
 
 
 class ServiceClient(Protocol):
@@ -32,17 +38,15 @@ class ServiceClient(Protocol):
 
     def get_snapshot(self) -> AgentSnapshot: ...
 
-    def submit_more_time(
-        self, reason_code: str, note: str, requested_min: int = 15
-    ) -> ChildRequestItem: ...
+    def submit_more_time(self, reason_code: str) -> ChildRequestItem:
+        """NT3 + D-016: the child only asks; the parent picks the minutes when approving."""
+        ...
 
-    def submit_wrong_block(self, subject: str, note: str) -> ChildRequestItem: ...
+    def submit_wrong_block(self, subject: str, reason_code: str) -> ChildRequestItem: ...
 
-    @property
-    def demo_uninstall_secret(self) -> str:
-        return self._uninstall_secret
-
-    def request_uninstall(self, parent_password: str) -> tuple[bool, str]: ...
+    def request_uninstall(self, parent_password: str) -> tuple[bool, str]:
+        """F4-5 / D-015: the *service* verifies the parent password and rate-limits it."""
+        ...
 
     def acknowledge_eye_rest(self) -> None: ...
 
@@ -51,13 +55,24 @@ class ServiceClient(Protocol):
     def trigger_demo_event(self, action: str) -> None: ...
 
 
+UNINSTALL_MAX_FAILURES = 5  # D-015, same policy as parent login (F5-1)
+UNINSTALL_LOCKOUT_SEC = 15 * 60
+
+
+def _check_reason(reason_code: str) -> str:
+    if reason_code not in REASON_CODES:
+        raise ValueError(f"reason_code không hợp lệ: {reason_code!r}")
+    return reason_code
+
+
 def _build_30_day_history(today: date) -> list[DailyStat]:
     """Generate deterministic 30-day realistic metadata for weekly/monthly tracker views."""
     weekdays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
     # Realistic pattern of study vs entertainment minutes across 30 days
-    study_pattern = [45, 50, 40, 55, 60, 35, 30, 50, 65, 45, 50, 55, 40, 25, 60]
-    ent_pattern = [65, 70, 55, 80, 95, 110, 105, 60, 75, 85, 70, 60, 100, 115, 65]
-    other_pattern = [15, 10, 15, 10, 15, 20, 15, 10, 15, 10, 15, 10, 15, 10, 12]
+    # D-017: daily quota counts all usage → totals hover around the 90'/120' quota
+    study_pattern = [30, 35, 25, 40, 30, 20, 25, 35, 40, 30, 35, 30, 25, 20, 30]
+    ent_pattern = [40, 45, 35, 50, 55, 60, 70, 40, 45, 50, 40, 35, 65, 75, 45]
+    other_pattern = [10, 5, 10, 5, 10, 15, 10, 5, 10, 5, 10, 5, 10, 10, 8]
 
     history: list[DailyStat] = []
     for offset in range(29, -1, -1):
@@ -67,7 +82,7 @@ def _build_30_day_history(today: date) -> list[DailyStat]:
         quota = 120 if is_weekend else 90
         if offset == 0:
             # Today matches initial live state (used 48m out of 90m)
-            study, ent, other = 35, 38, 10
+            study, ent, other = 20, 20, 8
         else:
             study = study_pattern[idx]
             ent = ent_pattern[idx]
@@ -98,7 +113,11 @@ class MockServiceClient:
         self,
         initial_remaining_sec: int = 42 * 60,
         uninstall_secret: str | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._clock = clock
+        self._uninstall_failures = 0
+        self._uninstall_locked_until = 0.0
         self._last_tick = time.monotonic()
         self._next_req_id = 3
         self._base_quota_min = 90
@@ -128,9 +147,9 @@ class MockServiceClient:
             today_schedule_slots=_default_schedule_slots(),
             current_slot_index=now_slot,
             app_groups=[
-                AppGroupBudget("study", "Học tập", 35, None, "#22C55E"),
-                AppGroupBudget("games", "Trò chơi", 22, 45, "#F97316"),
-                AppGroupBudget("other", "Giải trí & Khác", 26, 45, "#3B82F6"),
+                AppGroupBudget("study", "Học tập", 20, None, "#22C55E"),
+                AppGroupBudget("games", "Trò chơi", 12, 45, "#F97316"),
+                AppGroupBudget("other", "Giải trí & Khác", 16, 45, "#3B82F6"),
             ],
             daily_history=_build_30_day_history(today),
             top_apps=[
@@ -143,7 +162,7 @@ class MockServiceClient:
             top_domains=[
                 UsageRankItem("vio.edu.vn", 28, "Giáo dục"),
                 UsageRankItem("khanacademy.org", 20, "Giáo dục"),
-                UsageRankItem("thieunien.vn", 12, "Giải trí"),
+                UsageRankItem("thieunhi-tintuc.example", 12, "Giải trí"),
                 UsageRankItem("scratch.mit.edu", 11, "Giáo dục"),
                 UsageRankItem("truyennho.example", 8, "Giải trí"),
             ],
@@ -153,7 +172,6 @@ class MockServiceClient:
                     kind="more_time",
                     subject=None,
                     reason_code="homework",
-                    note="Em đang làm nốt bài tập Toán trên VioEdu ạ",
                     status="approved",
                     response="Mẹ đồng ý thêm 15 phút nhé, làm xong nhớ nghỉ mắt nha Bin.",
                     created_at="Hôm qua 19:45",
@@ -163,8 +181,7 @@ class MockServiceClient:
                     id=2,
                     kind="wrong_block",
                     subject="tinhoc.truonghoc.example",
-                    reason_code="wrong_block",
-                    note="Đây là trang ôn tập Tin học cô giáo giao bài ạ",
+                    reason_code="homework",
                     status="pending",
                     response=None,
                     created_at="Hôm nay 09:15",
@@ -213,7 +230,7 @@ class MockServiceClient:
                 ),
                 EmergencyResource(
                     title="Cổng thông tin Trường học",
-                    value="https://congtruong.edu.vn",
+                    value="https://truonghoc.example",
                     kind="url",
                     description=(
                         "Trang học tập nhà trường thuộc danh sách miễn chặn vĩnh viễn (NT6)."
@@ -229,6 +246,7 @@ class MockServiceClient:
             eye_rest_remaining_sec=20 * 60,
             eye_rest_due=False,
             latest_block=None,
+            recent_blocked_subjects=["tinhoc.truonghoc.example"],
             last_sync_at=current_hhmm(),
             offline_mode=False,
         )
@@ -268,16 +286,13 @@ class MockServiceClient:
         self._advance_clock()
         return copy.deepcopy(self._snapshot)
 
-    def submit_more_time(
-        self, reason_code: str, note: str, requested_min: int = 15
-    ) -> ChildRequestItem:
+    def submit_more_time(self, reason_code: str) -> ChildRequestItem:
         self._advance_clock()
         req = ChildRequestItem(
             id=self._next_req_id,
             kind="more_time",
-            subject=f"+{requested_min} phút",
-            reason_code=reason_code,
-            note=note.strip() or "Em xin thêm thời gian ạ",
+            subject=None,
+            reason_code=_check_reason(reason_code),
             status="pending",
             response=None,
             created_at=f"Hôm nay {current_hhmm()}",
@@ -286,15 +301,13 @@ class MockServiceClient:
         self._snapshot.requests.insert(0, req)
         return copy.deepcopy(req)
 
-    def submit_wrong_block(self, subject: str, note: str) -> ChildRequestItem:
+    def submit_wrong_block(self, subject: str, reason_code: str) -> ChildRequestItem:
         self._advance_clock()
-        clean_subject = subject.strip() or "trang-hoc-tap.example"
         req = ChildRequestItem(
             id=self._next_req_id,
             kind="wrong_block",
-            subject=clean_subject,
-            reason_code="wrong_block",
-            note=note.strip() or "Em nghĩ trang này phục vụ học tập ạ",
+            subject=normalize_subject(subject),
+            reason_code=_check_reason(reason_code),
             status="pending",
             response=None,
             created_at=f"Hôm nay {current_hhmm()}",
@@ -308,14 +321,26 @@ class MockServiceClient:
         return self._uninstall_secret
 
     def request_uninstall(self, parent_password: str) -> tuple[bool, str]:
-        # In real Service mode, this forwards to Server/Local hash verification + writes audit event
-        if len(parent_password) < 10:
-            return False, "Mật khẩu phụ huynh phải có ít nhất 10 ký tự."
-        if parent_password == self._uninstall_secret:
+        # Mirrors what the real service does (D-015): verify, rate-limit, audit.
+        now = self._clock()
+        if now < self._uninstall_locked_until:
+            wait_min = int((self._uninstall_locked_until - now + 59) // 60)
+            return False, f"Đã nhập sai quá nhiều lần. Vui lòng thử lại sau {wait_min} phút."
+        if len(parent_password) >= 10 and hmac.compare_digest(
+            parent_password.encode(), self._uninstall_secret.encode()
+        ):
+            self._uninstall_failures = 0
             return (
                 True,
                 "Xác thực hợp lệ! Đã ghi nhận sự kiện gỡ cài đặt vào nhật ký kiểm toán (F4).",
             )
+        self._uninstall_failures += 1
+        if self._uninstall_failures >= UNINSTALL_MAX_FAILURES:
+            self._uninstall_failures = 0
+            self._uninstall_locked_until = now + UNINSTALL_LOCKOUT_SEC
+            return False, "Đã nhập sai 5 lần. Chức năng gỡ cài đặt tạm khóa 15 phút."
+        if len(parent_password) < 10:
+            return False, "Mật khẩu phụ huynh phải có ít nhất 10 ký tự."
         return False, "Mật khẩu chưa đúng. Vui lòng nhờ phụ huynh kiểm tra lại."
 
     def acknowledge_eye_rest(self) -> None:
@@ -363,8 +388,8 @@ class MockServiceClient:
         elif action == "block_app":
             snap.latest_block = BlockNotice(
                 kind="app",
-                subject="game.exe (trùng mã băm SHA-256 của notepad_game)",
-                reason="Ứng dụng nằm trong danh sách tạm chặn vào giờ học bài",
+                subject="game.exe",
+                reason="Ứng dụng nằm trong danh sách tạm chặn vào giờ học bài (khớp mã SHA-256)",
                 rule_owner=snap.parent_name,
                 policy_id=snap.policy_version,
                 timestamp=current_hhmm(),
@@ -378,7 +403,13 @@ class MockServiceClient:
                 policy_id=snap.policy_version,
                 timestamp=current_hhmm(),
             )
-        elif action == "approve_15m":
+        if snap.latest_block is not None:
+            subj = snap.latest_block.subject
+            if subj not in snap.recent_blocked_subjects:
+                snap.recent_blocked_subjects.insert(0, subj)
+                del snap.recent_blocked_subjects[10:]
+
+        if action == "approve_15m":
             snap.is_locked = False
             snap.lock_reason = ""
             snap.bonus_min += 15
@@ -397,9 +428,8 @@ class MockServiceClient:
                     ChildRequestItem(
                         id=self._next_req_id,
                         kind="more_time",
-                        subject="+15 phút",
+                        subject=None,
                         reason_code="almost_done",
-                        note="Lệnh khẩn từ Dashboard phụ huynh",
                         status="approved",
                         response="Mẹ Lan đã cộng thêm 15 phút cho Bin.",
                         created_at=f"Hôm nay {current_hhmm()}",
@@ -428,40 +458,3 @@ class MockServiceClient:
             snap.grace_remaining_sec,
             snap.is_locked,
         )
-
-
-class NamedPipeServiceClient:
-    """Windows Named Pipe IPC client stub for connecting Tray UI to OGK Windows Service."""
-
-    def __init__(self, pipe_name: str = PIPE_NAME, timeout_ms: int = 1500) -> None:
-        self.pipe_name = pipe_name
-        self.timeout_ms = timeout_ms
-
-    def _call(self, command: str, payload: dict | None = None) -> dict:
-        if sys.platform != "win32":
-            raise RuntimeError("NamedPipeServiceClient chỉ chạy trên Windows")
-        import win32file  # type: ignore[import-untyped]
-
-        req_line = json.dumps({"cmd": command, "payload": payload or {}}, ensure_ascii=False)
-        handle = win32file.CreateFile(
-            self.pipe_name,
-            win32file.GENERIC_READ | win32file.GENERIC_WRITE,
-            0,
-            None,
-            win32file.OPEN_EXISTING,
-            0,
-            None,
-        )
-        try:
-            win32file.WriteFile(handle, (req_line + "\n").encode("utf-8"))
-            _, raw = win32file.ReadFile(handle, 65536)
-            return json.loads(raw.decode("utf-8").strip())
-        finally:
-            win32file.CloseHandle(handle)
-
-    def is_available(self) -> bool:
-        try:
-            res = self._call("ping")
-            return bool(res.get("ok"))
-        except Exception:
-            return False
