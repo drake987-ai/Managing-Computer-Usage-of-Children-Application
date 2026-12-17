@@ -62,7 +62,7 @@ def proxy(
     events, notices = sinks
     rules = DomainRules.from_policy(
         {"domains": {"block": list(BLOCK_TEST_DOMAINS)},
-         "categories_blocked": list(BLOCK_TEST_CATEGORIES)},
+         "categories_blocked": list(BLOCK_TEST_CATEGORIES), "safesearch": True},
         SET_BY,
     )  # fmt: skip
     cfg = ProxyConfig(upstreams=(("127.0.0.1", upstream[1]),), port=0, timeout=1.0)
@@ -137,9 +137,9 @@ def test_upstream_down_gives_servfail(sinks: tuple[list[Any], list[Any]]) -> Non
 
 def test_rule_update_applies_without_restart(proxy: DnsProxy) -> None:
     """F2-3: policy mới áp dụng ngay cho truy vấn kế tiếp."""
-    assert _ips(_ask(proxy, "www.youtube.com")) == [UPSTREAM_IP]
-    proxy.update_rules(DomainRules.from_policy({"domains": {"block": ["youtube.com"]}}, SET_BY), 9)
-    assert _ips(_ask(proxy, "m.youtube.com")) == [BLOCKED_V4]
+    assert _ips(_ask(proxy, "www.webtoons.com")) == [UPSTREAM_IP]
+    proxy.update_rules(DomainRules.from_policy({"domains": {"block": ["webtoons.com"]}}, SET_BY), 9)
+    assert _ips(_ask(proxy, "m.webtoons.com")) == [BLOCKED_V4]
 
 
 def test_events_and_notices(
@@ -167,3 +167,24 @@ def test_config_refuses_loop_to_itself() -> None:
         ProxyConfig(upstreams=(("127.0.0.1", 53),), port=53)
     with pytest.raises(ValueError):
         ProxyConfig(upstreams=())
+
+
+@pytest.mark.parametrize("tcp", [False, True])
+def test_safesearch_answers_cname_then_strict_address(
+    proxy: DnsProxy, upstream: tuple[FakeUpstream, int], tcp: bool
+) -> None:
+    """F2-5: www.google.com → CNAME forcesafesearch.google.com + A của host strict."""
+    reply = _ask(proxy, "www.google.com", tcp=tcp)
+    assert reply.header.rcode == RCODE.NOERROR
+    cname, addr = reply.rr[0], reply.rr[1]
+    assert QTYPE[cname.rtype] == "CNAME" and str(cname.rdata) == "forcesafesearch.google.com."
+    assert str(addr.rname) == "forcesafesearch.google.com." and str(addr.rdata) == UPSTREAM_IP
+    assert "forcesafesearch.google.com." in upstream[0].queries
+    assert "www.google.com." not in upstream[0].queries
+
+
+def test_safesearch_youtube_and_plain_google_services(proxy: DnsProxy) -> None:
+    """F2-5: YouTube → restrict.youtube.com; mail.google.com không bị đổi."""
+    yt = _ask(proxy, "www.youtube.com")
+    assert str(yt.rr[0].rdata) == "restrict.youtube.com."
+    assert _ips(_ask(proxy, "mail.google.com")) == [UPSTREAM_IP]

@@ -19,7 +19,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from dnslib import AAAA, QTYPE, RCODE, RR, A, DNSRecord
+from dnslib import AAAA, CNAME, QTYPE, RCODE, RR, A, DNSRecord
 from dnslib.server import BaseResolver, DNSLogger, DNSServer
 
 from dns_proxy.hosts import normalize_host
@@ -32,7 +32,8 @@ DEV_PORT = 15353
 PROD_PORT = 53
 BLOCKED_V4 = "0.0.0.0"  # noqa: S104 — an answer, not a bind address (D-006)
 BLOCKED_V6 = "::"
-BLOCK_TTL = 30  # seconds: an unblock by the parent shows up quickly
+BLOCK_TTL = 30
+SAFESEARCH_TTL = 300  # seconds: an unblock by the parent shows up quickly
 QUERY_EVENT_WINDOW = 300.0  # one domain_query per domain per 5 minutes (data minimization)
 NOTICE_WINDOW = 60.0  # D-006: at most one tray notice per domain per minute
 
@@ -193,7 +194,25 @@ class FilteringResolver(BaseResolver):
             log.warning("ghi sự kiện DNS lỗi: %s", type(exc).__name__)  # no names (NT2)
         if verdict.action is Action.BLOCK:
             return self.blocked_reply(request)
+        if verdict.action is Action.SAFESEARCH and verdict.target:
+            return self.safesearch_reply(request, verdict.target, tcp)
         return self.forward(request, tcp)
+
+    def safesearch_reply(self, request: DNSRecord, target: str, tcp: bool) -> DNSRecord:
+        """F2-5: ``qname CNAME <strict host>`` followed by the strict host's own records."""
+        qname, qtype = request.q.qname, request.q.qtype
+        reply = request.reply()
+        reply.add_answer(RR(qname, QTYPE.CNAME, rdata=CNAME(target), ttl=SAFESEARCH_TTL))
+        if qtype == QTYPE.CNAME:
+            return reply
+        sub = DNSRecord.question(target, QTYPE[qtype])
+        answer = self.forward(sub, tcp)
+        if answer.header.rcode != RCODE.NOERROR:
+            reply.header.rcode = answer.header.rcode
+            return reply
+        for rr in answer.rr:
+            reply.add_answer(rr)
+        return reply
 
     @staticmethod
     def blocked_reply(request: DNSRecord) -> DNSRecord:

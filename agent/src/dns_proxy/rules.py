@@ -6,7 +6,10 @@ Order, first match wins:
 2. Parent's ``domains.allow`` / ``domains.block`` — the most specific listed domain decides
    (``allow: hoc.example.test`` beats ``block: example.test``); allow wins a tie.
 3. Blocked category (``categories_blocked``) of the registrable domain → block.
-4. Otherwise → forward upstream.
+4. SafeSearch (``safesearch: true``, F2-5): the search/video front door of Google, Bing,
+   YouTube and DuckDuckGo is answered with a CNAME to the provider's strict host. A blocked
+   name stays blocked; an explicitly allowed one still gets SafeSearch.
+5. Otherwise → forward upstream.
 
 Every block carries a short Vietnamese reason and who set the rule (NT4); the proxy answers
 ``0.0.0.0``/``::`` and the tray explains the block (D-006).
@@ -41,6 +44,33 @@ CATEGORY_NAMES: Mapping[str, str] = {
 class Action(StrEnum):
     ALLOW = "allow"  # forward upstream
     BLOCK = "block"  # 0.0.0.0 / :: + tray notice (D-006)
+    SAFESEARCH = "safesearch"  # CNAME to the provider's strict host (F2-5)
+
+
+# F2-5: exact host names (not suffixes: mail.google.com must keep working) → strict host
+# documented by each provider for network-level SafeSearch.
+SAFESEARCH_CNAMES: Mapping[str, str] = {
+    **{
+        h: "forcesafesearch.google.com"
+        for tld in ("com", "com.vn", "co.uk", "co.jp", "com.au", "com.sg", "co.kr")
+        for h in (f"google.{tld}", f"www.google.{tld}")
+    },
+    "bing.com": "strict.bing.com",
+    "www.bing.com": "strict.bing.com",
+    **{
+        h: "restrict.youtube.com"
+        for h in (
+            "youtube.com",
+            "www.youtube.com",
+            "m.youtube.com",
+            "youtubei.googleapis.com",
+            "youtube.googleapis.com",
+            "www.youtube-nocookie.com",
+        )
+    },
+    "duckduckgo.com": "safe.duckduckgo.com",
+    "www.duckduckgo.com": "safe.duckduckgo.com",
+}
 
 
 @dataclass(frozen=True)
@@ -56,8 +86,9 @@ class Verdict:
     action: Action
     host: str
     domain: str  # registrable domain: the only thing that may go into an event (F3-1)
-    rule: str  # emergency | allow_rule | block_rule | category | default
+    rule: str  # emergency | allow_rule | block_rule | category | safesearch | default
     reason: BlockReason | None = None
+    target: str | None = None  # SafeSearch CNAME target
 
 
 def _data_lines(text: str) -> list[str]:
@@ -90,6 +121,7 @@ class DomainRules:
     allow: frozenset[str] = frozenset()
     block: frozenset[str] = frozenset()
     blocked_categories: frozenset[str] = frozenset()
+    safesearch: bool = False
     categories: Mapping[str, str] = field(default_factory=dict, repr=False)
     emergency: frozenset[str] = field(default_factory=frozenset, repr=False)
 
@@ -109,6 +141,7 @@ class DomainRules:
             allow=_domain_set(domains.get("allow") or []),
             block=_domain_set(domains.get("block") or []),
             blocked_categories=frozenset(c for c in cats if c in CATEGORY_NAMES),
+            safesearch=body.get("safesearch") is True,
             categories=load_categories() if categories is None else categories,
             emergency=load_emergency_allowlist() if emergency is None else emergency,
         )
@@ -130,7 +163,7 @@ class DomainRules:
         allowed = suffix_match(host, self.allow)
         blocked = suffix_match(host, self.block)
         if allowed and (not blocked or len(allowed) >= len(blocked)):
-            return Verdict(Action.ALLOW, host, domain, "allow_rule")
+            return self._allow(host, domain, "allow_rule")
         if blocked:
             reason = BlockReason(
                 code="domain_rule",
@@ -150,4 +183,10 @@ class DomainRules:
                 category=category,
             )
             return Verdict(Action.BLOCK, host, domain, "category", reason)
-        return Verdict(Action.ALLOW, host, domain, "default")
+        return self._allow(host, domain, "default")
+
+    def _allow(self, host: str, domain: str, rule: str) -> Verdict:
+        target = SAFESEARCH_CNAMES.get(host) if self.safesearch else None
+        if target:
+            return Verdict(Action.SAFESEARCH, host, domain, "safesearch", target=target)
+        return Verdict(Action.ALLOW, host, domain, rule)

@@ -137,3 +137,37 @@ def test_unknown_category_names_in_policy_are_ignored() -> None:
     rules = _rules(categories_blocked=["social", "bogus"], domains={"block": ["https://x"]})
     assert rules.blocked_categories == frozenset({"social"})
     assert rules.block == frozenset()
+
+
+@pytest.mark.parametrize(
+    ("host", "target"),
+    [
+        ("www.google.com", "forcesafesearch.google.com"),
+        ("www.google.com.vn", "forcesafesearch.google.com"),
+        ("www.bing.com", "strict.bing.com"),
+        ("www.youtube.com", "restrict.youtube.com"),
+        ("m.youtube.com", "restrict.youtube.com"),
+        ("youtubei.googleapis.com", "restrict.youtube.com"),
+        ("duckduckgo.com", "safe.duckduckgo.com"),
+    ],
+)
+def test_safesearch_maps_search_hosts_to_strict_cname(host: str, target: str) -> None:
+    """F2-5: Google→forcesafesearch, Bing→strict, YouTube→restrict, DuckDuckGo→safe."""
+    v = _rules(safesearch=True).decide(host)
+    assert (v.action, v.target) == (Action.SAFESEARCH, target)
+
+
+def test_safesearch_leaves_other_hosts_and_respects_switch() -> None:
+    """F2-5: chỉ đổi đúng host tìm kiếm (mail.google.com vẫn bình thường); tắt → không đổi."""
+    on = _rules(safesearch=True)
+    assert on.decide("mail.google.com").action is Action.ALLOW
+    assert on.decide("docs.google.com").action is Action.ALLOW
+    assert _rules(safesearch=False).decide("www.google.com").action is Action.ALLOW
+
+
+def test_blocked_beats_safesearch_and_allow_keeps_it() -> None:
+    """F2-5: YouTube bị chặn vẫn chặn; YouTube được PH cho phép vẫn có Restricted Mode."""
+    blocked = _rules(safesearch=True, domains={"block": ["youtube.com"]})
+    assert blocked.decide("www.youtube.com").action is Action.BLOCK
+    allowed = _rules(safesearch=True, domains={"allow": ["youtube.com"]})
+    assert allowed.decide("www.youtube.com").action is Action.SAFESEARCH
