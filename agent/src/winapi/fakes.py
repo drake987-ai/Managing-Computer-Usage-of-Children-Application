@@ -46,3 +46,16 @@ class FakeProtector:
         if not blob.startswith(self.PREFIX):
             raise DpapiError("giả lập: blob không do máy này bảo vệ")
         return base64.b64decode(blob[len(self.PREFIX) :])[::-1]
+
+
+class FakeActivity:
+    """Scripted idle time / lock state in place of `winapi.activity.WindowsActivityProbe`."""
+
+    def __init__(self, idle_sec: float | None = 0.0, locked: bool = False) -> None:
+        self.idle_sec = idle_sec
+        self.locked = locked
+
+    def sample(self):  # -> winapi.activity.ActivitySample
+        from winapi.activity import ActivitySample
+
+        return ActivitySample(self.idle_sec, self.locked)
