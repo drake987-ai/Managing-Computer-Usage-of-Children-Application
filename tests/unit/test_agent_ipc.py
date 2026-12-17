@@ -409,3 +409,65 @@ def test_reason_codes_match_tray_and_server() -> None:
     from tray_ui.models import REASON_CODES as TRAY
 
     assert tuple(SERVICE) == tuple(TRAY) == tuple(SERVER)
+
+
+def test_request_sender_records_unlock_request_event_once(store: AgentStore) -> None:
+    """NT3/F3-1: yêu cầu mới → event `unlock_request` (subject = loại); gửi trùng → không thêm."""
+    from service.ipc import request_sender
+
+    replies = iter([{"request_id": 9, "created": True}, {"request_id": 9, "created": False}])
+
+    class Api:
+        def request(self, method: str, path: str, json: Any = None) -> Any:
+            assert (method, path) == ("POST", "/api/v1/requests")
+            return next(replies)
+
+    send = request_sender(Api(), store, lambda: make_policy(), lambda: 1_765_000_000.0)
+    payload = {"kind": "more_time", "subject": None, "reason_code": "homework"}
+    assert send(payload) == 9 and send(payload) == 9
+    events = store.pending_events(10)
+    assert [(e["type"], e["subject"]) for e in events] == [("unlock_request", "more_time")]
+
+
+def test_add_minutes_records_override_granted(store: AgentStore) -> None:
+    """F4-2/NT3: PH cho thêm 30' → event `override_granted` (subject add_minutes, 1800 s)."""
+    rig = Rig(store)
+    rig.runtime.on_command({"id": 1, "type": "add_minutes", "args": {"minutes": 30}})
+    ev = [e for e in store.pending_events(10) if e["type"] == "override_granted"]
+    assert [(e["subject"], e["duration_sec"]) for e in ev] == [("add_minutes", 1800)]
+
+
+def test_parent_answer_reaches_the_tray_as_text_and_toast(ipc: Setup, tmp_path: Path) -> None:
+    """NT3: mọi yêu cầu có phản hồi — tray hiện lời PH (số phút, lời nhắn) và thông báo một lần."""
+    client = HttpServiceClient(tmp_path)
+    try:
+        item = client.submit_more_time("homework")
+        ipc.link.push(
+            CommandNotice(
+                "request_answered",
+                {
+                    "request_id": item.id,
+                    "status": "approved",
+                    "minutes": 15,
+                    "set_by": "Mẹ Lan",
+                    "response": "Nhớ nghỉ mắt nhé",
+                },
+            )
+        )
+        snap = client.get_snapshot()
+        req = snap.requests[0]
+        assert req.status == "approved" and "15 phút" in req.response
+        assert "Nhớ nghỉ mắt nhé" in req.response
+        toasts = client.take_answers()
+        assert toasts == [("Mẹ Lan cho em thêm 15 phút!", "Mẹ Lan nhắn: “Nhớ nghỉ mắt nhé”")]
+        assert client.take_answers() == []
+    finally:
+        client.close()
+
+
+def test_answer_text_for_denied_and_wrong_block() -> None:
+    """NT3: câu ngắn, thân thiện cho trẻ khi bị từ chối / báo chặn nhầm được xem."""
+    from tray_ui.models import answer_text
+
+    assert answer_text("denied", None, None, None)[0] == "Bố mẹ chưa đồng ý lần này"
+    assert "chặn nhầm" in answer_text("approved", None, None, "Bố", "wrong_block")[0]

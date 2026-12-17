@@ -272,3 +272,22 @@ def format_minutes_vi(minutes: int) -> str:
 def current_hhmm() -> str:
     """Return local HH:MM timestamp string for UI display."""
     return datetime.now().strftime("%H:%M")
+
+
+def answer_text(
+    status: str, minutes: int | None, response: str | None, set_by: str | None, kind: str = ""
+) -> tuple[str, str]:
+    """NT3: what the tray says when a parent answers (title, short sentence)."""
+    who = set_by or "Bố mẹ"
+    if status == "approved":
+        if minutes:
+            title, text = f"{who} cho em thêm {minutes} phút!", "Em dùng tiếp nhé."
+        elif kind == "wrong_block":
+            title, text = f"{who} đã xem báo chặn nhầm của em", "Bố mẹ đồng ý với em."
+        else:
+            title, text = f"{who} đã đồng ý", "Em dùng tiếp nhé."
+    else:
+        title, text = f"{who} chưa đồng ý lần này", "Em có thể hỏi lại bố mẹ sau nhé."
+    if response:
+        text = f"{who} nhắn: “{response}”"
+    return title, text

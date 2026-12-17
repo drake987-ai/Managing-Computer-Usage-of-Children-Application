@@ -306,6 +306,19 @@ class AgentRuntime:
                 if not 0 < minutes <= MAX_ADD_MINUTES:
                     return
                 self._add_bonus(minutes * 60.0)
+                policy = self.policies.current
+                self._safe(
+                    "override_event",
+                    lambda: self.store.enqueue_event(
+                        new_event(
+                            self.timekeeper.now(),
+                            "override_granted",
+                            "add_minutes",
+                            minutes * 60,
+                            policy.policy_id if policy else None,
+                        )
+                    ),
+                )
             elif typ == "purge_data":
                 self.store.purge_activity(self._today())
             elif typ == "policy_updated":

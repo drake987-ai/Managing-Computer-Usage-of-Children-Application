@@ -42,6 +42,7 @@ from urllib.parse import parse_qs, urlsplit
 from engine.quota import DAILY_BUCKET, match_group
 from engine.schedule import normalize, slot_of
 from engine.timekeeper import local_datetime
+from storage.store import new_event
 
 log = logging.getLogger(__name__)
 
@@ -193,8 +194,9 @@ class TrayLink:
         for item in self._requests:
             if item.get("id") == rid and status in ("approved", "denied"):
                 item["status"] = status
-                if isinstance(args.get("minutes"), int):
-                    item["minutes"] = args["minutes"]
+                for key in ("minutes", "response", "set_by"):
+                    if key in args:
+                        item[key] = args[key]
 
 
 # --- views --------------------------------------------------------------------------------
@@ -508,3 +510,27 @@ def read_ipc_file(folder: Path) -> tuple[int, str]:
     if not isinstance(port, int) or not isinstance(token, str) or not token:
         raise ValueError("ipc.json không hợp lệ")
     return port, token
+
+
+def request_sender(
+    api: Any, store: Any, policy: Callable[[], Any], now: Callable[[], float]
+) -> RequestSender:
+    """Forward a child request to the server (``POST /api/v1/requests``); a new request is also
+    an ``unlock_request`` event (F3-1, subject = kind) for the parent's report."""
+
+    def send(payload: dict[str, Any]) -> int:
+        reply = api.request("POST", "/api/v1/requests", json=payload)
+        if reply.get("created", True):
+            current = policy()
+            store.enqueue_event(
+                new_event(
+                    now(),
+                    "unlock_request",
+                    payload["kind"],
+                    0,
+                    current.policy_id if current else None,
+                )
+            )
+        return int(reply["request_id"])
+
+    return send

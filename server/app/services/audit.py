@@ -249,6 +249,7 @@ def _describe(
         "device.uninstall": "Bố mẹ đã nhập mật khẩu để gỡ ứng dụng khỏi máy tính.",
         "device.uninstall_failed": "Có người nhập sai mật khẩu khi gỡ ứng dụng.",
         "command.unlock": "Mở khóa máy.",
+        "request.answer": "Bố mẹ đã trả lời yêu cầu của em.",
         "child.purge": "Xóa toàn bộ dữ liệu sử dụng máy của em.",
     }
     return simple.get(action, "Có một thay đổi."), []

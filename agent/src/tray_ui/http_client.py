@@ -25,6 +25,7 @@ from tray_ui.models import (
     BlockNotice,
     ChildRequestItem,
     EmergencyResource,
+    answer_text,
     compute_warning_stage,
     normalize_subject,
 )
@@ -68,13 +69,20 @@ def _hhmm(ts: float | None) -> str:
 
 
 def _request_item(raw: dict[str, Any]) -> ChildRequestItem:
+    status = str(raw.get("status") or "pending")
+    response = None
+    if status != "pending":  # NT3: every request gets a visible answer
+        title, text = answer_text(
+            status, raw.get("minutes"), raw.get("response"), raw.get("set_by"), str(raw.get("kind"))
+        )
+        response = f"{title} {text}"
     return ChildRequestItem(
         id=int(raw.get("id") or 0),
         kind=str(raw.get("kind")),
         subject=raw.get("subject"),
         reason_code=str(raw.get("reason_code") or "other"),
-        status=str(raw.get("status") or "pending"),
-        response=None,
+        status=status,
+        response=response,
         created_at=f"Hôm nay {_hhmm(raw.get('created_at'))}",
     )
 
@@ -96,7 +104,6 @@ class HttpServiceClient:
         self._notice_seq = 0
         self._latest_block: BlockNotice | None = None
         self._lock_notice: dict[str, Any] | None = None
-        self._answers: dict[int, str] = {}
         self._eye_rest_started = monotonic()
         self._eye_rest_due = False
         self.notices: list[dict[str, Any]] = []  # new notices since the last snapshot
@@ -150,6 +157,20 @@ class HttpServiceClient:
             self._take_notice(n)
         return data
 
+    def take_answers(self) -> list[tuple[str, str]]:
+        """Parent answers received since the last call → (title, text) toasts (NT3)."""
+        out = []
+        for n in self.notices:
+            if n.get("kind") == "command" and n.get("type") == "request_answered":
+                a = n.get("args") or {}
+                out.append(
+                    answer_text(
+                        str(a.get("status")), a.get("minutes"), a.get("response"), a.get("set_by")
+                    )
+                )
+        self.notices.clear()
+        return out
+
     def today(self) -> dict[str, Any]:
         return self._call("GET", "/today")
 
@@ -190,10 +211,6 @@ class HttpServiceClient:
             )
         elif kind == "lock":
             self._lock_notice = n
-        elif kind == "command" and n.get("type") == "request_answered":
-            args = n.get("args") or {}
-            if isinstance(args.get("request_id"), int) and isinstance(args.get("status"), str):
-                self._answers[args["request_id"]] = args["status"]
 
     # --- ServiceClient --------------------------------------------------------------------
     def get_snapshot(self) -> AgentSnapshot:
@@ -213,8 +230,6 @@ class HttpServiceClient:
                 AppGroupBudget(g["id"], label, int(g["used_sec"] // 60), g["budget_min"], color)
             )
         requests = [_request_item(r) for r in td.get("requests") or []]
-        for r in requests:
-            r.status = self._answers.get(r.id, r.status)
         schedule = td.get("schedule") or "0" * 48
         if not self._eye_rest_due and self._mono() - self._eye_rest_started >= EYE_REST_SEC:
             self._eye_rest_due = True

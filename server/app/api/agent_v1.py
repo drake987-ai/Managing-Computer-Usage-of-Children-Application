@@ -42,6 +42,7 @@ from app.services.enrollment import authenticate_device, enroll_device, refresh_
 from app.services.events import MAX_BATCH, IncomingEvent, ingest_events
 from app.services.heartbeat import process_heartbeat
 from app.services.policy import latest_policy, signed_document
+from app.services.requests import RequestError, create_request
 from app.services.uninstall import UninstallStatus, verify_uninstall
 
 router = APIRouter(prefix="/api/v1", tags=["agent"])
@@ -50,6 +51,7 @@ router = APIRouter(prefix="/api/v1", tags=["agent"])
 enroll_limiter = RateLimiter(10, 60.0)
 refresh_limiter = RateLimiter(30, 60.0)
 uninstall_limiter = RateLimiter(10, 60.0)
+request_limiter = RateLimiter(10, 60.0)
 
 _STATUS = {
     "invalid_code": status.HTTP_400_BAD_REQUEST,
@@ -368,6 +370,60 @@ def post_events(body: EventsIn, request: Request, dev: CurrentDevice, db: DbSess
         retention_days=request.app.state.settings.retention_days,
     )
     return EventsOut(accepted=result.accepted, duplicates=result.duplicates, expired=result.expired)
+
+
+# --- child requests (NT3, D-007, D-016) ----------------------------------------------
+
+
+class RequestIn(BaseModel):
+    """No minutes (the parent picks them, D-016), no free text (D-007)."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["more_time", "wrong_block"]
+    subject: str | None = Field(default=None, min_length=1, max_length=253)
+    reason_code: Literal["homework", "almost_done", "wrong_block", "other"]
+
+    @model_validator(mode="after")
+    def _subject(self) -> RequestIn:
+        if self.kind == "more_time":
+            if self.subject is not None:
+                raise ValueError("more_time không có subject")
+            return self
+        raw = (self.subject or "").strip()
+        if not raw or _URL_CHARS.search(raw) or " " in raw:
+            raise ValueError("subject phải là tên ứng dụng .exe hoặc tên miền, không phải URL")
+        if raw.lower().endswith(".exe"):
+            if not _APP_RE.match(raw):
+                raise ValueError("tên ứng dụng không hợp lệ")
+            self.subject = raw.lower()
+            return self
+        host = normalize_host(raw)
+        if host is None:
+            raise ValueError("subject phải là tên miền")
+        self.subject = registrable_domain(host)  # NT2: second-level domain only
+        return self
+
+
+@router.post(
+    "/requests",
+    status_code=status.HTTP_201_CREATED,
+    response_model=None,
+    dependencies=[Depends(rate_limit(request_limiter))],
+)
+def post_request(
+    body: RequestIn, dev: CurrentDevice, db: DbSession
+) -> dict[str, Any] | JSONResponse:
+    """NT3: "Xin thêm giờ" / "Em nghĩ trang này bị chặn nhầm" from the tray, via the service."""
+    device = db.get(Device, dev.device_id)
+    assert device is not None
+    try:
+        req, created = create_request(
+            db, device, kind=body.kind, subject=body.subject, reason_code=body.reason_code
+        )
+    except RequestError as exc:
+        return JSONResponse({"error": exc.code, "detail": exc.message}, status_code=429)
+    db.commit()
+    return {"request_id": req.id, "created": created}
 
 
 # --- commands: ack + WebSocket (P-3, F4-2) --------------------------------------------

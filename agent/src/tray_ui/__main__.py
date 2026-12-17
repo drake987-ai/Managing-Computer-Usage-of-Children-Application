@@ -112,6 +112,9 @@ class TrayAppCoordinator:
             snap = self.client.get_snapshot()
         except ServiceUnavailableError:
             return  # service restarting: keep the last view, retry next second
+        if isinstance(self.client, HttpServiceClient):
+            for title, text in self.client.take_answers():  # NT3: show the parent's reply
+                self.tray.notify(title, text)
         self.tray.update_from_snapshot(snap)
         self.window.update_snapshot(snap)
         self.lock_screen.update_snapshot(snap)

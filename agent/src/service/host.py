@@ -26,7 +26,7 @@ from enforcer.dns_guard import BACKUP_NAME, DnsGuard
 from enforcer.lock import LockController
 from engine.offline import LocalUnlock
 from engine.timekeeper import Timekeeper
-from service.ipc import IpcServer, IpcViews, TrayLink
+from service.ipc import IpcServer, IpcViews, TrayLink, request_sender
 from service.runtime import AgentRuntime, TrayWatch
 from service.uninstall import UninstallGuard, server_verifier
 from storage import AgentStore, prepare_data_dir, resolve_data_dir
@@ -192,15 +192,14 @@ def build_host(
         clock=timekeeper.now,
     )
 
-    def send_request(payload: dict[str, Any]) -> int:
-        assert api is not None
-        reply = api.request("POST", "/api/v1/requests", json=payload)
-        return int(reply["request_id"])
-
     ipc = IpcServer(
         views,
         port=int(env.get(ENV_IPC_PORT, "0")),
-        send_request=send_request if api is not None else None,
+        send_request=(
+            request_sender(api, store, lambda: keeper.current, timekeeper.now)
+            if api is not None
+            else None
+        ),
         uninstall=guard.verify,
     )
     host = AgentHost(runtime, store, proxy=proxy, ipc=ipc, ipc_dir=data_dir.path, link=link)
