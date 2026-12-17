@@ -7,21 +7,22 @@ ids of another family answer 404. Writes are CSRF-protected by the global middle
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import Select, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession, ParentPrincipal
+from app.api.pagination import Page, PageNo, PageSize, paginate
 from app.core.crypto import NICKNAME, FieldCipher
 from app.core.policy_schema import PolicyBody
 from app.core.ratelimit import client_ip
 from app.core.signing import signing_key_from_settings
 from app.db import scoping
 from app.db.models import Child, Device, Parent, Policy
-from app.services.audit import record_audit
+from app.services.audit import AuditEntry, parent_entries, record_audit
 from app.services.devices import revoke_device
 from app.services.enrollment import create_enroll_code
 from app.services.policy import (
@@ -33,9 +34,7 @@ from app.services.policy import (
 
 router = APIRouter(prefix="/parent", tags=["parent"])
 
-T = TypeVar("T")
 AgeBand = Literal["6-11", "12-15", "16-17"]
-MAX_PAGE_SIZE = 100
 
 
 # --- schemas --------------------------------------------------------------------------
@@ -105,13 +104,6 @@ class PolicyOut(BaseModel):
     body: PolicyBody
 
 
-class Page(BaseModel, Generic[T]):
-    items: list[T]
-    page: int
-    page_size: int
-    total: int
-
-
 # --- helpers --------------------------------------------------------------------------
 
 
@@ -120,14 +112,6 @@ def get_cipher(request: Request) -> FieldCipher:
 
 
 Cipher = Annotated[FieldCipher, Depends(get_cipher)]
-PageNo = Annotated[int, Query(ge=1, le=10_000)]
-PageSize = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
-
-
-def _paginate(db: Session, stmt: Select[Any], page: int, page_size: int) -> tuple[list[Any], int]:
-    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
-    rows = list(db.scalars(stmt.limit(page_size).offset((page - 1) * page_size)))
-    return rows, total
 
 
 def _not_found() -> HTTPException:
@@ -179,7 +163,7 @@ def list_children(
     p: ParentPrincipal, db: DbSession, cipher: Cipher, page: PageNo = 1, page_size: PageSize = 20
 ) -> Page[ChildOut]:
     assert p.parent_id is not None
-    rows, total = _paginate(db, scoping.children_of(p.parent_id), page, page_size)
+    rows, total = paginate(db, scoping.children_of(p.parent_id), page, page_size)
     return Page[ChildOut](
         items=[_child_out(db, cipher, c) for c in rows],
         page=page,
@@ -362,7 +346,7 @@ def list_devices(
     page_size: PageSize = 20,
 ) -> Page[DeviceOut]:
     assert p.parent_id is not None
-    rows, total = _paginate(db, scoping.devices_of(p.parent_id, child_id), page, page_size)
+    rows, total = paginate(db, scoping.devices_of(p.parent_id, child_id), page, page_size)
     return Page[DeviceOut](
         items=[_device_out(d) for d in rows], page=page, page_size=page_size, total=total
     )
@@ -417,3 +401,25 @@ def remove_device(device_id: str, request: Request, p: ParentPrincipal, db: DbSe
         )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- audit (F4-4) ---------------------------------------------------------------------
+
+
+@router.get("/audit")
+def list_audit(
+    p: ParentPrincipal,
+    db: DbSession,
+    child_id: int | None = None,
+    page: PageNo = 1,
+    page_size: PageSize = 50,
+) -> Page[AuditEntry]:
+    """F4-4: who changed what, when, from which IP, old and new values — newest first.
+
+    Scoped in SQL by ``scoping.audit_of``: a foreign ``child_id`` simply yields nothing,
+    while entries about this parent's purged children stay visible (D-011)."""
+    assert p.parent_id is not None
+    rows, total = paginate(db, scoping.audit_of(p.parent_id, child_id), page, page_size)
+    return Page[AuditEntry](
+        items=parent_entries(db, rows), page=page, page_size=page_size, total=total
+    )

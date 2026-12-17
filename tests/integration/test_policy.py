@@ -117,8 +117,14 @@ def test_edit_creates_new_version_old_one_unchanged(
         select(AuditLog).where(AuditLog.action == "policy.create").order_by(AuditLog.id.desc())
     ).first()
     assert audit is not None
-    assert json.loads(audit.old_json or "{}") == {"version": 1}
-    assert json.loads(audit.new_json or "{}") == {"version": 2}
+    assert json.loads(audit.old_json or "{}") == {
+        "version": 1,
+        "changes": {"quota.weekday_min": 90, "quota.weekend_min": 120},
+    }
+    assert json.loads(audit.new_json or "{}") == {
+        "version": 2,
+        "changes": {"quota.weekday_min": 60, "quota.weekend_min": 90},
+    }
 
 
 def test_invalid_policy_is_rejected_before_signing(

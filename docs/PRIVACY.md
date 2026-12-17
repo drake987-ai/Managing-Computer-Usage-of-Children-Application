@@ -126,12 +126,12 @@
 | `audit_log.id` | Khóa nội bộ | 90 ngày | Hệ thống |
 | `audit_log.ts` | Lúc nào | 90 ngày | PH, Trẻ |
 | `audit_log.actor_type` | Ai thực hiện: phụ huynh / thiết bị / hệ thống | 90 ngày | PH, Trẻ |
-| `audit_log.actor_id` | Mã của người/thiết bị thực hiện | 90 ngày | PH, Trẻ |
+| `audit_log.actor_id` | Mã của người/thiết bị thực hiện (trẻ chỉ thấy tên hiển thị của PH / "Máy tính của em" / "Ứng dụng", không thấy mã) | 90 ngày | PH |
 | `audit_log.ip` | Thực hiện từ IP nào — F4-4 yêu cầu; chỉ IP của phiên phụ huynh/thiết bị | 90 ngày | PH |
 | `audit_log.action` | Hành động, vd `policy.create`, `enroll_code.create` (= bằng chứng đồng ý), `device.clock_tamper` (D-005) | 90 ngày | PH, Trẻ |
 | `audit_log.target_type` | Loại đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
 | `audit_log.target_id` | Đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
-| `audit_log.old_json` | Giá trị cũ — **không bao giờ** chứa mật khẩu, băm, token hay khóa | 90 ngày | PH, Trẻ |
+| `audit_log.old_json` | Giá trị cũ — **không bao giờ** chứa mật khẩu, băm, token hay khóa. Đổi luật: chỉ các luật thay đổi (vd `quota.weekday_min: 90`). Trẻ xem dưới dạng câu ngắn | 90 ngày | PH, Trẻ |
 | `audit_log.new_json` | Giá trị mới — cùng ràng buộc như trên | 90 ngày | PH, Trẻ |
 | `audit_log.child_id` | Thay đổi liên quan trẻ nào (để trẻ xem được). Không phải khóa ngoại: dòng "đã xóa dữ liệu của trẻ" phải còn lại làm bằng chứng sau khi xóa | 90 ngày | PH, Trẻ |
 

@@ -15,14 +15,14 @@ from pathlib import Path
 from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.policy_schema import PolicyBody
 from app.core.signing import canonical_json, sign_document
 from app.db.base import utcnow
 from app.db.models import Child, Parent, Policy
-from app.services.audit import record_audit
+from app.services.audit import policy_changes, record_audit
 
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[1] / "data" / "default_policy_6_11.json"
 SYSTEM_SET_BY = "Mặc định của ứng dụng"
@@ -58,8 +58,10 @@ def create_policy(
     ``parent`` None = created by the system (default policy); ``set_by`` then says so.
     """
     now = (now or utcnow()).replace(microsecond=0)
-    current = db.scalar(select(func.max(Policy.version)).where(Policy.child_id == child.id))
+    previous = latest_policy(db, child.id)
+    current = previous.version if previous is not None else None
     version = (current or 0) + 1
+    wire_body = body.to_wire()
     policy = Policy(
         child_id=child.id,
         version=version,
@@ -76,8 +78,12 @@ def create_policy(
         "child_id": child.id,
         "issued_at": iso_utc(now),
         "set_by": parent.display_name if parent is not None else SYSTEM_SET_BY,
-        "body": body.to_wire(),
+        "body": wire_body,
     }
+    old_values: dict[str, Any] = {}
+    new_values: dict[str, Any] = {}
+    if previous is not None:  # F4-4: old & new value of every rule that changed
+        old_values, new_values = policy_changes(json.loads(previous.body_json)["body"], wire_body)
     policy.signature = sign_document(key, document)
     policy.body_json = canonical_json(document).decode("utf-8")
     record_audit(
@@ -89,8 +95,8 @@ def create_policy(
         target_type="policy",
         target_id=policy.id,
         child_id=child.id,
-        old={"version": current} if current else None,
-        new={"version": version},
+        old=None if previous is None else {"version": current, "changes": old_values},
+        new={"version": version, "changes": new_values} if previous else {"version": version},
     )
     db.flush()
     return policy
