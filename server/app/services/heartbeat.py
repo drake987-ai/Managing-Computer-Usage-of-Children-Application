@@ -17,12 +17,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.base import utcnow
-from app.db.models import AuditLog, Command, Device
+from app.db.models import AuditLog, Device
 from app.services.audit import record_audit
+from app.services.commands import ack as ack_commands
+from app.services.commands import pending as pending_commands
 from app.services.policy import latest_policy
 
 CLOCK_SKEW_WARN_SEC = 300  # M6 threshold: 5 minutes between agent and server clocks
@@ -109,36 +111,13 @@ def process_heartbeat(
     if abs(skew) > CLOCK_SKEW_WARN_SEC:
         logged |= _log_clock_tamper(db, device, source="server", delta_sec=skew, ip=ip, now=now)
 
-    if acked_command_ids:
-        db.execute(
-            update(Command)
-            .where(
-                Command.device_id == device.id,  # a device can only ack its own commands
-                Command.id.in_(acked_command_ids),
-                Command.acked_at.is_(None),
-            )
-            .values(acked_at=now)
-            .execution_options(synchronize_session=False)
-        )
-
-    pending = list(
-        db.scalars(
-            select(Command)
-            .where(Command.device_id == device.id, Command.acked_at.is_(None))
-            .order_by(Command.id)
-            .limit(MAX_COMMANDS_PER_BEAT)
-        )
-    )
-    for cmd in pending:
-        if cmd.delivered_at is None:
-            cmd.delivered_at = now
+    ack_commands(db, device.id, acked_command_ids, now)
+    commands = pending_commands(db, device.id, MAX_COMMANDS_PER_BEAT, now)
     policy = latest_policy(db, device.child_id)
     db.flush()
     return BeatResult(
         server_time=now,
         latest_policy_version=policy.version if policy is not None else 0,
-        commands=[
-            {"id": c.id, "type": c.type, "args": json.loads(c.args_json or "{}")} for c in pending
-        ],
+        commands=commands,
         clock_tamper_logged=logged,
     )

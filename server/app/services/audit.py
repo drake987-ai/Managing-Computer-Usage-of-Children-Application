@@ -216,6 +216,11 @@ def _describe(
         return f"Luật được cập nhật (phiên bản {version}).", _policy_change_lines(
             changes_old, changes_new
         )
+    if action == "command.lock_now":
+        reason = new.get("reason")
+        return "Khóa máy ngay.", [f"Lý do: {reason}"] if reason else []
+    if action == "command.add_minutes":
+        return f"Cộng thêm {new.get('minutes')} phút dùng máy.", []
     if action == "device.rename":
         return "Đổi tên máy tính.", [f"{old.get('label')} → {new.get('label')}."]
     simple = {
@@ -227,6 +232,7 @@ def _describe(
         "device.revoke": "Gỡ một máy tính khỏi ứng dụng.",
         "device.replace": "Ứng dụng được cài lại, máy cũ đã được gỡ.",
         "device.clock_tamper": "Đồng hồ máy tính bị lệch giờ. Thời gian vẫn được tính đúng.",
+        "command.unlock": "Mở khóa máy.",
     }
     return simple.get(action, "Có một thay đổi."), []
 

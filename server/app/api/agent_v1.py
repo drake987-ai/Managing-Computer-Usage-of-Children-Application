@@ -6,14 +6,28 @@ Errors use the PROTOCOL shape ``{"error": "<code>", "detail": "<msg>"}``.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import json
 import re
 import time
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Header, Request, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    Header,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from starlette.concurrency import run_in_threadpool
+from starlette.websockets import WebSocketState
 
 from app.api.deps import DbSession
 from app.core.device_tokens import ACCESS_TTL, AccessClaims, TokenError, verify_access_token
@@ -22,6 +36,8 @@ from app.core.ratelimit import RateLimiter, client_ip, rate_limit
 from app.core.signing import policy_verify_key_b64
 from app.db.base import utcnow
 from app.db.models import Device
+from app.services import commands
+from app.services.commands import CLOSE, CommandBus
 from app.services.enrollment import authenticate_device, enroll_device, refresh_tokens
 from app.services.events import MAX_BATCH, IncomingEvent, ingest_events
 from app.services.heartbeat import process_heartbeat
@@ -349,3 +365,136 @@ def post_events(body: EventsIn, request: Request, dev: CurrentDevice, db: DbSess
         retention_days=request.app.state.settings.retention_days,
     )
     return EventsOut(accepted=result.accepted, duplicates=result.duplicates, expired=result.expired)
+
+
+# --- commands: ack + WebSocket (P-3, F4-2) --------------------------------------------
+
+
+@router.post("/commands/{command_id}/ack", status_code=status.HTTP_204_NO_CONTENT)
+def ack_command(command_id: int, dev: CurrentDevice, db: DbSession) -> Response:
+    """Ack without a WebSocket. Another device's command looks like a missing one (404)."""
+    if not commands.owns_command(db, dev.device_id, command_id):
+        return JSONResponse(
+            {"error": "not_found", "detail": "Không tìm thấy lệnh."}, status.HTTP_404_NOT_FOUND
+        )
+    commands.ack(db, dev.device_id, [command_id])
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+WS_AUTH_TIMEOUT_SEC = 10.0
+WS_CLOSE_AUTH = 4401
+WS_CLOSE_BAD_FRAME = 4400
+WS_MAX_PENDING = 50
+
+
+def _ws_authenticate(app: Any, token: str) -> tuple[str, float]:
+    with app.state.session_factory() as db:
+        device, claims = authenticate_device(db, app.state.settings.hmac_key_bytes, token)
+        return device.id, claims.expires_at.timestamp()
+
+
+def _ws_pending(app: Any, device_id: str) -> list[dict[str, Any]]:
+    with app.state.session_factory() as db:
+        out = commands.pending(db, device_id, WS_MAX_PENDING)
+        db.commit()
+        return out
+
+
+def _ws_ack(app: Any, device_id: str, command_id: int) -> None:
+    with app.state.session_factory() as db:
+        commands.ack(db, device_id, [command_id])
+        db.commit()
+
+
+def _frame(raw: str) -> dict[str, Any] | None:
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("type"), str) else None
+
+
+@router.websocket("/ws")
+async def command_socket(ws: WebSocket) -> None:
+    """P-3: push urgent commands (lock now, unlock, +minutes) in well under 5 s (F4-2).
+
+    First frame ``{"type": "auth", "access_token": …}`` within 10 s, else close 4401.
+    Then: every unacked command is sent; new ones arrive as soon as they are committed;
+    ``ping`` → ``pong``; ``ack`` → ``ack_ok``. The socket closes (4401) when the access
+    token expires or the parent removes the device; the agent refreshes and reconnects.
+    """
+    await ws.accept()
+    app = ws.app
+    try:
+        first = _frame(await asyncio.wait_for(ws.receive_text(), WS_AUTH_TIMEOUT_SEC))
+    except (TimeoutError, WebSocketDisconnect):
+        await _close(ws, WS_CLOSE_AUTH)
+        return
+    token = first.get("access_token") if first and first["type"] == "auth" else None
+    if not isinstance(token, str) or not token:
+        await _close(ws, WS_CLOSE_AUTH)
+        return
+    try:
+        device_id, expires_at = await run_in_threadpool(_ws_authenticate, app, token)
+    except TokenError:
+        await _close(ws, WS_CLOSE_AUTH)
+        return
+
+    bus: CommandBus = app.state.command_bus
+    sub = bus.subscribe(device_id)
+    sent: set[int] = set()
+    receive: asyncio.Task[str] | None = None
+    wake: asyncio.Task[str] | None = None
+
+    async def flush() -> None:
+        for cmd in await run_in_threadpool(_ws_pending, app, device_id):
+            if cmd["id"] not in sent:
+                await ws.send_json(cmd)
+                sent.add(cmd["id"])
+
+    try:
+        await ws.send_json({"type": "auth_ok", "server_time": time.time()})
+        await flush()
+        receive = asyncio.ensure_future(ws.receive_text())
+        wake = asyncio.ensure_future(sub.queue.get())
+        while True:
+            remaining = expires_at - time.time()
+            if remaining <= 0:
+                await _close(ws, WS_CLOSE_AUTH)
+                return
+            done, _ = await asyncio.wait(
+                {receive, wake}, timeout=remaining, return_when=asyncio.FIRST_COMPLETED
+            )
+            if wake in done:
+                if wake.result() == CLOSE:
+                    await _close(ws, WS_CLOSE_AUTH)
+                    return
+                await flush()
+                wake = asyncio.ensure_future(sub.queue.get())
+            if receive in done:
+                frame = _frame(receive.result())  # raises WebSocketDisconnect on close
+                if frame is None or frame["type"] not in {"ping", "ack"}:
+                    await _close(ws, WS_CLOSE_BAD_FRAME)
+                    return
+                if frame["type"] == "ping":
+                    await ws.send_json({"type": "pong", "server_time": time.time()})
+                else:
+                    command_id = frame.get("id")
+                    if isinstance(command_id, int) and not isinstance(command_id, bool):
+                        await run_in_threadpool(_ws_ack, app, device_id, command_id)
+                        await ws.send_json({"type": "ack_ok", "id": command_id})
+                receive = asyncio.ensure_future(ws.receive_text())
+    except WebSocketDisconnect:
+        return
+    finally:
+        for task in (receive, wake):
+            if task is not None and not task.done():
+                task.cancel()
+        bus.unsubscribe(sub)
+
+
+async def _close(ws: WebSocket, code: int) -> None:
+    if ws.client_state == WebSocketState.CONNECTED:
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+            await ws.close(code)

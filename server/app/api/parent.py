@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,7 @@ from app.core.signing import signing_key_from_settings
 from app.db import scoping
 from app.db.models import Child, Device, Parent, Policy
 from app.services.audit import AuditEntry, parent_entries, record_audit
+from app.services.commands import active_devices, enqueue
 from app.services.devices import revoke_device
 from app.services.enrollment import create_enroll_code
 from app.services.policy import (
@@ -330,8 +331,73 @@ def new_child_policy(
         parent=db.get(Parent, p.parent_id),
         ip=client_ip(request),
     )
+    devices = active_devices(db, child.id)
+    for d in devices:  # F4-2: agents fetch the new version now instead of at the next beat
+        enqueue(db, d.id, "policy_updated", {"version": policy.version})
     db.commit()
+    for d in devices:
+        request.app.state.command_bus.notify(d.id)
     return _policy_out(policy)
+
+
+# --- urgent commands (P-3, F4-2) ------------------------------------------------------
+
+
+class CommandIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["lock_now", "unlock", "add_minutes"]
+    minutes: Literal[15, 30, 60] | None = None  # add_minutes only (D-016 choices)
+    reason: str | None = Field(default=None, min_length=1, max_length=80)  # lock_now (NT4)
+
+    @model_validator(mode="after")
+    def _args_match_type(self) -> CommandIn:
+        if (self.type == "add_minutes") != (self.minutes is not None):
+            raise ValueError("minutes chỉ dùng (và bắt buộc) với add_minutes")
+        if self.reason is not None and self.type != "lock_now":
+            raise ValueError("reason chỉ dùng với lock_now")
+        return self
+
+
+class CommandsOut(BaseModel):
+    command_ids: list[int]
+
+
+@router.post("/children/{child_id}/commands", status_code=status.HTTP_201_CREATED)
+def send_command(
+    child_id: int, body: CommandIn, request: Request, p: ParentPrincipal, db: DbSession
+) -> CommandsOut:
+    """P-3: lock now / unlock / add minutes on every active device of the child (< 5 s).
+
+    ``set_by`` travels with the command so the child sees who did it (NT4)."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    devices = active_devices(db, child.id)
+    if not devices:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Trẻ chưa có máy tính nào được kết nối.")
+    parent = db.get(Parent, p.parent_id)
+    assert parent is not None
+    args: dict[str, Any] = {"set_by": parent.display_name}
+    if body.minutes is not None:
+        args["minutes"] = body.minutes
+    if body.type == "lock_now":
+        args["reason"] = body.reason
+    cmds = [enqueue(db, d.id, body.type, args) for d in devices]
+    record_audit(
+        db,
+        actor_type="parent",
+        actor_id=p.parent_id,
+        ip=client_ip(request),
+        action=f"command.{body.type}",
+        target_type="child",
+        target_id=child.id,
+        child_id=child.id,
+        new={k: v for k, v in args.items() if k != "set_by"} | {"devices": len(cmds)},
+    )
+    db.commit()
+    bus = request.app.state.command_bus
+    for d in devices:
+        bus.notify(d.id)
+    return CommandsOut(command_ids=[c.id for c in cmds])
 
 
 # --- devices --------------------------------------------------------------------------
@@ -400,6 +466,7 @@ def remove_device(device_id: str, request: Request, p: ParentPrincipal, db: DbSe
             new={"revoked": True},
         )
     db.commit()
+    request.app.state.command_bus.disconnect(device.id)  # close its WebSocket now
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

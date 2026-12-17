@@ -115,7 +115,7 @@
 | `command.id` | Khóa nội bộ, dùng để xác nhận đã nhận (ack) | 90 ngày | Hệ thống |
 | `command.device_id` | Lệnh cho máy nào | 90 ngày | Hệ thống |
 | `command.type` | Khóa ngay / mở khóa / cộng giờ / xóa dữ liệu / có luật mới / đã trả lời yêu cầu | 90 ngày | PH |
-| `command.args_json` | Tham số lệnh, vd số phút cộng thêm | 90 ngày | PH |
+| `command.args_json` | Tham số lệnh: số phút cộng thêm, số phiên bản luật mới, tên hiển thị PH đã ra lệnh (`set_by`) và lý do khóa ngắn do PH viết (≤80 ký tự) — để trẻ biết ai khóa và vì sao (NT4). Không chứa dữ liệu hoạt động của trẻ | 90 ngày | PH, Trẻ (trên khay) |
 | `command.created_at` | Thời điểm tạo lệnh | 90 ngày | PH |
 | `command.delivered_at` | Đã gửi xuống máy | 90 ngày | PH |
 | `command.acked_at` | Máy xác nhận đã thực hiện | 90 ngày | PH |

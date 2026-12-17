@@ -14,6 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.csrf import CSRFMiddleware
 from app.core.device_tokens import TokenError
 from app.db.session import make_engine, make_session_factory
+from app.services.commands import CommandBus
 
 APP_VERSION = "0.1.0"
 
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.env == "development" else None,
     )
     app.state.settings = settings
+    app.state.command_bus = CommandBus()
     # CSRF on every POST/PUT/PATCH/DELETE outside the bearer-token agent API (F5-2).
     app.add_middleware(CSRFMiddleware)
     app.include_router(auth.router)
