@@ -1,5 +1,7 @@
-"""Agent command line: `python -m service enroll --server … --code … --ca-cert … --pin …`
-and `python -m service dns apply|check|restore|status` (F2-7, [ADMIN]).
+"""Agent command line: `python -m service enroll --server … --code … --ca-cert … --pin …`,
+`python -m service dns apply|check|restore|status` (F2-7, [ADMIN]), `python -m service run`
+(the agent in the foreground, for dev/demo) and `python -m service uninstall` (parent password,
+F4-5 — called by `agent/scripts/uninstall_service.ps1`).
 
 Run from an elevated prompt on the child's computer (the data folder is restricted to
 SYSTEM/Administrators). Enrollment is the moment the parent's consent is recorded (P-1): the
@@ -109,6 +111,58 @@ def cmd_dns(
     return 1 if report.errors else 0
 
 
+def cmd_run(env: dict[str, str] | None = None) -> int:
+    """Run the whole agent in this console until Ctrl+C (dev/demo; production = the service)."""
+    from service.host import build_host
+
+    host = build_host(env)
+    host.start()
+    print("OpenGuard Kids đang chạy. Nhấn Ctrl+C để dừng.")
+    try:
+        while not host.stop_event.wait(1.0):
+            pass
+    except KeyboardInterrupt:
+        pass
+    host.stop()
+    return 0
+
+
+def cmd_uninstall(
+    *,
+    env: dict[str, str] | None = None,
+    read_password: Callable[[str], str] | None = None,
+    protector: SecretProtector | None = None,
+) -> int:
+    """F4-5/D-015: check the parent's password (server, or the local unlock hash offline).
+
+    Exit 0 = verified: `uninstall_service.ps1` then stops the service (so it no longer resets
+    DNS), runs `dns restore`, removes the service and the data folder. Exit 3 = refused:
+    nothing is touched."""
+    import getpass
+
+    from service.uninstall import UninstallGuard, server_verifier
+    from sync.client import AgentClient
+    from sync.policy import PolicyKeeper
+
+    data_dir = resolve_data_dir(env if env is not None else dict(os.environ))
+    creds_store = CredentialStore(data_dir.path, protector or DpapiProtector(), None)
+    if not creds_store.exists():
+        print("Máy chưa ghép đôi: không cần mật khẩu để gỡ.")
+        return 0
+    creds = creds_store.load()
+    ask = read_password or getpass.getpass
+    with AgentStore(data_dir.db_path) as store:
+        keeper = PolicyKeeper(store, creds.policy_verify_key, creds.child_id)
+        api = AgentClient(creds, creds_store)
+        try:
+            guard = UninstallGuard(store, lambda: keeper.current, server_verifier(api))
+            result = guard.verify(ask("Mật khẩu phụ huynh: "))
+        finally:
+            api.close()
+    print(result.message)
+    return 0 if result.ok else 3
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m service", description="OpenGuard Kids agent")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -124,6 +178,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--upstream", action="append", help="DNS gốc cho luật tường lửa (mặc định: DNS cũ)"
     )
     d.add_argument("--no-firewall", action="store_true", help="không thêm luật chặn 53/853")
+    sub.add_parser("run", help="chạy agent ở cửa sổ này (dev/demo; bản thật chạy bằng service)")
+    sub.add_parser("uninstall", help="[ADMIN] gỡ: kiểm mật khẩu phụ huynh, trả DNS như cũ (F4-5)")
     return parser
 
 
@@ -133,6 +189,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "dns":
             return cmd_dns(args)
+        if args.command == "run":
+            return cmd_run()
+        if args.command == "uninstall":
+            return cmd_uninstall()
         return cmd_enroll(args)
     except PinMismatchError as exc:
         print(f"Từ chối: {exc}", file=sys.stderr)
