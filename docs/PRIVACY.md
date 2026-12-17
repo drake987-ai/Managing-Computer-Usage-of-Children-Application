@@ -160,13 +160,31 @@ Không chứa dữ liệu cá nhân.
 | `category.category` | Một trong 6 nhóm (giáo dục, giải trí, mạng xã hội, trò chơi, không phù hợp lứa tuổi, chưa phân loại) | Lâu dài | PH, Trẻ |
 | `category.source` | Nguồn phân loại (vd `manual`) để biết mục nào do nhóm tự gán | Lâu dài | PH |
 
-## 4. Dữ liệu trên máy trẻ (agent — dự kiến, sẽ hoàn thiện ở P2)
-`%ProgramData%\OpenGuardKids\agent.db`, chỉ SYSTEM/Administrators ghi được:
-- `policy_cache` — bản luật đã kiểm chữ ký (để vẫn áp dụng khi mất mạng).
-- `event_queue` — sự kiện chờ gửi (cùng trường F3-1), xóa sau khi server nhận.
-- `counters` — số giây đã dùng trong ngày theo nhóm, để tính hạn mức.
-- `time_anchor` — mốc giờ server, chống lùi đồng hồ (M6).
-Lệnh "Xóa toàn bộ dữ liệu" xóa cả các bảng này.
+## 4. Dữ liệu trên máy trẻ (agent, `agent.db`)
+`%ProgramData%\OpenGuardKids\agent.db` — thư mục bị khóa chỉ SYSTEM và Administrators ghi được,
+tài khoản của trẻ chỉ đọc (F5-7). Dữ liệu không rời máy trừ hàng đợi sự kiện (gửi lên bảng `event`
+ở §3.7). Mỗi dòng dưới đây là một cột thật trong SQLite (có test đối chiếu).
+
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| agent · `policy_cache.version` | Số phiên bản luật đã nhận; agent từ chối bản cũ hơn (F4-3) | Bản hiện tại + 1 bản trước | Hệ thống |
+| agent · `policy_cache.body_json` | Nguyên văn luật đã ký (giống `policy.body_json`) để vẫn áp luật khi mất mạng (P-4) | Bản hiện tại + 1 bản trước | Hệ thống (Trẻ xem qua tray) |
+| agent · `policy_cache.signature` | Chữ ký Ed25519 — kiểm lại mỗi lần đọc, phát hiện file bị sửa | Như trên | Hệ thống |
+| agent · `policy_cache.received_at` | Lúc nhận luật — tính số ngày ngoại tuyến (D-002, P-5) | Như trên | Hệ thống |
+| agent · `event_queue.seq` | **Cột kỹ thuật**: số thứ tự để gửi theo đúng thứ tự | Tới khi server nhận | Hệ thống |
+| agent · `event_queue.idempotency_key` | **Cột kỹ thuật**: UUID ngẫu nhiên chống gửi trùng (giống `event.idempotency_key`) | Tới khi server nhận | Hệ thống |
+| agent · `event_queue.payload_json` | Sự kiện chờ gửi — **chỉ** các trường F3-1 `ts, type, subject, duration_sec, policy_id` (agent kiểm tra, không có URL/tiêu đề cửa sổ) | Tới khi server nhận; tối đa 50.000 sự kiện (bỏ cái cũ nhất) | Hệ thống |
+| agent · `counters.day_key` | Ngày (theo giờ đã hiệu chỉnh từ server, M6) của bộ đếm | Chỉ ngày hôm nay (ngày cũ bị xóa) | Hệ thống |
+| agent · `counters.bucket` | `daily` hoặc mã nhóm ứng dụng (vd `games`) | Như trên | Hệ thống |
+| agent · `counters.used_sec` | Số giây đã dùng — để tính hạn mức và cảnh báo 10/5/1 phút (F1-1) | Như trên | Trẻ, PH (qua tray/heartbeat, không lưu ở server) |
+| agent · `time_anchor.id` | **Cột kỹ thuật**: luôn = 1 (chỉ một mốc) | Ghi đè mỗi heartbeat | Hệ thống |
+| agent · `time_anchor.server_time` | Giờ server ở heartbeat gần nhất — chống lùi đồng hồ máy (M6, F1-5) | Ghi đè mỗi heartbeat | Hệ thống |
+| agent · `time_anchor.mono_at` | Đồng hồ đơn điệu của máy lúc nhận giờ server | Ghi đè mỗi heartbeat | Hệ thống |
+| agent · `time_anchor.wall_at` | Giờ hệ thống lúc đó — so sánh sau khi khởi động lại máy | Ghi đè mỗi heartbeat | Hệ thống |
+
+Lệnh **"Xóa toàn bộ dữ liệu của con tôi"** (`purge_data`, F3-4) xóa toàn bộ `event_queue` và mọi
+bộ đếm của các ngày trước. Bộ đếm **hôm nay** được giữ lại (nếu xóa, trẻ được tính lại hạn mức từ 0);
+luật đã ký và mốc giờ được giữ như trên server (D-021, D-022).
 
 ## 5. Phiên bản cho em đọc (nháp)
 > **Ứng dụng này ghi nhận gì về em?**
