@@ -129,7 +129,7 @@
 | `audit_log.actor_type` | Ai thực hiện: phụ huynh / thiết bị / hệ thống | 90 ngày | PH, Trẻ |
 | `audit_log.actor_id` | Mã của người/thiết bị thực hiện (trẻ chỉ thấy tên hiển thị của PH / "Máy tính của em" / "Ứng dụng", không thấy mã) | 90 ngày | PH |
 | `audit_log.ip` | Thực hiện từ IP nào — F4-4 yêu cầu; chỉ IP của phiên phụ huynh/thiết bị | 90 ngày | PH |
-| `audit_log.action` | Hành động, vd `policy.create`, `enroll_code.create` (= bằng chứng đồng ý), `device.clock_tamper` (D-005) | 90 ngày | PH, Trẻ |
+| `audit_log.action` | Hành động, vd `policy.create`, `enroll_code.create` (= bằng chứng đồng ý), `device.clock_tamper` (D-005), `device.uninstall` / `device.uninstall_failed` (gỡ cài đặt bằng mật khẩu phụ huynh — không lưu mật khẩu, F4-5) | 90 ngày | PH, Trẻ |
 | `audit_log.target_type` | Loại đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
 | `audit_log.target_id` | Đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
 | `audit_log.old_json` | Giá trị cũ — **không bao giờ** chứa mật khẩu, băm, token hay khóa. Đổi luật: chỉ các luật thay đổi (vd `quota.weekday_min: 90`). Trẻ xem dưới dạng câu ngắn | 90 ngày | PH, Trẻ |
@@ -187,6 +187,12 @@ tài khoản của trẻ chỉ đọc (F5-7). Dữ liệu không rời máy tr�
 | agent · `agent_state.unlock_failures` | Số lần nhập sai mật khẩu mở khóa tại máy liên tiếp (5 lần → khóa 15', D-002) | Về 0 khi đúng hoặc khi bị khóa | Hệ thống |
 | agent · `agent_state.unlock_locked_until` | Hết hạn khóa nhập mật khẩu mở khóa tại máy | Tới khi hết hạn | Hệ thống |
 | agent · `agent_state.local_unlock_until` | PH đã mở khóa tại máy (bỏ luật) tới lúc nào; xóa khi có kết nối lại. Mỗi lần mở khóa còn ghi một sự kiện `override_granted` (subject `local_unlock`) gửi lên server | ≤ 2 giờ | Trẻ (tray), PH (sự kiện) |
+| agent · `agent_state.bonus_day` | Ngày áp dụng số phút cho thêm bên dưới | Ghi đè mỗi lần PH cho thêm | Hệ thống |
+| agent · `agent_state.bonus_sec` | Số phút phụ huynh cho thêm **hôm nay** (lệnh `add_minutes`, D-016) — giữ khi máy/dịch vụ khởi động lại; sang ngày mới không còn tác dụng | Ghi đè mỗi lần PH cho thêm | Trẻ (tray: thời gian còn lại), PH |
+| agent · `agent_state.parent_lock_by` | Phụ huynh đang bấm "khóa máy ngay" (F4-2): tên người khóa để hiện cho trẻ (NT4) — giữ khi dịch vụ khởi động lại | Tới khi PH mở khóa | Trẻ (cửa sổ giải thích), PH |
+| agent · `agent_state.parent_lock_reason` | Lý do ngắn (≤ 80 ký tự) PH ghi khi khóa máy ngay, hiện cho trẻ (NT4) — giữ khi dịch vụ khởi động lại | Tới khi PH mở khóa | Trẻ (cửa sổ giải thích), PH |
+| agent · `agent_state.uninstall_failures` | Số lần nhập sai mật khẩu phụ huynh khi gỡ cài đặt liên tiếp (5 lần → khóa 15', F4-5, D-015) | Về 0 khi đúng hoặc khi bị khóa | Hệ thống |
+| agent · `agent_state.uninstall_locked_until` | Hết hạn khóa nhập mật khẩu gỡ cài đặt | Tới khi hết hạn | Hệ thống |
 
 Tệp `credentials.json` (cùng thư mục, **chỉ** SYSTEM/Administrators đọc được — trẻ không đọc được):
 
@@ -207,6 +213,13 @@ Tệp `dns_backup.json` (cùng thư mục, F2-7) — **không rời máy**:
 |---|---|---|---|
 | tệp · `adapters[].index`, `adapters[].alias` | Card mạng nào đã được trỏ DNS về bộ lọc (vd "Wi-Fi") | Tới khi gỡ agent (gỡ → xóa tệp) | Hệ thống, PH (lệnh `dns status`) |
 | tệp · `adapters[].ipv4`, `adapters[].ipv6`, `adapters[].static` | Máy chủ DNS gốc và kiểu cấu hình (tĩnh/DHCP) — để **khôi phục đúng như cũ** khi gỡ, và dùng làm DNS gốc cho bộ lọc | Như trên | Hệ thống |
+
+**Kiểm soát ứng dụng (F2-1, F2-2)** — agent đọc danh sách tiến trình trong phiên của trẻ, chỉ lấy
+**tên tệp**, đường dẫn tệp thực thi và **băm SHA-256 của tệp** để so với luật chặn/cho phép của phụ
+huynh (đổi tên app vẫn nhận ra). Đường dẫn và băm chỉ nằm **trong bộ nhớ** (bộ đệm theo đường dẫn +
+kích thước + thời điểm sửa), không ghi xuống đĩa, không gửi server. Không đọc dòng lệnh, tiêu đề cửa
+sổ hay nội dung app. Sự kiện gửi đi chỉ là `app_start`/`app_stop`/`blocked_app` với `subject` = tên
+tệp (vd `game.exe`), đúng lược đồ F3-1.
 
 Lệnh **"Xóa toàn bộ dữ liệu của con tôi"** (`purge_data`, F3-4) xóa toàn bộ `event_queue` và mọi
 bộ đếm của các ngày trước. Bộ đếm **hôm nay** được giữ lại (nếu xóa, trẻ được tính lại hạn mức từ 0);

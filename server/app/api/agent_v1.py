@@ -42,12 +42,14 @@ from app.services.enrollment import authenticate_device, enroll_device, refresh_
 from app.services.events import MAX_BATCH, IncomingEvent, ingest_events
 from app.services.heartbeat import process_heartbeat
 from app.services.policy import latest_policy, signed_document
+from app.services.uninstall import UninstallStatus, verify_uninstall
 
 router = APIRouter(prefix="/api/v1", tags=["agent"])
 
 # A code is 8 chars from 32 symbols and lives 10 minutes; this keeps guessing hopeless.
 enroll_limiter = RateLimiter(10, 60.0)
 refresh_limiter = RateLimiter(30, 60.0)
+uninstall_limiter = RateLimiter(10, 60.0)
 
 _STATUS = {
     "invalid_code": status.HTTP_400_BAD_REQUEST,
@@ -368,6 +370,30 @@ def post_events(body: EventsIn, request: Request, dev: CurrentDevice, db: DbSess
 
 
 # --- commands: ack + WebSocket (P-3, F4-2) --------------------------------------------
+
+
+class UninstallIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=1, max_length=256)
+
+
+@router.post(
+    "/uninstall", response_model=None, dependencies=[Depends(rate_limit(uninstall_limiter))]
+)
+def uninstall(
+    body: UninstallIn, request: Request, dev: CurrentDevice, db: DbSession
+) -> dict[str, bool] | JSONResponse:
+    """F4-5/D-015: check the parent's password typed on the child's computer before the
+    service removes itself. 5 wrong → 15 min lockout (F5-1); audited either way."""
+    device = db.get(Device, dev.device_id)
+    assert device is not None
+    result = verify_uninstall(db, device, body.password, ip=client_ip(request))
+    db.commit()
+    if result.status is UninstallStatus.LOCKED:
+        return JSONResponse({"error": "locked"}, status_code=423)
+    if result.status is UninstallStatus.WRONG_PASSWORD:
+        return JSONResponse({"error": "wrong_password"}, status_code=403)
+    return {"ok": True}
 
 
 @router.post("/commands/{command_id}/ack", status_code=status.HTTP_204_NO_CONTENT)

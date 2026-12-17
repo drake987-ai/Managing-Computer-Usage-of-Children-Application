@@ -77,4 +77,13 @@ C:\venvs\ogk-agent\Scripts\python.exe -m service enroll --server https://<IP ser
 - Dữ liệu agent ở `%ProgramData%\OpenGuardKids\` (chỉ SYSTEM/Administrators ghi; `credentials.json` chỉ họ đọc, token mã hóa DPAPI). Dev không cần admin: đặt `$env:OGK_AGENT_DATA_DIR = "C:\tmp\ogk-agent"` (bỏ qua bước khóa ACL).
 - Ghép đôi lại máy đã ghép: thêm `--force`.
 
-*(Hướng dẫn cài service + tray 15 phút sẽ bổ sung ở P5.)*
+### Cài agent thành Windows Service [ADMIN]
+Sau khi ghép đôi, trong PowerShell **Run as Administrator** ở thư mục gốc repo:
+```powershell
+.\agent\scripts\install_service.ps1 -Python C:\venvs\ogk-agent\Scripts\python.exe
+```
+- Cài service `OpenGuardKids` (LocalSystem, tự khởi động, hiện rõ trong `services.msc`), Recovery Options khởi động lại sau 5 s/5 s/30 s (`sc qfailure OpenGuardKids` để xem), trỏ DNS về bộ lọc cục bộ (`dns apply`) và nhập chính sách tắt DoH của trình duyệt.
+- Chạy thử không cần service (dev/demo): `python -m service run` (dev: `$env:OGK_DNS_PORT = "15353"`, `$env:OGK_DNS_UPSTREAM = "<DNS router>"`).
+- **Gỡ** (F4-5): `.\agent\scripts\uninstall_service.ps1 -Python …` — hỏi mật khẩu phụ huynh (server kiểm; mất mạng → mật khẩu mở khóa tại máy), sai 5 lần → khóa 15 phút; đúng → dừng service, trả DNS như cũ, xóa service + dữ liệu. Mỗi lần gỡ/thử sai đều ghi nhật ký phụ huynh và trẻ xem được.
+
+*(Hướng dẫn cài tray + bấm giờ 15 phút sẽ bổ sung ở P5.)*

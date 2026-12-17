@@ -1,0 +1,68 @@
+﻿<#
+.SYNOPSIS
+  [ADMIN] Cài OpenGuard Kids Agent thành Windows Service (D-1, M5).
+
+.DESCRIPTION
+  Chạy trong PowerShell "Run as Administrator" trên máy của trẻ, SAU KHI đã ghép đôi
+  (`python -m service enroll ...`, xem README). Script:
+    1. kiểm tra quyền Administrator và Python;
+    2. đăng ký DLL của pywin32 (pywin32_postinstall) để pythonservice.exe chạy được;
+    3. cài service "OpenGuardKids" (LocalSystem, tự khởi động) — hiện rõ trong services.msc;
+    4. đặt Recovery Options: khởi động lại sau 5 s / 5 s / 30 s, đếm lại sau 1 ngày (M5);
+    5. trỏ DNS các card mạng về bộ lọc cục bộ + luật tường lửa 53/853 (F2-7);
+    6. nhập chính sách trình duyệt tắt DoH (F2-6) và khởi động service.
+  Không có gì bị ẩn: service có tên + mô tả thật, gỡ bằng uninstall_service.ps1 + mật khẩu phụ huynh.
+
+.PARAMETER Python
+  Đường dẫn python.exe của môi trường đã cài agent\requirements.txt.
+
+.EXAMPLE
+  .\install_service.ps1 -Python C:\venvs\ogk-agent\Scripts\python.exe
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)][string]$Python,
+    [switch]$SkipDns,
+    [switch]$SkipBrowserPolicy
+)
+$ErrorActionPreference = 'Stop'
+$ServiceName = 'OpenGuardKids'
+
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Write-Error 'Cần chạy PowerShell bằng "Run as Administrator".'
+}
+if (-not (Test-Path $Python)) { Write-Error "Không thấy Python: $Python" }
+
+$AgentSrc = (Resolve-Path (Join-Path $PSScriptRoot '..\src')).Path
+$Scripts = $PSScriptRoot
+$env:PYTHONPATH = $AgentSrc
+
+Write-Host '1/5 Đăng ký pywin32...'
+& $Python -m pywin32_postinstall -install -quiet | Out-Null
+
+Write-Host "2/5 Cài service $ServiceName (LocalSystem, tự khởi động)..."
+& $Python (Join-Path $AgentSrc 'service\winservice.py') --startup auto install
+if ($LASTEXITCODE -ne 0) { Write-Error 'Cài service thất bại.' }
+# pythonservice.exe cần thấy mã nguồn agent: đặt PYTHONPATH riêng cho service (không đổi biến hệ thống).
+$svcKey = "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName"
+New-ItemProperty -Path $svcKey -Name Environment -PropertyType MultiString -Value @("PYTHONPATH=$AgentSrc") -Force | Out-Null
+
+Write-Host '3/5 Recovery Options: khởi động lại khi bị dừng bất thường...'
+sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/5000/restart/30000 | Out-Null
+sc.exe failureflag $ServiceName 1 | Out-Null
+
+if (-not $SkipDns) {
+    Write-Host '4/5 Trỏ DNS về bộ lọc cục bộ + tường lửa 53/853...'
+    & $Python -m service dns apply
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'dns apply báo lỗi — xem thông báo ở trên.' }
+}
+if (-not $SkipBrowserPolicy) {
+    reg.exe import (Join-Path $Scripts 'browser_policies.reg') | Out-Null
+}
+
+Write-Host '5/5 Khởi động service...'
+Start-Service $ServiceName
+Get-Service $ServiceName | Format-Table -AutoSize Name, DisplayName, Status, StartType
+sc.exe qfailure $ServiceName
+Write-Host 'Xong. Kiểm tra icon OpenGuard Kids ở khay hệ thống khi trẻ đăng nhập.'

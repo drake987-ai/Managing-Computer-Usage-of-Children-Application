@@ -107,3 +107,55 @@ class FakeFirewall:
 
     def remove_dns_block(self) -> None:
         self.upstreams = None
+
+
+class FakeProcesses:
+    """Scripted process list in place of `winapi.processes.PsutilProcesses`."""
+
+    def __init__(self, procs=None, fail_kill: bool = False) -> None:
+        from winapi.processes import ProcessInfo
+
+        self.procs: dict[int, ProcessInfo] = {p.pid: p for p in (procs or [])}
+        self.killed: list[int] = []
+        self.fail_kill = fail_kill
+        self._next_pid = 1000
+
+    def start(self, name: str, exe: str | None = None, session_id: int | None = 1, t: float = 0.0):
+        from winapi.processes import ProcessInfo
+
+        self._next_pid += 4
+        info = ProcessInfo(self._next_pid, t, name, exe, session_id)
+        self.procs[info.pid] = info
+        return info
+
+    def stop(self, pid: int) -> None:
+        self.procs.pop(pid, None)
+
+    def list(self):
+        return list(self.procs.values())
+
+    def kill(self, pid: int, create_time: float) -> bool:
+        if self.fail_kill:
+            return False
+        proc = self.procs.get(pid)
+        if proc is not None and proc.create_time == create_time:
+            self.killed.append(pid)
+            del self.procs[pid]
+        return True
+
+
+class FakeLocker:
+    """Records lock requests in place of `winapi.lock.WindowsLocker`; can drive a FakeActivity."""
+
+    def __init__(self, activity: FakeActivity | None = None, fail: bool = False) -> None:
+        self.activity = activity
+        self.fail = fail
+        self.calls = 0
+
+    def lock(self) -> bool:
+        self.calls += 1
+        if self.fail:
+            return False
+        if self.activity is not None:
+            self.activity.locked = True
+        return True
