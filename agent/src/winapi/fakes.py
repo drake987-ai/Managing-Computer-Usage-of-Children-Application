@@ -64,3 +64,46 @@ class FakeActivity:
         from winapi.activity import ActivitySample
 
         return ActivitySample(self.idle_sec, self.locked)
+
+
+class FakeNetDns:
+    """In-memory adapters in place of `winapi.netdns.WindowsNetDns` (no admin rights needed)."""
+
+    def __init__(self, adapters: list[object] | None = None, fail_set: bool = False) -> None:
+        from winapi.netdns import AdapterDns
+
+        self.adapters: dict[int, AdapterDns] = {a.index: a for a in (adapters or [])}  # type: ignore[attr-defined]
+        self.fail_set = fail_set
+        self.calls: list[tuple[str, int]] = []
+
+    def list_adapters(self) -> list[object]:
+        return list(self.adapters.values())
+
+    def set_servers(self, index: int, servers: tuple[str, ...]) -> None:
+        from winapi.netdns import AdapterDns, NetDnsError
+
+        if self.fail_set:
+            raise NetDnsError("giả lập: không có quyền quản trị")
+        a = self.adapters[index]
+        v4 = tuple(s for s in servers if ":" not in s)
+        v6 = tuple(s for s in servers if ":" in s)
+        self.adapters[index] = AdapterDns(index, a.alias, v4, v6, static=True)
+        self.calls.append(("set", index))
+
+    def reset_servers(self, index: int) -> None:
+        from winapi.netdns import AdapterDns
+
+        a = self.adapters[index]
+        self.adapters[index] = AdapterDns(index, a.alias, ("192.168.1.1",), (), static=False)
+        self.calls.append(("reset", index))
+
+
+class FakeFirewall:
+    def __init__(self) -> None:
+        self.upstreams: list[str] | None = None
+
+    def install_dns_block(self, upstreams: object) -> None:
+        self.upstreams = list(upstreams)  # type: ignore[call-overload]
+
+    def remove_dns_block(self) -> None:
+        self.upstreams = None

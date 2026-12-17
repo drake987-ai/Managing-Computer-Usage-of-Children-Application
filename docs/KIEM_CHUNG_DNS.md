@@ -120,6 +120,31 @@ giảm rủi ro này.
 Kiểm thử tự động: `tests/unit/test_agent_dns_rules.py::test_full_block_50_with_doh_is_at_least_95_percent`,
 `tests/integration/test_agent_dns_proxy.py::test_doh_canary_nxdomain_over_udp`.
 
+## 4b. Đổi DNS thủ công (F2-7) [ADMIN]
+
+Agent trỏ DNS mọi card mạng đang bật về `127.0.0.1` / `::1`, nhớ cấu hình cũ và kiểm tra định kỳ.
+Trên VM (PowerShell **Run as Administrator**, thư mục `agent\src`):
+
+```powershell
+python -m service dns apply      # trỏ DNS về bộ lọc + luật tường lửa "OpenGuard Kids - block outside DNS"
+python -m service dns status     # xem từng card: "bộ lọc" hay "KHÔNG qua bộ lọc"
+python -m service dns check      # đặt lại card nào bị đổi (service gọi định kỳ)
+python -m service dns restore    # gỡ: trả DNS cũ (tĩnh hoặc DHCP), xóa luật tường lửa
+```
+
+**Thử nghiệm "đổi DNS sang 8.8.8.8":**
+
+| Bước | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| 1 | Đăng nhập **tài khoản trẻ** (Standard user), mở cài đặt card mạng, đổi DNS sang `8.8.8.8` | Windows đòi mật khẩu quản trị → trẻ không đổi được (lớp bảo vệ của hệ điều hành) |
+| 2 | Dùng tài khoản quản trị đổi DNS sang `8.8.8.8` | Trong ≤ 1 chu kỳ kiểm tra, `dns status` lại báo "bộ lọc" (guard đặt lại) |
+| 3 | Ngay sau khi đổi (trước khi guard đặt lại): `nslookup www.tiktok.com 8.8.8.8` | Hết thời gian chờ: luật tường lửa chặn cổng 53/853 tới mọi địa chỉ trừ DNS gốc của bộ lọc |
+| 4 | `nslookup www.tiktok.com` (DNS mặc định) | `0.0.0.0` — vẫn bị chặn |
+
+Giới hạn (ghi vào báo cáo M3): tài khoản quản trị có thể tắt service, xóa luật tường lửa hay gỡ chính sách.
+Vì vậy trẻ **phải** dùng tài khoản Standard. Luật tường lửa cho phép DNS gốc của bộ lọc (vd router), nên nếu
+ai đó đặt DNS thủ công đúng bằng địa chỉ đó thì vẫn đi vòng được cho tới khi guard đặt lại.
+
 ## 5. Bảng ghi kết quả (điền khi chạy trên VM)
 
 | Ngày | Lệnh | Kết quả mong đợi | Kết quả thực tế | Ảnh |
@@ -132,3 +157,4 @@ Kiểm thử tự động: `tests/unit/test_agent_dns_rules.py::test_full_block_
 | | `nslookup use-application-dns.net 127.0.0.1` | NXDOMAIN | | |
 | | `nslookup dns.google 127.0.0.1` | `0.0.0.0` | | |
 | | Chrome bật DoH (bảng ở mục 4) | ghi theo từng bước | | |
+| | Đổi DNS sang 8.8.8.8 (bảng ở mục 4b) | ghi theo từng bước | | |

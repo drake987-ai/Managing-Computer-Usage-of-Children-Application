@@ -201,6 +201,13 @@ Tệp `credentials.json` (cùng thư mục, **chỉ** SYSTEM/Administrators đ�
 
 Khi ghép đôi, agent chỉ gửi **băm SHA-256 có muối** của MachineGuid (không gửi định danh máy gốc).
 
+Tệp `dns_backup.json` (cùng thư mục, F2-7) — **không rời máy**:
+
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| tệp · `adapters[].index`, `adapters[].alias` | Card mạng nào đã được trỏ DNS về bộ lọc (vd "Wi-Fi") | Tới khi gỡ agent (gỡ → xóa tệp) | Hệ thống, PH (lệnh `dns status`) |
+| tệp · `adapters[].ipv4`, `adapters[].ipv6`, `adapters[].static` | Máy chủ DNS gốc và kiểu cấu hình (tĩnh/DHCP) — để **khôi phục đúng như cũ** khi gỡ, và dùng làm DNS gốc cho bộ lọc | Như trên | Hệ thống |
+
 Lệnh **"Xóa toàn bộ dữ liệu của con tôi"** (`purge_data`, F3-4) xóa toàn bộ `event_queue` và mọi
 bộ đếm của các ngày trước. Bộ đếm **hôm nay** được giữ lại (nếu xóa, trẻ được tính lại hạn mức từ 0);
 luật đã ký và mốc giờ được giữ như trên server (D-021, D-022).
