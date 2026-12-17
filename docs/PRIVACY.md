@@ -208,6 +208,13 @@ Tệp `dns_backup.json` (cùng thư mục, F2-7) — **không rời máy**:
 | tệp · `adapters[].index`, `adapters[].alias` | Card mạng nào đã được trỏ DNS về bộ lọc (vd "Wi-Fi") | Tới khi gỡ agent (gỡ → xóa tệp) | Hệ thống, PH (lệnh `dns status`) |
 | tệp · `adapters[].ipv4`, `adapters[].ipv6`, `adapters[].static` | Máy chủ DNS gốc và kiểu cấu hình (tĩnh/DHCP) — để **khôi phục đúng như cũ** khi gỡ, và dùng làm DNS gốc cho bộ lọc | Như trên | Hệ thống |
 
+**Kiểm soát ứng dụng (F2-1, F2-2)** — agent đọc danh sách tiến trình trong phiên của trẻ, chỉ lấy
+**tên tệp**, đường dẫn tệp thực thi và **băm SHA-256 của tệp** để so với luật chặn/cho phép của phụ
+huynh (đổi tên app vẫn nhận ra). Đường dẫn và băm chỉ nằm **trong bộ nhớ** (bộ đệm theo đường dẫn +
+kích thước + thời điểm sửa), không ghi xuống đĩa, không gửi server. Không đọc dòng lệnh, tiêu đề cửa
+sổ hay nội dung app. Sự kiện gửi đi chỉ là `app_start`/`app_stop`/`blocked_app` với `subject` = tên
+tệp (vd `game.exe`), đúng lược đồ F3-1.
+
 Lệnh **"Xóa toàn bộ dữ liệu của con tôi"** (`purge_data`, F3-4) xóa toàn bộ `event_queue` và mọi
 bộ đếm của các ngày trước. Bộ đếm **hôm nay** được giữ lại (nếu xóa, trẻ được tính lại hạn mức từ 0);
 luật đã ký và mốc giờ được giữ như trên server (D-021, D-022).
