@@ -19,18 +19,21 @@ from app.db.base import Base
 from app.db.models import Parent
 from app.db.session import make_engine, make_session_factory
 from app.main import create_app
+from server.scripts import gen_secrets
 
 PARENT_PASSWORD = "lab-only-pass-123"
 
 
 @pytest.fixture
 def api_settings(tmp_path: Path) -> Settings:
+    private_key, _ = gen_secrets.write_keypair(tmp_path / "secrets")
     return Settings(
         _env_file=None,
         env="development",
         db_url=f"sqlite:///{(tmp_path / 'api.db').as_posix()}",
         aes_key=base64.urlsafe_b64encode(os.urandom(32)).decode(),
         hmac_secret=base64.urlsafe_b64encode(os.urandom(32)).decode(),
+        policy_signing_key_path=private_key,
     )
 
 

@@ -77,7 +77,7 @@
 | `policy.id` | Khóa nội bộ, cũng là `policy_id` trong sự kiện | Theo trẻ | Hệ thống |
 | `policy.child_id` | Luật áp cho trẻ nào | Theo trẻ | Hệ thống |
 | `policy.version` | Số phiên bản tăng dần; agent từ chối bản cũ hơn (F4-3) | Theo trẻ | PH, Trẻ |
-| `policy.body_json` | Nội dung luật: giờ dùng, lịch, app/tên miền bị chặn, lý do chặn | Theo trẻ | PH, Trẻ |
+| `policy.body_json` | Tài liệu chính sách đã ký, bất biến: nội dung luật (giờ dùng, lịch, app/tên miền bị chặn, lý do chặn) + số phiên bản, thời điểm ban hành và **tên hiển thị của người đặt luật tại thời điểm đó** (để trẻ biết ai đặt luật — NT4). Chỉ nhận tên miền, không nhận URL; không có trường tự do ngoài lý do chặn | Theo trẻ | PH, Trẻ |
 | `policy.signature` | Chữ ký Ed25519 để agent phát hiện luật bị sửa trái phép (D-003) | Theo trẻ | Hệ thống |
 | `policy.created_by` | Ai đặt luật — hiện cho trẻ cùng lý do chặn (NT4) | Theo trẻ | PH, Trẻ |
 | `policy.created_at` | Thời điểm đặt luật | Theo trẻ | PH, Trẻ |

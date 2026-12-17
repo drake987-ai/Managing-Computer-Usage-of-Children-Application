@@ -1,4 +1,4 @@
-"""Ed25519 policy-signing key (D-003). P1-T6 adds canonical JSON signing on top of this.
+"""Ed25519 policy signing (D-003, F4-3).
 
 The private key is a PEM file outside the repo (``OGK_POLICY_SIGNING_KEY_PATH``, F5-5).
 Agents receive only the public key, at enrollment, and verify every policy with it.
@@ -7,10 +7,13 @@ Agents receive only the public key, at enrollment, and verify every policy with 
 from __future__ import annotations
 
 import base64
+import json
 from pathlib import Path
+from typing import Any
 
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from app.core.config import Settings
 
@@ -34,3 +37,40 @@ def policy_verify_key_b64(settings: Settings) -> str | None:
     if settings.policy_signing_key_path is None:
         return None
     return public_key_b64(load_signing_key(settings.policy_signing_key_path))
+
+
+# --- signed documents (PROTOCOL "Chính sách") ------------------------------------------
+
+
+def canonical_json(obj: Any) -> bytes:
+    """The exact bytes that are signed: sorted keys, no spaces, UTF-8 (PROTOCOL)."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
+
+
+def sign_document(key: Ed25519PrivateKey, document: dict[str, Any]) -> str:
+    """Base64 Ed25519 signature over the canonical JSON of ``document`` (without ``sig``)."""
+    if "sig" in document:
+        raise ValueError("document đã có trường sig")
+    return base64.b64encode(key.sign(canonical_json(document))).decode("ascii")
+
+
+def verify_document(public_key_b64: str, signed: dict[str, Any]) -> bool:
+    """What an agent does (F4-3): verify ``sig`` over every other field. Never raises."""
+    try:
+        sig = base64.b64decode(signed["sig"], validate=True)
+        public = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key_b64))
+        unsigned = {k: v for k, v in signed.items() if k != "sig"}
+        public.verify(sig, canonical_json(unsigned))
+    except (InvalidSignature, KeyError, TypeError, ValueError):
+        return False
+    return True
+
+
+def signing_key_from_settings(settings: Settings) -> Ed25519PrivateKey:
+    if settings.policy_signing_key_path is None:
+        raise RuntimeError(
+            "OGK_POLICY_SIGNING_KEY_PATH chưa được cấu hình (chạy server/scripts/gen_secrets.py)"
+        )
+    return load_signing_key(settings.policy_signing_key_path)

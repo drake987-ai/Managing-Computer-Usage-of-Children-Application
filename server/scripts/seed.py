@@ -16,28 +16,23 @@ No secret is hardcoded (F5-5): the demo password comes from ``--password``,
 
 Password hashing comes from ``app.core.security`` (P1-T1), field encryption and keyed
 hashes from ``app.core.crypto`` (P1-T10), enrollment codes from ``app.core.device_tokens``
-(P1-T5). The policy-signing helpers below are interim: P1-T6 provides the canonical
-implementation and this script must then switch to it.
+(P1-T5), signed policies from ``app.services.policy`` (P1-T6).
 """
 
 from __future__ import annotations
 
 import argparse
-import base64
-import json
 import os
 import secrets
 import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
 if str(SERVER_DIR) not in sys.path:  # allow `python server/scripts/seed.py`
     sys.path.insert(0, str(SERVER_DIR))
 
-from cryptography.hazmat.primitives import serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
@@ -46,34 +41,19 @@ from app.core.config import Settings  # noqa: E402
 from app.core.crypto import NICKNAME, FieldCipher, keyed_hash  # noqa: E402
 from app.core.device_tokens import ENROLL_TTL, new_enroll_code  # noqa: E402
 from app.core.security import MIN_PASSWORD_LEN, hash_password  # noqa: E402
+from app.core.signing import signing_key_from_settings  # noqa: E402
 from app.db.base import utcnow  # noqa: E402
-from app.db.models import AuditLog, Child, EnrollCode, Parent, Policy  # noqa: E402
+from app.db.models import AuditLog, Child, EnrollCode, Parent  # noqa: E402
 from app.db.session import make_engine, make_session_factory  # noqa: E402
+from app.services.policy import (  # noqa: E402
+    create_policy,
+    default_policy_body,
+    iso_utc,
+)
 
 DEMO_EMAIL = "me.lan@demo.example"
 DEMO_DISPLAY_NAME = "Mẹ Lan"
 DEMO_CHILDREN: tuple[tuple[str, str], ...] = (("Bin", "6-11"), ("Na", "6-11"))
-DEFAULT_POLICY_PATH = SERVER_DIR / "app" / "data" / "default_policy_6_11.json"
-
-
-# --- interim helpers (to be replaced by core/* in P1) ---------------------------------
-
-
-def canonical_json(obj: Any) -> bytes:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
-        "utf-8"
-    )
-
-
-def load_signing_key(path: Path) -> Ed25519PrivateKey:
-    key = serialization.load_pem_private_key(path.read_bytes(), password=None)
-    if not isinstance(key, Ed25519PrivateKey):
-        raise ValueError(f"{path} không phải khóa riêng Ed25519")
-    return key
-
-
-def iso_utc(ts: datetime) -> str:
-    return ts.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # --- seeding --------------------------------------------------------------------------
@@ -105,34 +85,8 @@ def _require(settings: Settings) -> tuple[bytes, bytes, Ed25519PrivateKey]:
     return (
         settings.aes_key_bytes,
         settings.hmac_key_bytes,
-        load_signing_key(settings.policy_signing_key_path),
+        signing_key_from_settings(settings),
     )
-
-
-def _create_signed_policy(
-    session: Session, child: Child, parent: Parent, body: dict[str, Any], key: Ed25519PrivateKey
-) -> Policy:
-    now = utcnow()
-    policy = Policy(
-        child_id=child.id,
-        version=1,
-        body_json=json.dumps(body, ensure_ascii=False, sort_keys=True),
-        signature="",
-        created_by=parent.id,
-        created_at=now,
-    )
-    session.add(policy)
-    session.flush()  # need policy.id inside the signed document
-    document = {
-        "policy_id": policy.id,
-        "version": policy.version,
-        "child_id": child.id,
-        "issued_at": iso_utc(now),
-        "set_by": parent.display_name,
-        "body": body,
-    }
-    policy.signature = base64.b64encode(key.sign(canonical_json(document))).decode("ascii")
-    return policy
 
 
 def seed(session: Session, settings: Settings, password: str) -> SeedResult:
@@ -141,7 +95,7 @@ def seed(session: Session, settings: Settings, password: str) -> SeedResult:
         raise ValueError(f"Mật khẩu demo phải dài ít nhất {MIN_PASSWORD_LEN} ký tự")
     aes_key, hmac_key, signing_key = _require(settings)
     cipher = FieldCipher(aes_key)
-    body = json.loads(DEFAULT_POLICY_PATH.read_text(encoding="utf-8"))
+    body = default_policy_body()
 
     parent = session.scalar(select(Parent).where(Parent.email == DEMO_EMAIL))
     created_parent = parent is None
@@ -184,16 +138,7 @@ def seed(session: Session, settings: Settings, password: str) -> SeedResult:
                 )
             )
         if not child.policies:
-            policy = _create_signed_policy(session, child, parent, body, signing_key)
-            session.add(
-                AuditLog(
-                    actor_type="system",
-                    action="policy.create",
-                    target_type="policy",
-                    target_id=str(policy.id),
-                    child_id=child.id,
-                )
-            )
+            create_policy(session, signing_key, child=child, body=body, parent=parent)
         children.append(child)
 
     # A fresh one-time code each run (codes expire after 10 minutes).

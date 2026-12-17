@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from collections.abc import Callable
 from datetime import timedelta
@@ -121,8 +122,8 @@ def test_enroll_returns_device_and_tokens_once(
     body = r.json()
     assert body["child_id"] == child_id
     assert body["access_expires_in"] == 900
-    assert body["policy_version"] == 0
-    assert body["policy_verify_key"] is None  # no signing key configured in tests
+    assert body["policy_version"] == 1  # default policy created with the child (F2-4)
+    assert len(base64.b64decode(body["policy_verify_key"])) == 32  # Ed25519 public key
     assert abs(body["server_time"] - utcnow().timestamp()) < 5
 
     device = db.get(Device, body["device_id"])

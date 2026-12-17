@@ -7,7 +7,7 @@ Errors use the PROTOCOL shape ``{"error": "<code>", "detail": "<msg>"}``.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Request, status
 from fastapi.responses import JSONResponse
@@ -19,6 +19,7 @@ from app.core.ratelimit import RateLimiter, client_ip, rate_limit
 from app.core.signing import policy_verify_key_b64
 from app.db.base import utcnow
 from app.services.enrollment import authenticate_device, enroll_device, refresh_tokens
+from app.services.policy import latest_policy, signed_document
 
 router = APIRouter(prefix="/api/v1", tags=["agent"])
 
@@ -171,3 +172,16 @@ def token_refresh(
         refresh_token=pair.refresh_token,
         server_time=utcnow().timestamp(),
     )
+
+
+@router.get("/policy", response_model=None)
+def get_policy(dev: CurrentDevice, db: DbSession) -> dict[str, Any] | JSONResponse:
+    """F4-3: latest signed policy of the token's child. The agent verifies ``sig`` with the
+    Ed25519 public key from enrollment and refuses a bad signature or an older version."""
+    policy = latest_policy(db, dev.child_id)
+    if policy is None:
+        return JSONResponse(
+            {"error": "no_policy", "detail": "Chưa có chính sách cho trẻ này."},
+            status.HTTP_404_NOT_FOUND,
+        )
+    return signed_document(policy)

@@ -16,12 +16,20 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession, ParentPrincipal
 from app.core.crypto import NICKNAME, FieldCipher
+from app.core.policy_schema import PolicyBody
 from app.core.ratelimit import client_ip
+from app.core.signing import signing_key_from_settings
 from app.db import scoping
-from app.db.models import Child, Device
+from app.db.models import Child, Device, Parent, Policy
 from app.services.audit import record_audit
 from app.services.devices import revoke_device
 from app.services.enrollment import create_enroll_code
+from app.services.policy import (
+    create_policy,
+    default_policy_body,
+    latest_policy,
+    policy_body,
+)
 
 router = APIRouter(prefix="/parent", tags=["parent"])
 
@@ -87,6 +95,14 @@ class DeviceOut(BaseModel):
 class EnrollCodeOut(BaseModel):
     code: str
     expires_at: datetime
+
+
+class PolicyOut(BaseModel):
+    id: int
+    version: int
+    created_at: datetime
+    created_by: int | None
+    body: PolicyBody
 
 
 class Page(BaseModel, Generic[T]):
@@ -195,6 +211,16 @@ def create_child(
         child_id=child.id,
         new={"age_band": body.age_band},
     )
+    # F2-4: every child starts with the signed default policy (v1); the parent edits it
+    # by creating new versions.
+    create_policy(
+        db,
+        signing_key_from_settings(request.app.state.settings),
+        child=child,
+        body=default_policy_body(),
+        parent=db.get(Parent, p.parent_id),
+        ip=client_ip(request),
+    )
     db.commit()
     return _child_out(db, cipher, child)
 
@@ -283,6 +309,45 @@ def new_enroll_code(
     )
     db.commit()
     return EnrollCodeOut(code=code, expires_at=expires_at)
+
+
+def _policy_out(policy: Policy) -> PolicyOut:
+    return PolicyOut(
+        id=policy.id,
+        version=policy.version,
+        created_at=policy.created_at,
+        created_by=policy.created_by,
+        body=policy_body(policy),
+    )
+
+
+@router.get("/children/{child_id}/policy")
+def get_child_policy(child_id: int, p: ParentPrincipal, db: DbSession) -> PolicyOut:
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    policy = latest_policy(db, child.id)
+    if policy is None:
+        raise _not_found()
+    return _policy_out(policy)
+
+
+@router.post("/children/{child_id}/policy", status_code=status.HTTP_201_CREATED)
+def new_child_policy(
+    child_id: int, body: PolicyBody, request: Request, p: ParentPrincipal, db: DbSession
+) -> PolicyOut:
+    """F4-3: a change is a new signed version; older versions are never modified."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    policy = create_policy(
+        db,
+        signing_key_from_settings(request.app.state.settings),
+        child=child,
+        body=body,
+        parent=db.get(Parent, p.parent_id),
+        ip=client_ip(request),
+    )
+    db.commit()
+    return _policy_out(policy)
 
 
 # --- devices --------------------------------------------------------------------------
