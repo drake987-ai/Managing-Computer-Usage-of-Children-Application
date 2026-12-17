@@ -9,6 +9,7 @@
 - URL đầy đủ, đường dẫn trang, tham số tìm kiếm; tiêu đề cửa sổ (NT2).
 - Họ tên thật, ngày sinh, ảnh, vị trí của trẻ — chỉ có **biệt danh** (mã hóa) và **nhóm tuổi**.
 - Không gửi dữ liệu cho bên thứ ba (CAM3). Ngoại lệ kỹ thuật duy nhất: truy vấn DNS được chuyển tiếp tới máy chủ DNS gốc để phân giải tên miền.
+- Bộ lọc DNS trên máy trẻ **không ghi log** tên truy vấn. Sự kiện `domain_query` chỉ ghi tên miền cấp hai, tối đa 1 lần/tên miền/5 phút; `blocked_domain` tối đa 1 lần/tên miền/phút.
 
 ## 2. Quy ước
 - **Thời hạn**: "90 ngày" = tác vụ dọn dữ liệu tự động xóa bản ghi cũ hơn 90 ngày (F3-4, `OGK_RETENTION_DAYS`).
@@ -158,7 +159,7 @@ Không chứa dữ liệu cá nhân.
 |---|---|---|---|
 | `category.domain` | Tên miền cấp hai | Lâu dài | PH |
 | `category.category` | Một trong 6 nhóm (giáo dục, giải trí, mạng xã hội, trò chơi, không phù hợp lứa tuổi, chưa phân loại) | Lâu dài | PH, Trẻ |
-| `category.source` | Nguồn phân loại (vd `manual`) để biết mục nào do nhóm tự gán | Lâu dài | PH |
+| `category.source` | Nguồn phân loại: `manual` (nhóm tự gán) hoặc `simulated` (miền mô phỏng `.test`/`.example`/`.invalid`, F2-9) | Lâu dài | PH |
 
 ## 4. Dữ liệu trên máy trẻ (agent, `agent.db`)
 `%ProgramData%\OpenGuardKids\agent.db` — thư mục bị khóa chỉ SYSTEM và Administrators ghi được,
@@ -199,6 +200,13 @@ Tệp `credentials.json` (cùng thư mục, **chỉ** SYSTEM/Administrators đ�
 | tệp · `access_token`, `refresh_token` | Xác thực máy với server; **mã hóa DPAPI** (bản sao chép sang máy khác không dùng được) | Xoay vòng mỗi 15' | Hệ thống |
 
 Khi ghép đôi, agent chỉ gửi **băm SHA-256 có muối** của MachineGuid (không gửi định danh máy gốc).
+
+Tệp `dns_backup.json` (cùng thư mục, F2-7) — **không rời máy**:
+
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| tệp · `adapters[].index`, `adapters[].alias` | Card mạng nào đã được trỏ DNS về bộ lọc (vd "Wi-Fi") | Tới khi gỡ agent (gỡ → xóa tệp) | Hệ thống, PH (lệnh `dns status`) |
+| tệp · `adapters[].ipv4`, `adapters[].ipv6`, `adapters[].static` | Máy chủ DNS gốc và kiểu cấu hình (tĩnh/DHCP) — để **khôi phục đúng như cũ** khi gỡ, và dùng làm DNS gốc cho bộ lọc | Như trên | Hệ thống |
 
 Lệnh **"Xóa toàn bộ dữ liệu của con tôi"** (`purge_data`, F3-4) xóa toàn bộ `event_queue` và mọi
 bộ đếm của các ngày trước. Bộ đếm **hôm nay** được giữ lại (nếu xóa, trẻ được tính lại hạn mức từ 0);

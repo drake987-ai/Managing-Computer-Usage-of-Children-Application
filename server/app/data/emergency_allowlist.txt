@@ -1,0 +1,21 @@
+# NT6 — danh sách MIỄN CHẶN VĨNH VIỄN (luôn thắng mọi luật, mọi chính sách).
+# Mỗi dòng một tên miền; khớp cả tên miền đó và MỌI tên miền con.
+# Danh sách này không nằm trong policy: phụ huynh không thể chặn các mục dưới đây.
+#
+# Đường dây nóng (gọi điện, không phải tên miền — luôn hiển thị cho trẻ trong tray):
+#   111  Tổng đài Quốc gia Bảo vệ Trẻ em (miễn phí, 24/7)
+#   113  Công an · 114  Cứu nạn, cứu hộ, cứu hỏa · 115  Cấp cứu y tế
+# Khóa máy dùng màn hình khóa gốc của Windows nên không chặn tính năng khẩn cấp của hệ điều hành.
+
+# Tổng đài 111 và cơ quan bảo vệ trẻ em
+tongdai111.vn
+molisa.gov.vn
+
+# Cứu hộ, công an, y tế
+bocongan.gov.vn
+moh.gov.vn
+
+# Giáo dục: Bộ GD&ĐT, sổ liên lạc điện tử, cổng thông tin trường học (mô phỏng cho bản demo)
+moet.gov.vn
+vnedu.vn
+truonghoc.example

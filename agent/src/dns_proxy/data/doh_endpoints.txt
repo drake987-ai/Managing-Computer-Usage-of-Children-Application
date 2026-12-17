@@ -1,0 +1,26 @@
+# F2-6: điểm cuối DNS-over-HTTPS / DNS-over-TLS phổ biến. Khớp tên đó và mọi tên miền con.
+# Chỉ ghi tên dành riêng cho DoH (không chặn cả google.com hay quad9.net trang chủ).
+dns.google
+dns.google.com
+cloudflare-dns.com
+one.one.one.one
+1dot1dot1dot1.cloudflare-dns.com
+doh.opendns.com
+doh.familyshield.opendns.com
+dns.quad9.net
+dns9.quad9.net
+dns10.quad9.net
+dns11.quad9.net
+dns.adguard.com
+dns.adguard-dns.com
+dns.nextdns.io
+doh.cleanbrowsing.org
+doh.dns.sb
+dns.alidns.com
+doh.pub
+dns.controld.com
+doh.mullvad.net
+dns.mullvad.net
+dns0.eu
+doh.libredns.gr
+dns.switch.ch

@@ -1,0 +1,21 @@
+Windows Registry Editor Version 5.00
+
+; OpenGuard Kids - F2-6: turn off DNS-over-HTTPS in browsers so the local DNS filter applies.
+; [ADMIN] run on the child's VM as Administrator:  reg import agent\scripts\browser_policies.reg
+; Check: chrome://policy, edge://policy, about:policies (Firefox) -> DnsOverHttpsMode = off.
+; Undo:  reg import agent\scripts\browser_policies_remove.reg
+; Public browser policy (browser shows "Managed by your organization"); nothing hidden.
+; ASCII only on purpose: reg.exe reads this file without a BOM.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome]
+"DnsOverHttpsMode"="off"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge]
+"DnsOverHttpsMode"="off"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\BraveSoftware\Brave]
+"DnsOverHttpsMode"="off"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS]
+"Enabled"=dword:00000000
+"Locked"=dword:00000001

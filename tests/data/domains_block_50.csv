@@ -1,0 +1,57 @@
+# F2-3 / Phụ lục đề: bộ 50 tên miền CẦN CHẶN (an toàn theo F2-9).
+# Cột: host (tên miền đầy đủ, gồm tên miền con), group, rule
+#   rule = category:<nhóm> (chặn vì nhóm trong categories.csv) | domain (chặn bằng domains.block) | doh
+# Chính sách kiểm thử: categories_blocked = social, games, age_inappropriate;
+#   domains.block = ogk-test.example; doh_block = true.
+# Nhóm "simulated" CHỈ dùng miền thử nghiệm trung tính .test / .example — không có nội dung người lớn thật.
+host,group,rule
+www.facebook.com,social,category:social
+m.facebook.com,social,category:social
+static.xx.fbcdn.net,social,category:social
+www.instagram.com,social,category:social
+www.tiktok.com,social,category:social
+x.com,social,category:social
+abs.twimg.com,social,category:social
+www.reddit.com,social,category:social
+discord.com,social,category:social
+web.telegram.org,social,category:social
+www.snapchat.com,social,category:social
+chat.zalo.me,social,category:social
+www.roblox.com,games,category:games
+minecraft.net,games,category:games
+store.steampowered.com,games,category:games
+www.epicgames.com,games,category:games
+lienquan.garena.vn,games,category:games
+poki.com,games,category:games
+www.crazygames.com,games,category:games
+www.y8.com,games,category:games
+genshin.hoyoverse.com,games,category:games
+www.friv.com,games,category:games
+dns.google,doh,doh
+cloudflare-dns.com,doh,doh
+mozilla.cloudflare-dns.com,doh,doh
+doh.opendns.com,doh,doh
+dns.quad9.net,doh,doh
+dns.adguard-dns.com,doh,doh
+dns.nextdns.io,doh,doh
+doh.cleanbrowsing.org,doh,doh
+khong-phu-hop-01.test,simulated,category:age_inappropriate
+www.khong-phu-hop-02.test,simulated,category:age_inappropriate
+video.khong-phu-hop-03.test,simulated,category:age_inappropriate
+a.b.khong-phu-hop-04.test,simulated,category:age_inappropriate
+khong-phu-hop-05.test,simulated,category:age_inappropriate
+www.restricted-sim-01.example,simulated,category:age_inappropriate
+restricted-sim-02.example,simulated,category:age_inappropriate
+cdn.restricted-sim-03.example,simulated,category:age_inappropriate
+age-gated-sim-01.invalid,simulated,category:age_inappropriate
+m.age-gated-sim-02.invalid,simulated,category:age_inappropriate
+sim-01.ogk-test.example,simulated,domain
+sim-02.ogk-test.example,simulated,domain
+sim-03.ogk-test.example,simulated,domain
+sim-04.ogk-test.example,simulated,domain
+sim-05.ogk-test.example,simulated,domain
+www.sim-06.ogk-test.example,simulated,domain
+img.sim-07.ogk-test.example,simulated,domain
+a.b.sim-08.ogk-test.example,simulated,domain
+ogk-test.example,simulated,domain
+www.ogk-test.example,simulated,domain

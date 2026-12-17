@@ -153,3 +153,14 @@ def test_seed_refuses_without_secrets_or_in_production(
         seed.seed(session, prod, PASSWORD)
     with pytest.raises(ValueError):
         seed.seed(session, settings, "short")
+
+
+def test_seed_loads_category_table_once(session: Session, settings: Settings) -> None:
+    """F2-4: seed nạp bảng phân loại ≥200 mục; chạy lại không thêm trùng."""
+    from app.db.models import Category
+
+    first = seed.seed(session, settings, PASSWORD)
+    assert first.categories_added >= 200
+    second = seed.seed(session, settings, PASSWORD)
+    assert second.categories_added == 0
+    assert session.scalar(select(func.count()).select_from(Category)) == first.categories_added

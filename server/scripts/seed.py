@@ -5,7 +5,8 @@ Creates (idempotent: re-running reuses existing rows):
   * 2 children ("Bin", "Na"), age band 6-11, nickname encrypted with AES-GCM (F5-5);
   * policy v1 for each child from ``app/data/default_policy_6_11.json``, signed with
     Ed25519 over canonical JSON (D-003, PROTOCOL "Chính sách");
-  * a fresh one-time enrollment code (8 chars, 10 min, stored hashed — P-1) for each run.
+  * a fresh one-time enrollment code (8 chars, 10 min, stored hashed — P-1) for each run;
+  * the domain category table from ``app/data/categories.csv`` (F2-4; only missing rows).
 
 Run after ``gen_secrets.py`` and ``alembic upgrade head``:
   ``python server/scripts/seed.py [--password ...]``
@@ -45,6 +46,7 @@ from app.core.signing import signing_key_from_settings  # noqa: E402
 from app.db.base import utcnow  # noqa: E402
 from app.db.models import AuditLog, Child, EnrollCode, Parent  # noqa: E402
 from app.db.session import make_engine, make_session_factory  # noqa: E402
+from app.services.categories import sync_categories  # noqa: E402
 from app.services.policy import (  # noqa: E402
     create_policy,
     default_policy_body,
@@ -67,6 +69,7 @@ class SeedResult:
     enroll_child_id: int
     enroll_expires_at: datetime
     created_parent: bool
+    categories_added: int = 0
 
 
 def _require(settings: Settings) -> tuple[bytes, bytes, Ed25519PrivateKey]:
@@ -164,6 +167,7 @@ def seed(session: Session, settings: Settings, password: str) -> SeedResult:
             child_id=target.id,
         )
     )
+    categories_added = sync_categories(session)
     session.flush()
     return SeedResult(
         parent_id=parent.id,
@@ -172,6 +176,7 @@ def seed(session: Session, settings: Settings, password: str) -> SeedResult:
         enroll_child_id=target.id,
         enroll_expires_at=expires_at,
         created_parent=created_parent,
+        categories_added=categories_added,
     )
 
 
@@ -215,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         f"Mã ghép cho child {result.enroll_child_id}: {result.enroll_code} "
         f"(hết hạn {iso_utc(result.enroll_expires_at)}, dùng 1 lần)"
     )
+    print(f"Bảng phân loại tên miền: thêm {result.categories_added} mục")
     return 0
 
 

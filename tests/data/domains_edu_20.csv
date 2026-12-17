@@ -1,0 +1,24 @@
+# F2-3 / Phụ lục đề: 20 tên miền GIÁO DỤC — kiểm tra 0 dương tính giả.
+# Cổng thông tin trường học, thư viện số, từ điển, nền tảng học trực tuyến.
+# Cột: host, kind (school | library | dictionary | learning)
+host,kind
+tinhoc.truonghoc.example,school
+moet.gov.vn,school
+vnedu.vn,school
+www.hcmus.edu.vn,school
+vi.wikipedia.org,library
+www.gutenberg.org,library
+openstax.org,library
+thuvien.example,library
+www.britannica.com,library
+dictionary.cambridge.org,dictionary
+www.oxfordlearnersdictionaries.com,dictionary
+www.merriam-webster.com,dictionary
+vi.wiktionary.org,dictionary
+www.khanacademy.org,learning
+hocmai.vn,learning
+olm.vn,learning
+vio.edu.vn,learning
+www.duolingo.com,learning
+code.org,learning
+loigiaihay.com,learning
