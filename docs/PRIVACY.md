@@ -9,6 +9,7 @@
 - URL đầy đủ, đường dẫn trang, tham số tìm kiếm; tiêu đề cửa sổ (NT2).
 - Họ tên thật, ngày sinh, ảnh, vị trí của trẻ — chỉ có **biệt danh** (mã hóa) và **nhóm tuổi**.
 - Không gửi dữ liệu cho bên thứ ba (CAM3). Ngoại lệ kỹ thuật duy nhất: truy vấn DNS được chuyển tiếp tới máy chủ DNS gốc để phân giải tên miền.
+- Bộ lọc DNS trên máy trẻ **không ghi log** tên truy vấn. Sự kiện `domain_query` chỉ ghi tên miền cấp hai, tối đa 1 lần/tên miền/5 phút; `blocked_domain` tối đa 1 lần/tên miền/phút.
 
 ## 2. Quy ước
 - **Thời hạn**: "90 ngày" = tác vụ dọn dữ liệu tự động xóa bản ghi cũ hơn 90 ngày (F3-4, `OGK_RETENTION_DAYS`).
