@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.websession import SESSION_COOKIE, create_web_session
@@ -106,3 +107,19 @@ def test_audit_routes_enforce_roles(setup: tuple[TestClient, int, int], db: Sess
     db.commit()
     client.cookies.set(SESSION_COOKIE, raw)
     assert client.get("/parent/audit").status_code == 403
+
+
+def test_policy_entries_keep_name_at_time_rule_was_set(
+    setup: tuple[TestClient, int, int], db: Session
+) -> None:
+    """NT4/NT5: đổi tên PH sau này — dòng đổi luật vẫn ghi tên lúc đặt luật (khớp policy đã ký)."""
+    client, child_a, _ = setup
+    parent = db.scalars(select(Parent).where(Parent.email == EMAIL_A)).one()
+    parent.display_name = "Mẹ Lan"
+    db.commit()
+    raw, _ = create_web_session(db, "child_view", child_id=child_a)
+    db.commit()
+    client.cookies.set(SESSION_COOKIE, raw)
+    who = {e["action"]: e["who"] for e in reversed(client.get("/child/audit").json()["items"])}
+    assert who["policy.create"] == "PH"  # name signed into the policy
+    assert who["child.create"] == "Mẹ Lan"  # no frozen name → current name

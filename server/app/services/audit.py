@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import AuditLog, Parent
+from app.db.models import AuditLog, Parent, Policy
 
 # --- writer ---------------------------------------------------------------------------
 
@@ -231,12 +231,25 @@ def _describe(
     return simple.get(action, "Có một thay đổi."), []
 
 
-def _actor_label(row: AuditLog, parent_names: Mapping[str, str]) -> str:
-    if row.actor_type == "parent":
-        return parent_names.get(row.actor_id or "", ACTOR_PARENT)
-    if row.actor_type == "device":
-        return ACTOR_DEVICE
-    return ACTOR_SYSTEM
+def _policy_set_by(db: Session, rows: Iterable[AuditLog]) -> dict[str, str]:
+    """``set_by`` frozen in each signed policy: the parent's name *when the rule was set*.
+
+    Keeps the log consistent with the policy the child sees (NT4) even after the parent
+    renames themselves. Policies of a purged child are gone → caller falls back."""
+    ids = {
+        int(r.target_id)
+        for r in rows
+        if r.action == "policy.create" and r.target_id and r.target_id.isdigit()
+    }
+    if not ids:
+        return {}
+    found = db.execute(select(Policy.id, Policy.body_json).where(Policy.id.in_(ids)))
+    out: dict[str, str] = {}
+    for pid, body_json in found:
+        set_by = json.loads(body_json).get("set_by")
+        if isinstance(set_by, str) and set_by:
+            out[str(pid)] = set_by
+    return out
 
 
 def _parent_names(db: Session, rows: Iterable[AuditLog]) -> dict[str, str]:
@@ -251,12 +264,27 @@ def _parent_names(db: Session, rows: Iterable[AuditLog]) -> dict[str, str]:
     return {str(pid): name for pid, name in found}
 
 
+def _actor_labels(db: Session, rows: list[AuditLog]) -> dict[int, str]:
+    """Who did it, as shown to people: policy rows use the name signed into the policy."""
+    names, set_by = _parent_names(db, rows), _policy_set_by(db, rows)
+    labels: dict[int, str] = {}
+    for row in rows:
+        if row.actor_type == "parent":
+            frozen = set_by.get(row.target_id or "") if row.action == "policy.create" else None
+            labels[row.id] = frozen or names.get(row.actor_id or "", ACTOR_PARENT)
+        elif row.actor_type == "device":
+            labels[row.id] = ACTOR_DEVICE
+        else:
+            labels[row.id] = ACTOR_SYSTEM
+    return labels
+
+
 def _utc(ts: datetime) -> datetime:
     return ts if ts.tzinfo is not None else ts.replace(tzinfo=UTC)
 
 
 def parent_entries(db: Session, rows: list[AuditLog]) -> list[AuditEntry]:
-    names = _parent_names(db, rows)
+    labels = _actor_labels(db, rows)
     out = []
     for row in rows:
         old, new = _load(row.old_json), _load(row.new_json)
@@ -267,7 +295,7 @@ def parent_entries(db: Session, rows: list[AuditLog]) -> list[AuditEntry]:
                 ts=_utc(row.ts),
                 actor_type=row.actor_type,
                 actor_id=row.actor_id,
-                actor=_actor_label(row, names),
+                actor=labels[row.id],
                 ip=row.ip,
                 action=row.action,
                 target_type=row.target_type,
@@ -283,7 +311,7 @@ def parent_entries(db: Session, rows: list[AuditLog]) -> list[AuditEntry]:
 
 
 def child_entries(db: Session, rows: list[AuditLog]) -> list[ChildAuditEntry]:
-    names = _parent_names(db, rows)
+    labels = _actor_labels(db, rows)
     out = []
     for row in rows:
         summary, details = _describe(row, _load(row.old_json) or {}, _load(row.new_json) or {})
@@ -291,7 +319,7 @@ def child_entries(db: Session, rows: list[AuditLog]) -> list[ChildAuditEntry]:
             ChildAuditEntry(
                 id=row.id,
                 ts=_utc(row.ts),
-                who=_actor_label(row, names),
+                who=labels[row.id],
                 action=row.action,
                 summary=summary,
                 details=details,
