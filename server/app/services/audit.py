@@ -245,9 +245,11 @@ def _describe(
         "device.revoke": "Gỡ một máy tính khỏi ứng dụng.",
         "device.replace": "Ứng dụng được cài lại, máy cũ đã được gỡ.",
         "device.clock_tamper": "Đồng hồ máy tính bị lệch giờ. Thời gian vẫn được tính đúng.",
+        "device.tray_missing": "Biểu tượng của ứng dụng bị tắt, nên ứng dụng tạm dừng hoạt động.",
         "device.uninstall": "Bố mẹ đã nhập mật khẩu để gỡ ứng dụng khỏi máy tính.",
         "device.uninstall_failed": "Có người nhập sai mật khẩu khi gỡ ứng dụng.",
         "command.unlock": "Mở khóa máy.",
+        "request.answer": "Bố mẹ đã trả lời yêu cầu của em.",
         "child.purge": "Xóa toàn bộ dữ liệu sử dụng máy của em.",
     }
     return simple.get(action, "Có một thay đổi."), []

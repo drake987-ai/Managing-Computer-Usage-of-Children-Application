@@ -116,7 +116,7 @@
 | `command.id` | Khóa nội bộ, dùng để xác nhận đã nhận (ack) | 90 ngày | Hệ thống |
 | `command.device_id` | Lệnh cho máy nào | 90 ngày | Hệ thống |
 | `command.type` | Khóa ngay / mở khóa / cộng giờ / xóa dữ liệu / có luật mới / đã trả lời yêu cầu | 90 ngày | PH |
-| `command.args_json` | Tham số lệnh: số phút cộng thêm, số phiên bản luật mới, tên hiển thị PH đã ra lệnh (`set_by`) và lý do khóa ngắn do PH viết (≤80 ký tự) — để trẻ biết ai khóa và vì sao (NT4). Không chứa dữ liệu hoạt động của trẻ | 90 ngày | PH, Trẻ (trên khay) |
+| `command.args_json` | Tham số lệnh: số phút cộng thêm, số phiên bản luật mới, tên hiển thị PH đã ra lệnh (`set_by`) và lý do khóa ngắn do PH viết (≤80 ký tự) — để trẻ biết ai khóa và vì sao (NT4); lệnh `request_answered` mang mã yêu cầu, kết quả duyệt/từ chối, số phút và lời nhắn của PH (bản sao `child_request.response`) để khay hiện phản hồi (NT3). Không chứa dữ liệu hoạt động của trẻ | 90 ngày | PH, Trẻ (trên khay) |
 | `command.created_at` | Thời điểm tạo lệnh | 90 ngày | PH |
 | `command.delivered_at` | Đã gửi xuống máy | 90 ngày | PH |
 | `command.acked_at` | Máy xác nhận đã thực hiện | 90 ngày | PH |
@@ -129,7 +129,7 @@
 | `audit_log.actor_type` | Ai thực hiện: phụ huynh / thiết bị / hệ thống | 90 ngày | PH, Trẻ |
 | `audit_log.actor_id` | Mã của người/thiết bị thực hiện (trẻ chỉ thấy tên hiển thị của PH / "Máy tính của em" / "Ứng dụng", không thấy mã) | 90 ngày | PH |
 | `audit_log.ip` | Thực hiện từ IP nào — F4-4 yêu cầu; chỉ IP của phiên phụ huynh/thiết bị | 90 ngày | PH |
-| `audit_log.action` | Hành động, vd `policy.create`, `enroll_code.create` (= bằng chứng đồng ý), `device.clock_tamper` (D-005), `device.uninstall` / `device.uninstall_failed` (gỡ cài đặt bằng mật khẩu phụ huynh — không lưu mật khẩu, F4-5) | 90 ngày | PH, Trẻ |
+| `audit_log.action` | Hành động, vd `policy.create`, `enroll_code.create` (= bằng chứng đồng ý), `device.clock_tamper` (D-005), `device.uninstall` / `device.uninstall_failed` (gỡ cài đặt bằng mật khẩu phụ huynh — không lưu mật khẩu, F4-5), `device.tray_missing`, `request.answer` (PH trả lời yêu cầu: loại, kết quả, số phút — không chép lời nhắn) (biểu tượng khay bị tắt nên agent tạm dừng, F5-9; tối đa 1 dòng/30 phút) | 90 ngày | PH, Trẻ |
 | `audit_log.target_type` | Loại đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
 | `audit_log.target_id` | Đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
 | `audit_log.old_json` | Giá trị cũ — **không bao giờ** chứa mật khẩu, băm, token hay khóa. Đổi luật: chỉ các luật thay đổi (vd `quota.weekday_min: 90`). Trẻ xem dưới dạng câu ngắn | 90 ngày | PH, Trẻ |
@@ -220,6 +220,15 @@ huynh (đổi tên app vẫn nhận ra). Đường dẫn và băm chỉ nằm **
 kích thước + thời điểm sửa), không ghi xuống đĩa, không gửi server. Không đọc dòng lệnh, tiêu đề cửa
 sổ hay nội dung app. Sự kiện gửi đi chỉ là `app_start`/`app_stop`/`blocked_app` với `subject` = tên
 tệp (vd `game.exe`), đúng lược đồ F3-1.
+
+**Biểu tượng khay ↔ dịch vụ (IPC cục bộ, D-004)** — tệp `ipc.json` (cùng thư mục, chỉ SYSTEM ghi,
+người dùng đọc được) chỉ chứa **cổng** 127.0.0.1 và một **mã ngẫu nhiên** tạo lại mỗi lần dịch vụ
+khởi động; xóa khi dịch vụ dừng. Khoảng 5 giây/lần, khay báo cho dịch vụ: số giây **không chạm
+bàn phím/chuột** (để không tính giờ khi em rời máy, F1-3) và **tên tệp** của ứng dụng đang mở phía
+trước (vd `game.exe`, để tính đúng nhóm giờ chơi, F1-6). Hai giá trị này chỉ nằm **trong bộ nhớ**
+của dịch vụ (giá trị mới ghi đè giá trị cũ), không ghi xuống đĩa, không gửi server. Không có tiêu đề
+cửa sổ, đường dẫn hay nội dung. Danh sách vài ứng dụng/trang vừa bị chặn và yêu cầu em vừa gửi cũng
+chỉ giữ trong bộ nhớ (tối đa 10) để em bấm "chặn nhầm" mà không phải gõ chữ (D-007).
 
 Lệnh **"Xóa toàn bộ dữ liệu của con tôi"** (`purge_data`, F3-4) xóa toàn bộ `event_queue` và mọi
 bộ đếm của các ngày trước. Bộ đếm **hôm nay** được giữ lại (nếu xóa, trẻ được tính lại hạn mức từ 0);

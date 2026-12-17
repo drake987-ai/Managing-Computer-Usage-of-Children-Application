@@ -42,7 +42,7 @@ HEARTBEAT_INTERVAL_SEC = 60.0
 MAX_BATCHES_PER_SYNC = 20  # ≤ 10 000 events per round, the rest next time
 MAX_ACKS = 100  # server limit per heartbeat
 _GROUP_KEY_OK = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
-STATES = frozenset({"active", "idle", "locked", "offline_grace"})
+STATES = frozenset({"active", "idle", "locked", "offline_grace", "no_tray"})
 
 
 class Backoff:

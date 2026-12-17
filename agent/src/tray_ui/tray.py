@@ -82,6 +82,11 @@ class TrayController(QObject):
         ):
             self.open_tab_requested.emit("home")
 
+    def notify(self, title: str, text: str) -> None:
+        """A plain toast (e.g. the parent's answer to a request, NT3)."""
+        if self._tray is not None:
+            self._tray.showMessage(title, text, QSystemTrayIcon.MessageIcon.Information, 6000)
+
     def update_from_snapshot(self, snap: AgentSnapshot) -> None:
         if self._tray is None:
             return

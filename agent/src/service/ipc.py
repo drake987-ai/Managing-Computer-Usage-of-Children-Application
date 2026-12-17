@@ -1,0 +1,536 @@
+"""Local IPC between the service and the tray (D-004): HTTP on 127.0.0.1 + a random token.
+
+The service writes ``ipc.json`` ``{"port", "token"}`` into its data folder (only SYSTEM and
+administrators write there, standard users can read — `storage.paths`). The tray reads it and
+sends ``Authorization: Bearer <token>`` on every call. The tray can only **read** the child's own
+state and **ask** (NT3, NT5); it can never change a rule.
+
+Endpoints (PROTOCOL "IPC Tray ↔ Service"):
+
+* ``GET /state?after=<seq>`` — remaining time, lock + reason + who set it (NT4), grace, pause,
+  offline status, and the tray notices newer than ``seq`` (lock explanations, closed apps,
+  blocked sites, warnings, parent answers).
+* ``GET /today`` — today's usage, group budgets, today's 48 schedule slots, recent requests.
+* ``POST /tray/heartbeat {"idle_sec", "foreground"}`` — the tray is alive and visible (F5-9),
+  plus the input idle time and the foreground app name the service cannot see from session 0
+  (D-024). Never stored on disk.
+* ``POST /request {"kind", "subject", "reason_code"}`` — forwarded to the server (NT3, D-007).
+* ``POST /uninstall {"password"}`` — `service.uninstall.UninstallGuard` (F4-5, D-015).
+
+Hardening: loopback only, ``Host`` must be ``127.0.0.1:<port>`` (DNS rebinding), requests with an
+``Origin`` header are refused (a web page cannot talk to the service), JSON bodies ≤ 4 KB,
+nothing about a request body is logged (NT2).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hmac
+import json
+import logging
+import os
+import secrets
+import threading
+import time
+from collections import deque
+from collections.abc import Callable, Mapping
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+from engine.quota import DAILY_BUCKET, match_group
+from engine.schedule import normalize, slot_of
+from engine.timekeeper import local_datetime
+from storage.store import new_event
+
+log = logging.getLogger(__name__)
+
+IPC_FILE = "ipc.json"
+LOOPBACK = "127.0.0.1"
+MAX_BODY = 4096
+MAX_DRAIN = 64 * 1024  # an oversized body is read and dropped (a reset would hide the 413)
+NOTICE_KEEP = 50
+RECENT_KEEP = 10
+BEAT_FRESH_SEC = 15.0  # idle/foreground older than this is ignored (→ time counted, D-024)
+IDLE_SLACK_SEC = 3.0
+MAX_APP_NAME = 128
+REQUEST_KINDS = ("more_time", "wrong_block")
+REASON_CODES = ("homework", "almost_done", "wrong_block", "other")  # D-007, = server
+OFFLINE_AFTER_SEC = 5 * 60
+
+NOTICE_KINDS = {
+    "LockNotice": "lock",
+    "AppBlockNotice": "app_block",
+    "BlockNotice": "domain_block",
+    "LimitWarning": "warning",
+    "CommandNotice": "command",
+}
+
+
+class IpcError(Exception):
+    def __init__(self, status: int, code: str, message: str = "") -> None:
+        super().__init__(code)
+        self.status, self.code, self.message = status, code, message
+
+
+def clean_app_name(value: Any) -> str | None:
+    """NT2: a file name such as ``game.exe`` — never a path or a window title."""
+    if not isinstance(value, str):
+        return None
+    name = value.strip().lower()
+    if not name or len(name) > MAX_APP_NAME or not name.endswith(".exe"):
+        return None
+    if any(c in name for c in '/\\:*?"<>|') or any(ord(c) < 32 for c in name):
+        return None
+    return name
+
+
+def notice_to_dict(notice: Any) -> dict[str, Any] | None:
+    kind = NOTICE_KINDS.get(type(notice).__name__)
+    if kind is None or not dataclasses.is_dataclass(notice):
+        return None
+    data = dataclasses.asdict(notice)
+    data["kind"] = kind
+    return data
+
+
+@dataclasses.dataclass(frozen=True)
+class TrayBeat:
+    at: float  # monotonic
+    idle_sec: float
+    foreground: str | None
+
+
+class TrayLink:
+    """What the runtime and the IPC handlers share: notices for the tray, the tray's heartbeat
+    (F5-9, D-024), recently blocked subjects and the child's recent requests (NT3)."""
+
+    def __init__(
+        self,
+        monotonic: Callable[[], float] = time.monotonic,
+        fresh_sec: float = BEAT_FRESH_SEC,
+    ) -> None:
+        self._mono = monotonic
+        self.fresh_sec = fresh_sec
+        self._lock = threading.Lock()
+        self._notices: deque[tuple[int, dict[str, Any]]] = deque(maxlen=NOTICE_KEEP)
+        self._seq = 0
+        self._beat: TrayBeat | None = None
+        self._blocked: deque[str] = deque(maxlen=RECENT_KEEP)
+        self._requests: deque[dict[str, Any]] = deque(maxlen=RECENT_KEEP)
+
+    # --- notices (runtime → tray) ---------------------------------------------------------
+    def push(self, notice: Any) -> None:
+        data = notice_to_dict(notice)
+        if data is None:
+            log.warning("bỏ qua thông báo tray không rõ loại: %s", type(notice).__name__)
+            return
+        with self._lock:
+            self._seq += 1
+            data["seq"] = self._seq
+            self._notices.append((self._seq, data))
+            subject = data.get("app") if data["kind"] == "app_block" else data.get("domain")
+            if data["kind"] in ("app_block", "domain_block") and isinstance(subject, str):
+                if subject in self._blocked:
+                    self._blocked.remove(subject)
+                self._blocked.appendleft(subject)
+            if data["kind"] == "command" and data.get("type") == "request_answered":
+                self._answer(data.get("args") or {})
+
+    def notices_after(self, seq: int) -> tuple[list[dict[str, Any]], int]:
+        with self._lock:
+            return [n for s, n in self._notices if s > seq], self._seq
+
+    @property
+    def recent_blocked(self) -> list[str]:
+        with self._lock:
+            return list(self._blocked)
+
+    # --- heartbeat (tray → service) -------------------------------------------------------
+    def heartbeat(self, idle_sec: float, foreground: str | None) -> None:
+        """D-024 cross-check: idle can only grow as fast as time passes (a tray reporting a sudden
+        long idle to stop the counter gets the elapsed time, not its claim)."""
+        now = self._mono()
+        with self._lock:
+            prev = self._beat
+            ceiling = IDLE_SLACK_SEC
+            if prev is not None and now - prev.at <= self.fresh_sec:
+                ceiling = prev.idle_sec + (now - prev.at) + IDLE_SLACK_SEC
+            self._beat = TrayBeat(now, min(max(0.0, idle_sec), ceiling), foreground)
+
+    def _fresh(self) -> TrayBeat | None:
+        beat = self._beat
+        if beat is None or self._mono() - beat.at > self.fresh_sec:
+            return None
+        return beat
+
+    def idle_sec(self) -> float | None:
+        """`WindowsActivityProbe(idle_source=…)`: None (= counted) when the tray is silent."""
+        beat = self._fresh()
+        return beat.idle_sec if beat else None
+
+    def foreground_app(self) -> str | None:
+        beat = self._fresh()
+        return beat.foreground if beat else None
+
+    def beat_age(self) -> float | None:
+        """Seconds since the tray last said it is visible (F5-9); None = never."""
+        beat = self._beat
+        return None if beat is None else self._mono() - beat.at
+
+    # --- requests (NT3) -------------------------------------------------------------------
+    def add_request(self, item: dict[str, Any]) -> None:
+        with self._lock:
+            self._requests.appendleft(item)
+
+    @property
+    def requests(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(r) for r in self._requests]
+
+    def _answer(self, args: Mapping[str, Any]) -> None:
+        rid, status = args.get("request_id"), args.get("status")
+        for item in self._requests:
+            if item.get("id") == rid and status in ("approved", "denied"):
+                item["status"] = status
+                for key in ("minutes", "response", "set_by"):
+                    if key in args:
+                        item[key] = args[key]
+
+
+# --- views --------------------------------------------------------------------------------
+
+
+def _reason(reason: Any) -> dict[str, Any] | None:
+    if reason is None:
+        return None
+    return {
+        "code": reason.code,
+        "message": reason.message,
+        "set_by": reason.set_by,
+        "until": reason.until,
+    }
+
+
+class IpcViews:
+    """Builds the JSON the tray reads from the runtime's last decision (no new data, NT2)."""
+
+    def __init__(self, runtime: Any, link: TrayLink) -> None:
+        self.runtime, self.link = runtime, link
+
+    def _policy(self) -> Any:
+        return self.runtime.policies.current
+
+    def state(self, after: int = 0) -> dict[str, Any]:
+        rt = self.runtime
+        now = rt.timekeeper.now()
+        policy = self._policy()
+        decision = rt.decision
+        notices, seq = self.link.notices_after(after)
+        last_contact = rt.store.agent_state().last_contact
+        ago = None if last_contact is None else max(0.0, now - last_contact)
+        out: dict[str, Any] = {
+            "now": now,
+            "enrolled": policy is not None,
+            "policy_version": policy.version if policy else None,
+            "set_by": policy.set_by if policy else None,
+            "lock": False,
+            "lock_reason": None,
+            "remaining_sec": None,
+            "remaining_reason": None,
+            "grace": [],
+            "paused": None,
+            "last_contact_ago_sec": ago,
+            "offline": ago is None or ago > OFFLINE_AFTER_SEC,
+            "notices": notices,
+            "notice_seq": seq,
+        }
+        if decision is not None:
+            out.update(
+                lock=decision.lock,
+                lock_reason=_reason(decision.lock_reason),
+                remaining_sec=decision.remaining_sec,
+                remaining_reason=_reason(decision.remaining_reason),
+                grace=[
+                    {
+                        "key": g.key,
+                        "ends_in_sec": max(0.0, g.ends_at - now),
+                        "reason": _reason(g.reason),
+                    }
+                    for g in decision.grace
+                ],
+                paused=_reason(decision.paused),
+            )
+        return out
+
+    def today(self) -> dict[str, Any]:
+        rt = self.runtime
+        now = rt.timekeeper.now()
+        policy = self._policy()
+        body: Mapping[str, Any] = policy.body if policy else {}
+        tz = body.get("timezone") if isinstance(body.get("timezone"), str) else None
+        local = local_datetime(now, tz)
+        day = local.strftime("%Y-%m-%d")
+        usage = rt.store.usage(day)
+        decision = rt.decision
+        schedule = normalize(body.get("schedule")) if policy else ()
+        day_idx, slot = slot_of(local)
+        groups = []
+        for g in body.get("app_groups") or []:
+            if not isinstance(g, Mapping) or not isinstance(g.get("id"), str):
+                continue
+            budget = g.get("budget_min")
+            groups.append(
+                {
+                    "id": g["id"],
+                    "used_sec": usage.get(g["id"], 0.0),
+                    "budget_min": budget if isinstance(budget, int) else None,
+                }
+            )
+        st = rt.store.agent_state()
+        return {
+            "day": day,
+            "used_sec": usage.get(DAILY_BUCKET, 0.0),
+            "limit_sec": decision.daily.limit_sec if decision and decision.daily else None,
+            "bonus_sec": st.bonus_sec if st.bonus_day == day else 0.0,
+            "groups": groups,
+            "schedule": schedule[day_idx] if schedule else None,
+            "slot": slot,
+            "requests": self.link.requests,
+            "recent_blocked": self.link.recent_blocked,
+        }
+
+    def foreground_group(self) -> str | None:
+        """The app group of the window in use (F1-6), by file name, from the tray's heartbeat."""
+        policy = self._policy()
+        name = self.link.foreground_app()
+        if policy is None or name is None:
+            return None
+        return match_group(policy.body, name, None)
+
+
+# --- HTTP server --------------------------------------------------------------------------
+
+RequestSender = Callable[[dict[str, Any]], int]  # → server request_id; raises when offline
+UninstallCheckFn = Callable[[str], Any]  # → service.uninstall.UninstallCheck
+
+
+class IpcServer:
+    def __init__(
+        self,
+        views: IpcViews,
+        *,
+        token: str | None = None,
+        port: int = 0,
+        send_request: RequestSender | None = None,
+        uninstall: UninstallCheckFn | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.views, self.link = views, views.link
+        self.token = token or secrets.token_urlsafe(32)
+        self.send_request, self.uninstall = send_request, uninstall
+        self._clock = clock
+        self._httpd = ThreadingHTTPServer((LOOPBACK, port), _make_handler(self))
+        self._httpd.daemon_threads = True
+        self._thread: threading.Thread | None = None
+        self._file: Path | None = None
+
+    @property
+    def port(self) -> int:
+        return int(self._httpd.server_address[1])
+
+    def write_file(self, folder: Path) -> Path:
+        """Atomically write ``ipc.json`` (the folder ACL lets users read, not write)."""
+        path = folder / IPC_FILE
+        tmp = folder / (IPC_FILE + ".tmp")
+        tmp.write_text(json.dumps({"port": self.port, "token": self.token}), encoding="utf-8")
+        os.replace(tmp, path)
+        self._file = path
+        return path
+
+    def start(self) -> None:
+        self._thread = threading.Thread(
+            target=self._httpd.serve_forever, kwargs={"poll_interval": 0.2}, name="ogk-ipc"
+        )
+        self._thread.daemon = True
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._httpd.shutdown()
+        self._httpd.server_close()
+        if self._thread is not None:
+            self._thread.join(5)
+        if self._file is not None:
+            self._file.unlink(missing_ok=True)
+
+    # --- routes ---------------------------------------------------------------------------
+    def handle(self, method: str, path: str, query: str, body: Any) -> tuple[int, Any]:
+        if method == "GET" and path == "/state":
+            after = parse_qs(query).get("after", ["0"])[0]
+            return 200, self.views.state(int(after) if after.isdigit() else 0)
+        if method == "GET" and path == "/today":
+            return 200, self.views.today()
+        if method == "POST" and path == "/tray/heartbeat":
+            return 200, self._heartbeat(body)
+        if method == "POST" and path == "/request":
+            return 201, self._request(body)
+        if method == "POST" and path == "/uninstall":
+            return 200, self._uninstall(body)
+        raise IpcError(404, "not_found")
+
+    @staticmethod
+    def _object(body: Any, allowed: set[str]) -> dict[str, Any]:
+        if not isinstance(body, dict) or not set(body) <= allowed:
+            raise IpcError(422, "invalid_body")
+        return body
+
+    def _heartbeat(self, body: Any) -> dict[str, Any]:
+        data = self._object(body, {"idle_sec", "foreground"})
+        idle = data.get("idle_sec")
+        if isinstance(idle, bool) or not isinstance(idle, int | float) or idle < 0:
+            raise IpcError(422, "invalid_idle")
+        fg = data.get("foreground")
+        self.link.heartbeat(float(idle), clean_app_name(fg) if fg is not None else None)
+        return {"ok": True}
+
+    def _request(self, body: Any) -> dict[str, Any]:
+        data = self._object(body, {"kind", "subject", "reason_code"})
+        kind, subject, reason = data.get("kind"), data.get("subject"), data.get("reason_code")
+        if kind not in REQUEST_KINDS or reason not in REASON_CODES:
+            raise IpcError(422, "invalid_request")
+        if kind == "more_time":
+            subject = None
+        elif subject not in self.link.recent_blocked:  # D-007: only what was really blocked
+            raise IpcError(422, "unknown_subject", "Em chỉ báo được trang/ứng dụng vừa bị chặn.")
+        payload = {"kind": kind, "subject": subject, "reason_code": reason}
+        if self.send_request is None:
+            raise IpcError(503, "offline", "Máy chưa kết nối với bố mẹ. Em thử lại sau nhé.")
+        try:
+            request_id = self.send_request(payload)
+        except Exception as exc:  # noqa: BLE001 — offline / server error: the child retries
+            log.warning("gửi yêu cầu lỗi: %s", type(exc).__name__)
+            raise IpcError(503, "offline", "Chưa gửi được cho bố mẹ. Em thử lại sau nhé.") from None
+        item = {**payload, "id": request_id, "status": "pending", "created_at": self._clock()}
+        self.link.add_request(item)
+        return dict(item)
+
+    def _uninstall(self, body: Any) -> dict[str, Any]:
+        data = self._object(body, {"password"})
+        if self.uninstall is None:
+            raise IpcError(503, "not_available")
+        result = self.uninstall(data.get("password"))  # type-checked by UninstallGuard
+        return {"ok": result.ok, "code": result.code, "message": result.message}
+
+
+def _make_handler(server: IpcServer) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"  # one request per connection (Connection: close)
+        timeout = 5
+        _body_read = False
+        server_version = "OGK-IPC"
+        sys_version = ""
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 — NT2: no logs
+            return
+
+        def _send(self, status: int, payload: Any) -> None:
+            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _guard(self) -> None:
+            if self.client_address[0] != LOOPBACK:
+                raise IpcError(403, "forbidden")
+            if self.headers.get("Host") != f"{LOOPBACK}:{server.port}":
+                raise IpcError(403, "bad_host")
+            if self.headers.get("Origin") is not None:
+                raise IpcError(403, "forbidden")  # a web page must not reach the service
+            auth = self.headers.get("Authorization", "")
+            expected = f"Bearer {server.token}"
+            if not hmac.compare_digest(auth.encode(), expected.encode()):
+                raise IpcError(401, "unauthorized")
+
+        def _body(self) -> Any:
+            length = self.headers.get("Content-Length")
+            if length is None or not length.isdigit():
+                raise IpcError(411, "length_required")
+            if int(length) > MAX_BODY:
+                raise IpcError(413, "too_large")
+            raw = self.rfile.read(int(length))
+            self._body_read = True
+            ctype = self.headers.get("Content-Type", "").split(";")[0].strip()
+            if ctype != "application/json":
+                raise IpcError(415, "json_only")
+            try:
+                return json.loads(raw or b"null")
+            except (ValueError, UnicodeDecodeError):
+                raise IpcError(400, "bad_json") from None
+
+        def _drain(self) -> None:
+            length = self.headers.get("Content-Length") or ""
+            if not self._body_read and length.isdigit() and int(length) <= MAX_DRAIN:
+                self.rfile.read(int(length))
+
+        def _dispatch(self, method: str) -> None:
+            self.close_connection = True
+            try:
+                self._guard()
+                body = self._body() if method == "POST" else None
+                parts = urlsplit(self.path)
+                status, payload = server.handle(method, parts.path, parts.query, body)
+            except IpcError as exc:
+                if method == "POST":
+                    self._drain()
+                status, payload = exc.status, {"error": exc.code}
+                if exc.message:
+                    payload["message"] = exc.message
+            except Exception as exc:  # noqa: BLE001
+                log.warning("IPC lỗi: %s", type(exc).__name__)
+                status, payload = 500, {"error": "internal"}
+            self._send(status, payload)
+
+        def do_GET(self) -> None:  # noqa: N802
+            self._dispatch("GET")
+
+        def do_POST(self) -> None:  # noqa: N802
+            self._dispatch("POST")
+
+    return Handler
+
+
+def read_ipc_file(folder: Path) -> tuple[int, str]:
+    data = json.loads((folder / IPC_FILE).read_text(encoding="utf-8"))
+    port, token = data.get("port"), data.get("token")
+    if not isinstance(port, int) or not isinstance(token, str) or not token:
+        raise ValueError("ipc.json không hợp lệ")
+    return port, token
+
+
+def request_sender(
+    api: Any, store: Any, policy: Callable[[], Any], now: Callable[[], float]
+) -> RequestSender:
+    """Forward a child request to the server (``POST /api/v1/requests``); a new request is also
+    an ``unlock_request`` event (F3-1, subject = kind) for the parent's report."""
+
+    def send(payload: dict[str, Any]) -> int:
+        reply = api.request("POST", "/api/v1/requests", json=payload)
+        if reply.get("created", True):
+            current = policy()
+            store.enqueue_event(
+                new_event(
+                    now(),
+                    "unlock_request",
+                    payload["kind"],
+                    0,
+                    current.policy_id if current else None,
+                )
+            )
+        return int(reply["request_id"])
+
+    return send

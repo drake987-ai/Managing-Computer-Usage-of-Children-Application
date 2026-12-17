@@ -10,6 +10,8 @@
   at ~10 h stale while the user was active, which would have stopped all counting.
 
 Only the two numbers are read — no window titles, no keystrokes, no user names are kept (NT2).
+`foreground_app_name()` (called by the tray, F1-6) returns only the **file name** of the process
+that owns the foreground window — never its title.
 """
 
 from __future__ import annotations
@@ -117,6 +119,24 @@ def last_input_idle_sec() -> float:
         raise ctypes.WinError()
     now = ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF
     return ((now - lii.dwTime) & 0xFFFFFFFF) / 1000.0  # 32-bit tick counter wraps every 49 days
+
+
+def foreground_app_name() -> str | None:
+    """File name (e.g. ``game.exe``) of the foreground window's process; None if unknown."""
+    _require_windows()
+    hwnd = ctypes.windll.user32.GetForegroundWindow()
+    if not hwnd:
+        return None
+    pid = wintypes.DWORD(0)
+    ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    if not pid.value:
+        return None
+    import psutil
+
+    try:
+        return psutil.Process(pid.value).name().lower() or None
+    except (psutil.Error, OSError):
+        return None
 
 
 class WindowsActivityProbe:

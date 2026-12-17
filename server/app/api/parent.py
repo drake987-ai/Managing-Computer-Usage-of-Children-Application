@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -27,7 +27,7 @@ from app.core.security import (
 )
 from app.core.signing import signing_key_from_settings
 from app.db import scoping
-from app.db.models import Child, Device, Parent, Policy
+from app.db.models import Child, ChildRequest, Device, Parent, Policy
 from app.services.audit import AuditEntry, parent_entries, record_audit
 from app.services.commands import active_devices, enqueue
 from app.services.devices import revoke_device
@@ -38,6 +38,7 @@ from app.services.policy import (
     latest_policy,
     policy_body,
 )
+from app.services.requests import RequestError, answer_request
 from app.services.retention import purge_child_data
 
 router = APIRouter(prefix="/parent", tags=["parent"])
@@ -461,6 +462,101 @@ def send_command(
     for d in devices:
         bus.notify(d.id)
     return CommandsOut(command_ids=[c.id for c in cmds])
+
+
+# --- child requests inbox (NT3, D-016) -----------------------------------------------
+
+
+class RequestOut(BaseModel):
+    id: int
+    child_id: int
+    kind: str
+    subject: str | None
+    reason_code: str | None
+    status: str
+    response: str | None
+    created_at: datetime
+    responded_at: datetime | None
+
+
+class AnswerIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["approve", "deny"]
+    minutes: Literal[15, 30, 60] | None = None  # approve more_time only (D-016)
+    response: str | None = Field(default=None, max_length=280)  # a short note for the child
+
+
+class AnswerOut(BaseModel):
+    request: RequestOut
+    command_ids: list[int]
+
+
+def _request_out(r: ChildRequest) -> RequestOut:
+    return RequestOut(
+        id=r.id,
+        child_id=r.child_id,
+        kind=r.kind,
+        subject=r.subject,
+        reason_code=r.reason_code,
+        status=r.status,
+        response=r.response,
+        created_at=r.created_at,
+        responded_at=r.responded_at,
+    )
+
+
+@router.get("/requests")
+def list_requests(
+    p: ParentPrincipal,
+    db: DbSession,
+    child_id: int | None = None,
+    status_: Annotated[
+        Literal["pending", "approved", "denied"] | None, Query(alias="status")
+    ] = None,
+    page: PageNo = 1,
+    page_size: PageSize = 50,
+) -> Page[RequestOut]:
+    """NT3: the child's requests, newest first; scoped in SQL (IDOR)."""
+    assert p.parent_id is not None
+    stmt = scoping.requests_of(p.parent_id, child_id)
+    if status_ is not None:
+        stmt = stmt.where(ChildRequest.status == status_)
+    rows, total = paginate(db, stmt, page, page_size)
+    return Page[RequestOut](
+        items=[_request_out(r) for r in rows], page=page, page_size=page_size, total=total
+    )
+
+
+@router.post("/requests/{request_id}/answer")
+def answer(
+    request_id: int, body: AnswerIn, request: Request, p: ParentPrincipal, db: DbSession
+) -> AnswerOut:
+    """NT3 + D-016: approve (with 15/30/60 minutes for more_time) or deny; the tray shows the
+    answer. Another parent's request looks missing (404)."""
+    assert p.parent_id is not None
+    req = scoping.request_owned_by(db, p.parent_id, request_id)
+    if req is None:
+        raise _not_found()
+    parent = db.get(Parent, p.parent_id)
+    assert parent is not None
+    try:
+        result = answer_request(
+            db,
+            req,
+            parent,
+            approve=body.decision == "approve",
+            minutes=body.minutes,
+            response=body.response,
+            ip=client_ip(request),
+        )
+    except RequestError as exc:
+        code = 409 if exc.code == "already_answered" else 422
+        raise HTTPException(code, exc.message) from None
+    db.commit()
+    bus = request.app.state.command_bus
+    for device_id in result.device_ids:
+        bus.notify(device_id)
+    return AnswerOut(request=_request_out(result.request), command_ids=result.command_ids)
 
 
 # --- delete all data of a child (F3-4) ------------------------------------------------
