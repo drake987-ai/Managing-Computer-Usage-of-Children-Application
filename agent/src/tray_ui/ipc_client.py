@@ -162,7 +162,7 @@ class MockServiceClient:
             top_domains=[
                 UsageRankItem("vio.edu.vn", 28, "Giáo dục"),
                 UsageRankItem("khanacademy.org", 20, "Giáo dục"),
-                UsageRankItem("thieunien.vn", 12, "Giải trí"),
+                UsageRankItem("thieunhi-tintuc.example", 12, "Giải trí"),
                 UsageRankItem("scratch.mit.edu", 11, "Giáo dục"),
                 UsageRankItem("truyennho.example", 8, "Giải trí"),
             ],
@@ -230,7 +230,7 @@ class MockServiceClient:
                 ),
                 EmergencyResource(
                     title="Cổng thông tin Trường học",
-                    value="https://congtruong.edu.vn",
+                    value="https://truonghoc.example",
                     kind="url",
                     description=(
                         "Trang học tập nhà trường thuộc danh sách miễn chặn vĩnh viễn (NT6)."

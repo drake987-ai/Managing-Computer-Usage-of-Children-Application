@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from tray_ui.models import (
     AgentSnapshot,
+    AppGroupBudget,
     MascotMood,
     WarningStage,
     format_duration_mmss,
@@ -36,6 +37,7 @@ class HomePage(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._compact = False
+        self._last_groups: list[AppGroupBudget] | None = None
 
         self._root = QVBoxLayout(self)
         self._root.setContentsMargins(0, 0, 0, 0)
@@ -64,6 +66,7 @@ class HomePage(QWidget):
         b_lay.setContentsMargins(14, 10, 14, 10)
         self._speech_lbl = QLabel("Hôm nay em vẫn còn nhiều thời gian để học và thư giãn nhé!")
         self._speech_lbl.setWordWrap(True)
+        self._speech_lbl.setTextFormat(Qt.TextFormat.PlainText)
         self._speech_lbl.setStyleSheet("font-size: 13px; font-weight: 600;")
         b_lay.addWidget(self._speech_lbl)
 
@@ -241,7 +244,12 @@ class HomePage(QWidget):
         )
         self._schedule_strip.set_schedule(snap.today_schedule_slots, snap.current_slot_index)
 
-        # Rebuild app group budget bars
+        self._update_eye_and_sync(snap)
+
+        # Rebuild app group budget bars only when they change (M4)
+        if snap.app_groups == self._last_groups:
+            return
+        self._last_groups = list(snap.app_groups)
         while self._groups_body.count():
             item = self._groups_body.takeAt(0)
             if item.widget():
@@ -286,6 +294,7 @@ class HomePage(QWidget):
             r_lay.addWidget(bar)
             self._groups_body.addWidget(row_w)
 
+    def _update_eye_and_sync(self, snap: AgentSnapshot) -> None:
         if snap.eye_rest_due:
             self._eye_lbl.setText("Đến giờ nghỉ mắt 20-20-20 rồi! Hãy nhìn xa 6m trong 20 giây.")
         else:

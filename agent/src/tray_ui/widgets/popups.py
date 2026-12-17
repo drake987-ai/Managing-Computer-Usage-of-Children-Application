@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from html import escape
+
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QDialog,
@@ -59,6 +61,7 @@ class BlockExplainDialog(QDialog):
         title_col.addWidget(badge)
 
         subj = QLabel(notice.subject)
+        subj.setTextFormat(Qt.TextFormat.PlainText)
         subj.setWordWrap(True)
         subj.setStyleSheet("font-size: 16px; font-weight: 800;")
         title_col.addWidget(subj)
@@ -71,12 +74,12 @@ class BlockExplainDialog(QDialog):
         r_lay = QVBoxLayout(reason_box)
         r_lay.setContentsMargins(14, 12, 14, 12)
         r_lay.setSpacing(6)
-        r_lay.addWidget(QLabel(f"<b>Lý do:</b> {notice.reason}"))
+        r_lay.addWidget(QLabel(f"<b>Lý do:</b> {escape(notice.reason)}"))
         r_lay.addWidget(
             QLabel(
-                f"<b>Người đặt luật:</b> {notice.rule_owner} "
+                f"<b>Người đặt luật:</b> {escape(notice.rule_owner)} "
                 f"<span style='color:{PALETTE['text_muted']}'>"
-                f"(Chính sách #{notice.policy_id} · {notice.timestamp})</span>"
+                f"(Chính sách #{notice.policy_id} · {escape(notice.timestamp)})</span>"
             )
         )
         for lbl in reason_box.findChildren(QLabel):

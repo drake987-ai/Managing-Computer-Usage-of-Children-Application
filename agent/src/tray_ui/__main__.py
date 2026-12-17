@@ -36,7 +36,7 @@ class TrayAppCoordinator:
         self.app = app
         self.demo_mode = demo_mode
         self.client = MockServiceClient()
-        self.tray = TrayController()
+        self.tray = TrayController(demo_mode=demo_mode)
         self.window = MainWindow(demo_mode=demo_mode)
         self.lock_screen = LockScreenWindow(demo_mode=demo_mode)
         self.demo_panel = DemoControlPanel() if demo_mode else None

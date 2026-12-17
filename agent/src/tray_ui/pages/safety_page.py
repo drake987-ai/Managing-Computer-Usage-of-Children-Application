@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QUrl, Signal
+from html import escape
+
+from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
@@ -14,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tray_ui.models import AgentSnapshot
+from tray_ui.models import AgentSnapshot, EmergencyResource
 from tray_ui.theme import PALETTE
 
 
@@ -27,6 +29,7 @@ class SafetyPage(QWidget):
         super().__init__(parent)
         self._compact = False
         self._last_snap: AgentSnapshot | None = None
+        self._last_resources: list[EmergencyResource] | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -86,16 +89,21 @@ class SafetyPage(QWidget):
             return
         self._compact = compact
         if self._last_snap is not None:
+            self._last_resources = None  # force re-layout for the new column count
             self.update_snapshot(self._last_snap)
 
     def update_snapshot(self, snap: AgentSnapshot) -> None:
         self._last_snap = snap
         self._dev_info.setText(
-            f"Thiết bị: <b>{snap.device_label}</b> · Bé: <b>{snap.child_name}</b> "
-            f"(nhóm {snap.age_band} tuổi) · Phụ huynh: <b>{snap.parent_name}</b> · "
+            f"Thiết bị: <b>{escape(snap.device_label)}</b> · Bé: <b>{escape(snap.child_name)}</b> "
+            f"(nhóm {escape(snap.age_band)} tuổi) · "
+            f"Phụ huynh: <b>{escape(snap.parent_name)}</b> · "
             f"Chính sách v{snap.policy_version}."
         )
 
+        if snap.emergency_resources == self._last_resources:
+            return
+        self._last_resources = list(snap.emergency_resources)
         while self._res_grid.count():
             item = self._res_grid.takeAt(0)
             if item.widget():
@@ -110,12 +118,14 @@ class SafetyPage(QWidget):
             t_lay.setSpacing(6)
 
             name = QLabel(res.title)
+            name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
             name.setStyleSheet("font-size: 14px; font-weight: 800;")
             val = QLabel(res.value)
             val_color = PALETTE["accent_green"] if res.kind == "hotline" else PALETTE["accent_blue"]
             val.setStyleSheet(f"font-size: 15px; font-weight: 800; color: {val_color};")
             desc = QLabel(res.description)
+            desc.setTextFormat(Qt.TextFormat.PlainText)
             desc.setWordWrap(True)
             desc.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
 

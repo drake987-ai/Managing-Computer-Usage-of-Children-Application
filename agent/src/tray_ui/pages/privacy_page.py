@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from html import escape
+
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -11,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tray_ui.models import AgentSnapshot, MascotMood
+from tray_ui.models import AgentSnapshot, AuditEntry, MascotMood
 from tray_ui.theme import PALETTE
 from tray_ui.widgets.mascot import MascotWidget
 
@@ -22,6 +25,7 @@ class PrivacyPage(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._compact = False
+        self._last_audit: list[AuditEntry] | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -136,6 +140,9 @@ class PrivacyPage(QWidget):
             self._cols_grid.addWidget(self._no_card, 0, 1)
 
     def update_snapshot(self, snap: AgentSnapshot) -> None:
+        if snap.audit_logs == self._last_audit:
+            return
+        self._last_audit = list(snap.audit_logs)
         while self._audit_body.count():
             item = self._audit_body.takeAt(0)
             if item.widget():
@@ -151,8 +158,9 @@ class PrivacyPage(QWidget):
             r_lay.setSpacing(4)
 
             top = QHBoxLayout()
-            act = QLabel(f"<b>{entry.action}</b> · bởi {entry.actor_name}")
+            act = QLabel(f"<b>{escape(entry.action)}</b> · bởi {escape(entry.actor_name)}")
             ts = QLabel(entry.ts)
+            ts.setTextFormat(Qt.TextFormat.PlainText)
             ts.setStyleSheet(f"color: {PALETTE['text_muted']}; font-size: 11px;")
             top.addWidget(act)
             top.addStretch()
@@ -160,8 +168,11 @@ class PrivacyPage(QWidget):
             r_lay.addLayout(top)
 
             summary = QLabel(entry.summary)
+            summary.setTextFormat(Qt.TextFormat.PlainText)
             summary.setWordWrap(True)
-            diff = QLabel(f"Trước: {entry.old_value}  →  Mới: <b>{entry.new_value}</b>")
+            diff = QLabel(
+                f"Trước: {escape(entry.old_value)}  →  Mới: <b>{escape(entry.new_value)}</b>"
+            )
             diff.setWordWrap(True)
             diff.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
             r_lay.addWidget(summary)

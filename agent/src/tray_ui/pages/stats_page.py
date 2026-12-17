@@ -34,6 +34,7 @@ class StatsPage(QWidget):
         self._days = 7
         self._compact = False
         self._last_snap: AgentSnapshot | None = None
+        self._last_ranks: tuple[list[UsageRankItem], list[UsageRankItem]] | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -228,8 +229,11 @@ class StatsPage(QWidget):
         self._kpi_target[1].setText(f"{summary['on_target_days']} / {summary['days']} ngày")
         self._kpi_avg[1].setText(f"{summary['avg_min']} phút/ngày")
 
-        self._populate_rank_list(self._apps_lay, snap.top_apps)
-        self._populate_rank_list(self._domains_lay, snap.top_domains)
+        ranks = (snap.top_apps, snap.top_domains)
+        if ranks != self._last_ranks:
+            self._last_ranks = (list(snap.top_apps), list(snap.top_domains))
+            self._populate_rank_list(self._apps_lay, snap.top_apps)
+            self._populate_rank_list(self._domains_lay, snap.top_domains)
 
     @staticmethod
     def _populate_rank_list(layout: QVBoxLayout, items: list[UsageRankItem]) -> None:
@@ -251,6 +255,7 @@ class StatsPage(QWidget):
             num.setFixedWidth(28)
             num.setStyleSheet(f"color: {PALETTE['accent_orange']}; font-weight: 800;")
             name = QLabel(item.name)
+            name.setTextFormat(Qt.TextFormat.PlainText)
             name.setStyleSheet("font-weight: 700;")
             cat = QLabel(item.category)
             cat.setStyleSheet(
