@@ -61,9 +61,10 @@ def _build_30_day_history(today: date) -> list[DailyStat]:
     """Generate deterministic 30-day realistic metadata for weekly/monthly tracker views."""
     weekdays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
     # Realistic pattern of study vs entertainment minutes across 30 days
-    study_pattern = [45, 50, 40, 55, 60, 35, 30, 50, 65, 45, 50, 55, 40, 25, 60]
-    ent_pattern = [65, 70, 55, 80, 95, 110, 105, 60, 75, 85, 70, 60, 100, 115, 65]
-    other_pattern = [15, 10, 15, 10, 15, 20, 15, 10, 15, 10, 15, 10, 15, 10, 12]
+    # D-017: daily quota counts all usage → totals hover around the 90'/120' quota
+    study_pattern = [30, 35, 25, 40, 30, 20, 25, 35, 40, 30, 35, 30, 25, 20, 30]
+    ent_pattern = [40, 45, 35, 50, 55, 60, 70, 40, 45, 50, 40, 35, 65, 75, 45]
+    other_pattern = [10, 5, 10, 5, 10, 15, 10, 5, 10, 5, 10, 5, 10, 10, 8]
 
     history: list[DailyStat] = []
     for offset in range(29, -1, -1):
@@ -73,7 +74,7 @@ def _build_30_day_history(today: date) -> list[DailyStat]:
         quota = 120 if is_weekend else 90
         if offset == 0:
             # Today matches initial live state (used 48m out of 90m)
-            study, ent, other = 35, 38, 10
+            study, ent, other = 20, 20, 8
         else:
             study = study_pattern[idx]
             ent = ent_pattern[idx]
@@ -134,9 +135,9 @@ class MockServiceClient:
             today_schedule_slots=_default_schedule_slots(),
             current_slot_index=now_slot,
             app_groups=[
-                AppGroupBudget("study", "Học tập", 35, None, "#22C55E"),
-                AppGroupBudget("games", "Trò chơi", 22, 45, "#F97316"),
-                AppGroupBudget("other", "Giải trí & Khác", 26, 45, "#3B82F6"),
+                AppGroupBudget("study", "Học tập", 20, None, "#22C55E"),
+                AppGroupBudget("games", "Trò chơi", 12, 45, "#F97316"),
+                AppGroupBudget("other", "Giải trí & Khác", 16, 45, "#3B82F6"),
             ],
             daily_history=_build_30_day_history(today),
             top_apps=[

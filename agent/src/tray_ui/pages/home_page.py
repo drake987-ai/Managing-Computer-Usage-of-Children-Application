@@ -117,7 +117,11 @@ class HomePage(QWidget):
         self._groups_lay.setSpacing(12)
         g_title = QLabel("Ngân sách theo nhóm ứng dụng")
         g_title.setStyleSheet("font-size: 15px; font-weight: 800;")
+        g_sub = QLabel("Mọi nhóm đều tính vào thời gian dùng máy trong ngày.")
+        g_sub.setWordWrap(True)
+        g_sub.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
         self._groups_lay.addWidget(g_title)
+        self._groups_lay.addWidget(g_sub)
         self._groups_body = QVBoxLayout()
         self._groups_body.setSpacing(10)
         self._groups_lay.addLayout(self._groups_body)
@@ -253,7 +257,7 @@ class HomePage(QWidget):
             name_lbl = QLabel(grp.label)
             name_lbl.setStyleSheet("font-weight: 700;")
             val_text = (
-                f"{grp.used_min} phút · Không giới hạn"
+                f"{grp.used_min} phút · Không giới hạn riêng"
                 if grp.budget_min is None
                 else f"{grp.used_min} / {grp.budget_min} phút"
             )

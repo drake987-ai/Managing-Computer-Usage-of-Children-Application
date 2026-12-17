@@ -41,17 +41,17 @@ def test_compute_warning_stage_transitions() -> None:
 
 def test_streak_and_period_summary() -> None:
     history = [
-        DailyStat("2026-12-10", "T5", 40, 100, 0, 90),  # over
-        DailyStat("2026-12-11", "T6", 50, 60, 10, 90),  # ok
-        DailyStat("2026-12-12", "T7", 30, 80, 20, 120),  # ok
-        DailyStat("2026-12-13", "CN", 45, 70, 10, 120),  # ok
+        DailyStat("2026-12-10", "T5", 40, 60, 0, 90),  # over (100 > 90)
+        DailyStat("2026-12-11", "T6", 30, 50, 10, 90),  # ok (90)
+        DailyStat("2026-12-12", "T7", 30, 70, 20, 120),  # ok (120)
+        DailyStat("2026-12-13", "CN", 45, 60, 10, 120),  # ok (115)
     ]
     assert compute_streak(history) == 3
 
     summary = summarize_period(history, days=3)
     assert summary["days"] == 3
-    assert summary["study_min"] == 125
-    assert summary["entertainment_min"] == 210
+    assert summary["study_min"] == 105
+    assert summary["entertainment_min"] == 180
     assert summary["other_min"] == 40
     assert summary["on_target_days"] == 3
 
@@ -153,3 +153,19 @@ def test_wrong_block_report_uses_blocked_subject() -> None:
     req = client.submit_wrong_block("Social-Demo.example", "homework")
     assert req.kind == "wrong_block"
     assert req.subject == "social-demo.example"
+
+
+def test_daily_quota_counts_study_time() -> None:
+    """D-017, F1-1: hạn mức ngày tính mọi thời gian, kể cả app học tập."""
+    day = DailyStat(
+        "2026-12-15", "T3", study_min=60, entertainment_min=40, other_min=0, quota_min=90
+    )
+    assert day.non_study_min == 40
+    assert day.within_limit is False
+
+
+def test_mock_today_matches_live_usage() -> None:
+    """D-017: dữ liệu demo hôm nay khớp số phút đã dùng hiển thị trên vòng quota."""
+    snap = MockServiceClient().get_snapshot()
+    assert snap.daily_history[-1].total_min == snap.quota_used_min
+    assert sum(g.used_min for g in snap.app_groups) == snap.quota_used_min

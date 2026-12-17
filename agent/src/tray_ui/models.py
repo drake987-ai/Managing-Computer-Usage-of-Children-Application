@@ -61,7 +61,8 @@ class DailyStat:
 
     @property
     def within_limit(self) -> bool:
-        return self.non_study_min <= self.quota_min
+        """D-017: the daily quota (F1-1) counts *all* usage, study apps included."""
+        return self.total_min <= self.quota_min
 
 
 @dataclass(slots=True)
@@ -208,7 +209,7 @@ def compute_warning_stage(
 
 
 def compute_streak(history: list[DailyStat]) -> int:
-    """Count consecutive recent days where non-study usage stayed within quota."""
+    """Count consecutive recent days where total usage stayed within quota (D-017)."""
     streak = 0
     for day in reversed(history):
         if day.within_limit:

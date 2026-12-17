@@ -114,8 +114,8 @@ class StatsPage(QWidget):
         ch_title.setStyleSheet("font-size: 15px; font-weight: 800;")
         legend = QLabel(
             f"<span style='color:{PALETTE['accent_green_soft']}'>●</span> Học tập &nbsp;&nbsp;"
-            "<span style='color:#60A5FA'>●</span> Giải trí (đạt) &nbsp;&nbsp;"
-            f"<span style='color:{PALETTE['accent_orange']}'>●</span> Giải trí (vượt hạn mức)"
+            "<span style='color:#60A5FA'>●</span> Giải trí &nbsp;&nbsp;"
+            f"<span style='color:{PALETTE['accent_orange']}'>●</span> Giải trí (ngày vượt hạn mức)"
         )
         legend.setStyleSheet("font-size: 12px;")
         ch_head.addWidget(ch_title)

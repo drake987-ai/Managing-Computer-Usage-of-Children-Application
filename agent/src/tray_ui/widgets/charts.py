@@ -213,7 +213,7 @@ class UsageBarChart(QWidget):
             base_y = top + plot_h
 
             painter.setPen(Qt.PenStyle.NoPen)
-            # Bottom segment: entertainment/other (orange if over quota, blue-teal otherwise)
+            # Bottom segment: entertainment/other (orange when the day went over quota, D-017)
             ent_color = PALETTE["accent_orange"] if not day.within_limit else "#60A5FA"
             if ent_h > 0:
                 painter.setBrush(QColor(ent_color))
@@ -245,11 +245,12 @@ class UsageBarChart(QWidget):
         pos = event.position()
         for rect, day in self._bar_rects:
             if rect.contains(pos):
-                status = "Đạt mục tiêu" if day.within_limit else "Vượt hạn mức giải trí"
+                status = "Đạt mục tiêu" if day.within_limit else "Vượt hạn mức trong ngày"
                 tip = (
                     f"{day.date_str} ({day.weekday_label})\n"
                     f"Học tập: {day.study_min} phút\n"
-                    f"Giải trí & Khác: {day.non_study_min}/{day.quota_min} phút\n"
+                    f"Giải trí & Khác: {day.non_study_min} phút\n"
+                    f"Tổng: {day.total_min}/{day.quota_min} phút\n"
                     f"Trạng thái: {status}"
                 )
                 QToolTip.showText(event.globalPosition().toPoint(), tip, self)
