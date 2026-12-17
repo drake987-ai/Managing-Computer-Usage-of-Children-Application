@@ -1,17 +1,22 @@
-"""Service IPC boundary: MockServiceClient for standalone UI & NamedPipe stub for Service."""
+"""Service IPC boundary for the Tray UI.
+
+`ServiceClient` is the contract between the tray and the OGK Windows Service (D-004: HTTP on
+127.0.0.1 + local token; the real `HttpServiceClient` lands in P4-T1). `MockServiceClient`
+drives `--demo` and unit tests. This module must not import Qt (D-014: keeps a pystray
+fallback cheap).
+"""
 
 from __future__ import annotations
 
 import copy
-import json
 import os
 import secrets
-import sys
 import time
 from datetime import date, timedelta
 from typing import Protocol
 
 from tray_ui.models import (
+    REASON_CODES,
     AgentSnapshot,
     AppGroupBudget,
     AuditEntry,
@@ -22,9 +27,8 @@ from tray_ui.models import (
     UsageRankItem,
     compute_warning_stage,
     current_hhmm,
+    normalize_subject,
 )
-
-PIPE_NAME = r"\\.\pipe\OpenGuardKidsAgent"
 
 
 class ServiceClient(Protocol):
@@ -32,15 +36,11 @@ class ServiceClient(Protocol):
 
     def get_snapshot(self) -> AgentSnapshot: ...
 
-    def submit_more_time(
-        self, reason_code: str, note: str, requested_min: int = 15
-    ) -> ChildRequestItem: ...
+    def submit_more_time(self, reason_code: str) -> ChildRequestItem:
+        """NT3 + D-016: the child only asks; the parent picks the minutes when approving."""
+        ...
 
-    def submit_wrong_block(self, subject: str, note: str) -> ChildRequestItem: ...
-
-    @property
-    def demo_uninstall_secret(self) -> str:
-        return self._uninstall_secret
+    def submit_wrong_block(self, subject: str, reason_code: str) -> ChildRequestItem: ...
 
     def request_uninstall(self, parent_password: str) -> tuple[bool, str]: ...
 
@@ -49,6 +49,12 @@ class ServiceClient(Protocol):
     def dismiss_block_notice(self) -> None: ...
 
     def trigger_demo_event(self, action: str) -> None: ...
+
+
+def _check_reason(reason_code: str) -> str:
+    if reason_code not in REASON_CODES:
+        raise ValueError(f"reason_code không hợp lệ: {reason_code!r}")
+    return reason_code
 
 
 def _build_30_day_history(today: date) -> list[DailyStat]:
@@ -153,7 +159,6 @@ class MockServiceClient:
                     kind="more_time",
                     subject=None,
                     reason_code="homework",
-                    note="Em đang làm nốt bài tập Toán trên VioEdu ạ",
                     status="approved",
                     response="Mẹ đồng ý thêm 15 phút nhé, làm xong nhớ nghỉ mắt nha Bin.",
                     created_at="Hôm qua 19:45",
@@ -163,8 +168,7 @@ class MockServiceClient:
                     id=2,
                     kind="wrong_block",
                     subject="tinhoc.truonghoc.example",
-                    reason_code="wrong_block",
-                    note="Đây là trang ôn tập Tin học cô giáo giao bài ạ",
+                    reason_code="homework",
                     status="pending",
                     response=None,
                     created_at="Hôm nay 09:15",
@@ -229,6 +233,7 @@ class MockServiceClient:
             eye_rest_remaining_sec=20 * 60,
             eye_rest_due=False,
             latest_block=None,
+            recent_blocked_subjects=["tinhoc.truonghoc.example"],
             last_sync_at=current_hhmm(),
             offline_mode=False,
         )
@@ -268,16 +273,13 @@ class MockServiceClient:
         self._advance_clock()
         return copy.deepcopy(self._snapshot)
 
-    def submit_more_time(
-        self, reason_code: str, note: str, requested_min: int = 15
-    ) -> ChildRequestItem:
+    def submit_more_time(self, reason_code: str) -> ChildRequestItem:
         self._advance_clock()
         req = ChildRequestItem(
             id=self._next_req_id,
             kind="more_time",
-            subject=f"+{requested_min} phút",
-            reason_code=reason_code,
-            note=note.strip() or "Em xin thêm thời gian ạ",
+            subject=None,
+            reason_code=_check_reason(reason_code),
             status="pending",
             response=None,
             created_at=f"Hôm nay {current_hhmm()}",
@@ -286,15 +288,13 @@ class MockServiceClient:
         self._snapshot.requests.insert(0, req)
         return copy.deepcopy(req)
 
-    def submit_wrong_block(self, subject: str, note: str) -> ChildRequestItem:
+    def submit_wrong_block(self, subject: str, reason_code: str) -> ChildRequestItem:
         self._advance_clock()
-        clean_subject = subject.strip() or "trang-hoc-tap.example"
         req = ChildRequestItem(
             id=self._next_req_id,
             kind="wrong_block",
-            subject=clean_subject,
-            reason_code="wrong_block",
-            note=note.strip() or "Em nghĩ trang này phục vụ học tập ạ",
+            subject=normalize_subject(subject),
+            reason_code=_check_reason(reason_code),
             status="pending",
             response=None,
             created_at=f"Hôm nay {current_hhmm()}",
@@ -363,8 +363,8 @@ class MockServiceClient:
         elif action == "block_app":
             snap.latest_block = BlockNotice(
                 kind="app",
-                subject="game.exe (trùng mã băm SHA-256 của notepad_game)",
-                reason="Ứng dụng nằm trong danh sách tạm chặn vào giờ học bài",
+                subject="game.exe",
+                reason="Ứng dụng nằm trong danh sách tạm chặn vào giờ học bài (khớp mã SHA-256)",
                 rule_owner=snap.parent_name,
                 policy_id=snap.policy_version,
                 timestamp=current_hhmm(),
@@ -378,7 +378,13 @@ class MockServiceClient:
                 policy_id=snap.policy_version,
                 timestamp=current_hhmm(),
             )
-        elif action == "approve_15m":
+        if snap.latest_block is not None:
+            subj = snap.latest_block.subject
+            if subj not in snap.recent_blocked_subjects:
+                snap.recent_blocked_subjects.insert(0, subj)
+                del snap.recent_blocked_subjects[10:]
+
+        if action == "approve_15m":
             snap.is_locked = False
             snap.lock_reason = ""
             snap.bonus_min += 15
@@ -397,9 +403,8 @@ class MockServiceClient:
                     ChildRequestItem(
                         id=self._next_req_id,
                         kind="more_time",
-                        subject="+15 phút",
+                        subject=None,
                         reason_code="almost_done",
-                        note="Lệnh khẩn từ Dashboard phụ huynh",
                         status="approved",
                         response="Mẹ Lan đã cộng thêm 15 phút cho Bin.",
                         created_at=f"Hôm nay {current_hhmm()}",
@@ -428,40 +433,3 @@ class MockServiceClient:
             snap.grace_remaining_sec,
             snap.is_locked,
         )
-
-
-class NamedPipeServiceClient:
-    """Windows Named Pipe IPC client stub for connecting Tray UI to OGK Windows Service."""
-
-    def __init__(self, pipe_name: str = PIPE_NAME, timeout_ms: int = 1500) -> None:
-        self.pipe_name = pipe_name
-        self.timeout_ms = timeout_ms
-
-    def _call(self, command: str, payload: dict | None = None) -> dict:
-        if sys.platform != "win32":
-            raise RuntimeError("NamedPipeServiceClient chỉ chạy trên Windows")
-        import win32file  # type: ignore[import-untyped]
-
-        req_line = json.dumps({"cmd": command, "payload": payload or {}}, ensure_ascii=False)
-        handle = win32file.CreateFile(
-            self.pipe_name,
-            win32file.GENERIC_READ | win32file.GENERIC_WRITE,
-            0,
-            None,
-            win32file.OPEN_EXISTING,
-            0,
-            None,
-        )
-        try:
-            win32file.WriteFile(handle, (req_line + "\n").encode("utf-8"))
-            _, raw = win32file.ReadFile(handle, 65536)
-            return json.loads(raw.decode("utf-8").strip())
-        finally:
-            win32file.CloseHandle(handle)
-
-    def is_available(self) -> bool:
-        try:
-            res = self._call("ping")
-            return bool(res.get("ok"))
-        except Exception:
-            return False

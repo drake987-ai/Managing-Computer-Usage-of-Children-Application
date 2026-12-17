@@ -1,30 +1,36 @@
-"""Friendly lock screen (F1, NT3, NT4, NT6) that never blocks emergency resources."""
+"""Lock explanation window (F1, NT3, NT4, NT6).
+
+D-008: the real lock is Windows' own `LockWorkStation`, done by the service. This is an ordinary
+window (closable, not full-screen, not forced on top) that tells the child *why* the computer is
+locked and *who* set the rule, shown during the 60s grace period and whenever the child signs
+back in during locked time. It never blocks emergency resources.
+"""
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
-from tray_ui.models import AgentSnapshot, MascotMood
+from tray_ui.models import REASON_LABELS, AgentSnapshot, EmergencyResource, MascotMood
 from tray_ui.theme import PALETTE
 from tray_ui.widgets.mascot import MascotWidget
 
 
 class LockScreenWindow(QWidget):
-    """Cozy lock overlay when daily quota finishes or outside 7x48 schedule."""
+    """Explains a quota/schedule lock; offers 'Xin thêm giờ' and NT6 resources."""
 
-    ask_more_time = Signal(str)  # note
+    ask_more_time = Signal(str)  # reason_code (D-007)
     demo_unlock_requested = Signal()
 
     def __init__(self, demo_mode: bool = False, parent: QWidget | None = None) -> None:
@@ -73,9 +79,11 @@ class LockScreenWindow(QWidget):
         self._title = QLabel("Máy tạm nghỉ một chút nhé!")
         self._title.setStyleSheet("font-size: 22px; font-weight: 800;")
         self._reason_lbl = QLabel("")
+        self._reason_lbl.setTextFormat(Qt.TextFormat.PlainText)
         self._reason_lbl.setWordWrap(True)
         self._reason_lbl.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 14px;")
         self._owner_lbl = QLabel("")
+        self._owner_lbl.setTextFormat(Qt.TextFormat.PlainText)
         self._owner_lbl.setWordWrap(True)
         self._owner_lbl.setStyleSheet(f"color: {PALETTE['text_muted']}; font-size: 12px;")
         info_col.addWidget(pill)
@@ -91,16 +99,17 @@ class LockScreenWindow(QWidget):
         ask_lay = QVBoxLayout(ask_card)
         ask_lay.setContentsMargins(16, 14, 16, 14)
         ask_lay.setSpacing(8)
-        ask_title = QLabel("Nếu em đang làm dở bài tập, có thể gửi lời nhắn xin thêm giờ:")
+        ask_title = QLabel("Nếu em đang làm dở bài tập, hãy chọn lý do và xin thêm giờ:")
         ask_title.setWordWrap(True)
         ask_title.setStyleSheet("font-weight: 700;")
         ask_row = QHBoxLayout()
-        self._note_input = QLineEdit()
-        self._note_input.setPlaceholderText("Ví dụ: Em còn 1 bài Toán chưa nộp ạ...")
-        ask_btn = QPushButton("Gửi xin thêm 15 phút")
+        self._reason_combo = QComboBox()
+        for code in ("homework", "almost_done", "other"):
+            self._reason_combo.addItem(REASON_LABELS[code], code)
+        ask_btn = QPushButton("Gửi xin thêm giờ")
         ask_btn.setProperty("class", "PrimaryBtn")
         ask_btn.clicked.connect(self._send_request)
-        ask_row.addWidget(self._note_input, 1)
+        ask_row.addWidget(self._reason_combo, 1)
         ask_row.addWidget(ask_btn)
         self._ask_feedback = QLabel("")
         self._ask_feedback.setStyleSheet(f"color: {PALETTE['accent_green']}; font-weight: 600;")
@@ -142,6 +151,7 @@ class LockScreenWindow(QWidget):
         lay.addLayout(footer)
 
         center_lay.addWidget(container)
+        self._last_resources: list[EmergencyResource] | None = None
 
     def update_snapshot(self, snap: AgentSnapshot) -> None:
         self._title.setText(f"Chào {snap.child_name}, máy tạm nghỉ một chút nhé!")
@@ -149,7 +159,10 @@ class LockScreenWindow(QWidget):
         self._reason_lbl.setText(f"Lý do: {reason}")
         self._owner_lbl.setText(f"Quy định bởi: {snap.lock_owner or snap.parent_name}")
 
-        # Rebuild NT6 resource tiles
+        # Rebuild NT6 resource tiles only when they change (M4: no per-second widget churn)
+        if snap.emergency_resources == self._last_resources:
+            return
+        self._last_resources = list(snap.emergency_resources)
         while self._nt6_grid.count():
             item = self._nt6_grid.takeAt(0)
             if item.widget():
@@ -161,7 +174,9 @@ class LockScreenWindow(QWidget):
             t_lay = QVBoxLayout(tile)
             t_lay.setContentsMargins(12, 10, 12, 10)
             t_lay.setSpacing(4)
-            t_lbl = QLabel(f"<b>{res.title}</b>")
+            t_lbl = QLabel(res.title)
+            t_lbl.setTextFormat(Qt.TextFormat.PlainText)
+            t_lbl.setStyleSheet("font-weight: 700;")
             t_lbl.setWordWrap(True)
             v_lbl = QLabel(res.value)
             v_lbl.setStyleSheet(f"color: {PALETTE['accent_blue']}; font-weight: 700;")
@@ -176,9 +191,5 @@ class LockScreenWindow(QWidget):
             self._nt6_grid.addWidget(tile, idx // 2, idx % 2)
 
     def _send_request(self) -> None:
-        note = (
-            self._note_input.text().strip() or "Em xin thêm 15 phút để hoàn thành việc đang làm ạ"
-        )
-        self.ask_more_time.emit(note)
-        self._note_input.clear()
+        self.ask_more_time.emit(str(self._reason_combo.currentData()))
         self._ask_feedback.setText("Đã gửi yêu cầu tới phụ huynh! Hãy chờ phản hồi nhé.")

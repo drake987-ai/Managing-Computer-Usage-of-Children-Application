@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import dataclasses
+
+import pytest
+
 from tray_ui.ipc_client import MockServiceClient
 from tray_ui.models import (
+    REASON_CODES,
+    ChildRequestItem,
     DailyStat,
     WarningStage,
     compute_streak,
     compute_warning_stage,
     format_duration_mmss,
     format_minutes_vi,
+    normalize_subject,
     summarize_period,
 )
 from tray_ui.theme import ASSETS_DIR, MASCOT_BASE_PATH, TRAY_ICO_PATH, TRAY_ICON_PATH
@@ -63,7 +70,7 @@ def test_mock_service_requests_and_demo_events() -> None:
     assert len(snap.daily_history) == 30
     assert any(res.value == "111" for res in snap.emergency_resources)
 
-    req = client.submit_more_time("homework", "Còn 1 bài Toán", 15)
+    req = client.submit_more_time("homework")
     assert req.kind == "more_time"
     assert req.status == "pending"
 
@@ -95,3 +102,54 @@ def test_legitimate_uninstall_validation() -> None:
     ok_valid, msg = client.request_uninstall(demo_pw)
     assert ok_valid is True
     assert "nhật ký" in msg.lower()
+
+
+def test_child_request_has_no_free_text_field() -> None:
+    """D-007, NT2: yêu cầu của trẻ chỉ có reason_code định sẵn, không có ô chữ tự do."""
+    fields = {f.name for f in dataclasses.fields(ChildRequestItem)}
+    assert "note" not in fields
+    assert fields >= {"kind", "subject", "reason_code", "status"}
+
+
+def test_reason_codes_match_server_enum() -> None:
+    """D-007: danh sách mã lý do của tray khớp CHECK constraint phía server."""
+    from app.db.models import REASON_CODES as SERVER_REASON_CODES
+
+    assert REASON_CODES == SERVER_REASON_CODES
+
+
+def test_mock_rejects_unknown_reason_code() -> None:
+    """D-007: mã lý do ngoài danh sách bị từ chối."""
+    client = MockServiceClient()
+    with pytest.raises(ValueError):
+        client.submit_more_time("Em muốn chơi thêm")
+
+
+def test_more_time_request_has_no_minutes() -> None:
+    """D-016: trẻ chỉ xin thêm giờ; số phút do phụ huynh chọn khi duyệt."""
+    req = MockServiceClient().submit_more_time("almost_done")
+    assert req.subject is None
+    assert req.reason_code == "almost_done"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["https://vi.wikipedia.org/wiki/Trang", "vi.wikipedia.org/wiki", "C:\\game.exe", "", "a b"],
+)
+def test_wrong_block_subject_is_never_a_url(bad: str) -> None:
+    """F3-1, NT2: subject là tên ứng dụng / tên miền, không phải URL đầy đủ."""
+    with pytest.raises(ValueError):
+        normalize_subject(bad)
+    with pytest.raises(ValueError):
+        MockServiceClient().submit_wrong_block(bad, "homework")
+
+
+def test_wrong_block_report_uses_blocked_subject() -> None:
+    """NT3, NT4: báo chặn nhầm dùng đúng tên miền vừa bị chặn."""
+    client = MockServiceClient()
+    client.trigger_demo_event("block_domain")
+    snap = client.get_snapshot()
+    assert "social-demo.example" in snap.recent_blocked_subjects
+    req = client.submit_wrong_block("Social-Demo.example", "homework")
+    assert req.kind == "wrong_block"
+    assert req.subject == "social-demo.example"

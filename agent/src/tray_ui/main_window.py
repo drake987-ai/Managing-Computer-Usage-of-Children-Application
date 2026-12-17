@@ -35,8 +35,8 @@ NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
 class MainWindow(QMainWindow):
     """Responsive desktop window adapting from widescreen (16:9) to narrow half-screen."""
 
-    more_time_submitted = Signal(str, str, int)
-    wrong_block_submitted = Signal(str, str)
+    more_time_submitted = Signal(str)  # reason_code
+    wrong_block_submitted = Signal(str, str)  # subject, reason_code
     eye_rest_requested = Signal()
     uninstall_requested = Signal()
 
