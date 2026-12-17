@@ -47,7 +47,7 @@
 | `device.id` | Mã thiết bị ngẫu nhiên (UUID) | Theo thiết bị | PH |
 | `device.child_id` | Máy này thuộc trẻ nào | Theo thiết bị | Hệ thống |
 | `device.label` | Tên do phụ huynh đặt, vd "Máy học của Bin" | Theo thiết bị | PH, Trẻ |
-| `device.fingerprint_hash` | Băm SHA-256 của định danh máy + muối: phát hiện token bị chép sang máy khác (P-1). Không đọc được định danh gốc | Theo thiết bị | Hệ thống |
+| `device.fingerprint_hash` | Agent gửi băm SHA-256 của định danh máy + muối; server chỉ lưu băm HMAC của giá trị đó để nhận ra khi cài lại agent trên cùng máy (P-1). Không đọc được định danh gốc | Theo thiết bị | Hệ thống |
 | `device.refresh_hash` | Băm của refresh token hiện hành; không lưu token gốc (F5-4, F5-5) | Đến khi xoay vòng/thu hồi | Hệ thống |
 | `device.revoked_at` | Thời điểm phụ huynh gỡ thiết bị → mọi token mất hiệu lực (F5-4) | Theo thiết bị | PH |
 | `device.last_seen_at` | Lần cuối máy liên lạc server — cho phụ huynh biết agent còn chạy | Theo thiết bị | PH, Trẻ |

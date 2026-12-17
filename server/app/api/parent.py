@@ -21,6 +21,7 @@ from app.db import scoping
 from app.db.models import Child, Device
 from app.services.audit import record_audit
 from app.services.devices import revoke_device
+from app.services.enrollment import create_enroll_code
 
 router = APIRouter(prefix="/parent", tags=["parent"])
 
@@ -81,6 +82,11 @@ class DeviceOut(BaseModel):
     revoked_at: datetime | None
     last_seen_at: datetime | None
     last_policy_version: int | None
+
+
+class EnrollCodeOut(BaseModel):
+    code: str
+    expires_at: datetime
 
 
 class Page(BaseModel, Generic[T]):
@@ -257,6 +263,26 @@ def delete_child(child_id: int, request: Request, p: ParentPrincipal, db: DbSess
     db.delete(child)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/children/{child_id}/enroll-code", status_code=status.HTTP_201_CREATED)
+def new_enroll_code(
+    child_id: int, request: Request, p: ParentPrincipal, db: DbSession
+) -> EnrollCodeOut:
+    """P-1: one-time pairing code (8 chars, 10 min). Creating it is the parent's recorded
+    consent (audit ``enroll_code.create``, NĐ 13/2023). A new code cancels older unused ones.
+    The code is shown once; only its HMAC digest is stored (F5-5)."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    code, expires_at = create_enroll_code(
+        db,
+        request.app.state.settings.hmac_key_bytes,
+        parent_id=p.parent_id,
+        child=child,
+        ip=client_ip(request),
+    )
+    db.commit()
+    return EnrollCodeOut(code=code, expires_at=expires_at)
 
 
 # --- devices --------------------------------------------------------------------------

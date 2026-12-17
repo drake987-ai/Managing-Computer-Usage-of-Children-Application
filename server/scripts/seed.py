@@ -15,9 +15,9 @@ No secret is hardcoded (F5-5): the demo password comes from ``--password``,
 ``OGK_ENV=production``.
 
 Password hashing comes from ``app.core.security`` (P1-T1), field encryption and keyed
-hashes from ``app.core.crypto`` (P1-T10). The remaining helpers below are interim:
-P1-T5 (enrollment) and P1-T6 (policy signing) will provide the canonical implementations;
-this script must then switch to them.
+hashes from ``app.core.crypto`` (P1-T10), enrollment codes from ``app.core.device_tokens``
+(P1-T5). The policy-signing helpers below are interim: P1-T6 provides the canonical
+implementation and this script must then switch to it.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ import os
 import secrets
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +44,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from app.core.config import Settings  # noqa: E402
 from app.core.crypto import NICKNAME, FieldCipher, keyed_hash  # noqa: E402
+from app.core.device_tokens import ENROLL_TTL, new_enroll_code  # noqa: E402
 from app.core.security import MIN_PASSWORD_LEN, hash_password  # noqa: E402
 from app.db.base import utcnow  # noqa: E402
 from app.db.models import AuditLog, Child, EnrollCode, Parent, Policy  # noqa: E402
@@ -53,10 +54,6 @@ DEMO_EMAIL = "me.lan@demo.example"
 DEMO_DISPLAY_NAME = "Mẹ Lan"
 DEMO_CHILDREN: tuple[tuple[str, str], ...] = (("Bin", "6-11"), ("Na", "6-11"))
 DEFAULT_POLICY_PATH = SERVER_DIR / "app" / "data" / "default_policy_6_11.json"
-
-ENROLL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I (P-1)
-ENROLL_CODE_LEN = 8
-ENROLL_TTL = timedelta(minutes=10)
 
 
 # --- interim helpers (to be replaced by core/* in P1) ---------------------------------
@@ -73,10 +70,6 @@ def load_signing_key(path: Path) -> Ed25519PrivateKey:
     if not isinstance(key, Ed25519PrivateKey):
         raise ValueError(f"{path} không phải khóa riêng Ed25519")
     return key
-
-
-def new_enroll_code() -> str:
-    return "".join(secrets.choice(ENROLL_ALPHABET) for _ in range(ENROLL_CODE_LEN))
 
 
 def iso_utc(ts: datetime) -> str:
