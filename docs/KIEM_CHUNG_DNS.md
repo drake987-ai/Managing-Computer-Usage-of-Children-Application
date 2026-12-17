@@ -84,8 +84,41 @@ Kiểm thử tự động: `tests/integration/test_agent_dns_proxy.py::test_safe
 
 ## 4. DNS-over-HTTPS (F2-6)
 
-Phần này hoàn thiện ở P3-T5 (chặn danh sách điểm cuối DoH, NXDOMAIN cho `use-application-dns.net`,
-chính sách trình duyệt).
+Trình duyệt bật DNS-over-HTTPS (DoH) sẽ gửi truy vấn thẳng tới máy chủ DoH qua HTTPS và bỏ qua
+bộ lọc cục bộ. Khi chính sách bật `doh_block` (mặc định bật), agent xử lý ba lớp:
+
+1. **Canary của Firefox**: `use-application-dns.net` trả **NXDOMAIN**, Firefox tự tắt DoH mặc định.
+   ```powershell
+   nslookup use-application-dns.net 127.0.0.1
+   ```
+   Mong đợi: `*** ... can't find use-application-dns.net: Non-existent domain`.
+2. **Chặn điểm cuối DoH phổ biến** (`agent/src/dns_proxy/data/doh_endpoints.txt`: `dns.google`,
+   `cloudflare-dns.com`, `dns.quad9.net`, `doh.opendns.com`, `dns.nextdns.io`…): trả `0.0.0.0`, trình duyệt
+   không kết nối được máy chủ DoH nên quay về DNS hệ thống (Chrome/Edge chế độ "tự động" làm vậy).
+   Trang chủ của các dịch vụ này (`www.google.com`, `www.quad9.net`) vẫn vào bình thường.
+   ```powershell
+   nslookup dns.google 127.0.0.1
+   nslookup mozilla.cloudflare-dns.com 127.0.0.1
+   ```
+3. **Chính sách trình duyệt** [ADMIN]: `reg import agent\scripts\browser_policies.reg` tắt DoH cho
+   Chrome, Edge, Brave (`DnsOverHttpsMode = off`) và Firefox (`DNSOverHTTPS Enabled = 0, Locked = 1`).
+   Kiểm tra ở `chrome://policy`, `edge://policy`, `about:policies`. Trình duyệt hiện dòng
+   "Do tổ chức của bạn quản lý", tức là công khai, không ẩn. Gỡ: `browser_policies_remove.reg`.
+
+**Thử nghiệm bắt buộc "Bật DoH trong Chrome" (F2-6):**
+
+| Bước | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| 1 | Chưa nhập `.reg`. Chrome → Cài đặt → Bảo mật → "Dùng DNS bảo mật" → chọn **Google (Public DNS)** | Chrome cố dùng `dns.google` → agent trả `0.0.0.0`; Chrome báo lỗi phân giải hoặc quay về DNS hệ thống (tùy phiên bản). Ghi lại kết quả thực tế |
+| 2 | Mở `www.tiktok.com` | Nếu Chrome quay về DNS hệ thống: bị chặn + thông báo tray. Nếu báo lỗi: không vào được trang nào → giải thích trong báo cáo |
+| 3 | Nhập `browser_policies.reg`, khởi động lại Chrome | Mục "Dùng DNS bảo mật" bị khóa ở trạng thái tắt; `www.tiktok.com` bị chặn, `vi.wikipedia.org` vào được |
+
+Giới hạn còn lại (nêu trong báo cáo): điểm cuối DoH không có trong danh sách, hoặc DoH chạy trên địa chỉ IP
+trực tiếp, vẫn có thể vượt bộ lọc. Lớp chặn bằng tường lửa cổng 53/853 (P3-T6) và chính sách trình duyệt
+giảm rủi ro này.
+
+Kiểm thử tự động: `tests/unit/test_agent_dns_rules.py::test_full_block_50_with_doh_is_at_least_95_percent`,
+`tests/integration/test_agent_dns_proxy.py::test_doh_canary_nxdomain_over_udp`.
 
 ## 5. Bảng ghi kết quả (điền khi chạy trên VM)
 
@@ -96,3 +129,6 @@ chính sách trình duyệt).
 | | `nslookup tongdai111.vn 127.0.0.1` | địa chỉ thật | | |
 | | `nslookup www.google.com 127.0.0.1` | CNAME `forcesafesearch.google.com` | | |
 | | `nslookup www.youtube.com 127.0.0.1` | CNAME `restrict.youtube.com` | | |
+| | `nslookup use-application-dns.net 127.0.0.1` | NXDOMAIN | | |
+| | `nslookup dns.google 127.0.0.1` | `0.0.0.0` | | |
+| | Chrome bật DoH (bảng ở mục 4) | ghi theo từng bước | | |

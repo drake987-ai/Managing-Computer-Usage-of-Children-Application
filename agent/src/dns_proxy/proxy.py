@@ -188,6 +188,10 @@ class FilteringResolver(BaseResolver):
             return self.forward(request, tcp)
         rules, policy_id = self.rules, self.policy_id
         verdict = rules.decide(host)
+        if verdict.action is Action.NXDOMAIN:  # DoH canary: asked by the browser, not the child
+            reply = request.reply()
+            reply.header.rcode = RCODE.NXDOMAIN
+            return reply
         try:
             self.activity.record(verdict, policy_id)
         except Exception as exc:  # noqa: BLE001 — reporting must never break name resolution

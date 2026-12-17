@@ -62,7 +62,7 @@ def proxy(
     events, notices = sinks
     rules = DomainRules.from_policy(
         {"domains": {"block": list(BLOCK_TEST_DOMAINS)},
-         "categories_blocked": list(BLOCK_TEST_CATEGORIES), "safesearch": True},
+         "categories_blocked": list(BLOCK_TEST_CATEGORIES), "safesearch": True, "doh_block": True},
         SET_BY,
     )  # fmt: skip
     cfg = ProxyConfig(upstreams=(("127.0.0.1", upstream[1]),), port=0, timeout=1.0)
@@ -83,8 +83,8 @@ def _ips(reply: DNSRecord) -> list[str]:
 
 
 def test_block_50_and_edu_20_over_real_udp(proxy: DnsProxy) -> None:
-    """F2-3: chặn ≥95% bộ 50 (trừ DoH — P3-T5) và 0/20 dương tính giả trên miền giáo dục."""
-    rows = [r for r in block_50() if r["rule"] != "doh"]
+    """F2-3/F2-6: chặn ≥95% bộ 50 (gồm DoH) và 0/20 dương tính giả trên miền giáo dục."""
+    rows = block_50()
     blocked = sum(_ips(_ask(proxy, r["host"])) == [BLOCKED_V4] for r in rows)
     assert blocked / len(rows) >= 0.95
     false_pos = [r["host"] for r in edu_20() if _ips(_ask(proxy, r["host"])) != [UPSTREAM_IP]]
@@ -188,3 +188,10 @@ def test_safesearch_youtube_and_plain_google_services(proxy: DnsProxy) -> None:
     yt = _ask(proxy, "www.youtube.com")
     assert str(yt.rr[0].rdata) == "restrict.youtube.com."
     assert _ips(_ask(proxy, "mail.google.com")) == [UPSTREAM_IP]
+
+
+def test_doh_canary_nxdomain_over_udp(proxy: DnsProxy, upstream: tuple[FakeUpstream, int]) -> None:
+    """F2-6: use-application-dns.net → NXDOMAIN, không hỏi upstream."""
+    reply = _ask(proxy, "use-application-dns.net")
+    assert reply.header.rcode == RCODE.NXDOMAIN and reply.rr == []
+    assert "use-application-dns.net." not in upstream[0].queries

@@ -3,8 +3,12 @@
 Order, first match wins:
 
 1. **NT6 emergency allowlist** (built in, not part of any policy) → allow, always.
+1b. ``doh_block`` (F2-6): Firefox's canary ``use-application-dns.net`` → NXDOMAIN, so the
+    browser keeps using the system resolver.
 2. Parent's ``domains.allow`` / ``domains.block`` — the most specific listed domain decides
    (``allow: hoc.example.test`` beats ``block: example.test``); allow wins a tie.
+2b. ``doh_block``: known DNS-over-HTTPS endpoints (``data/doh_endpoints.txt``) → block, so a
+    browser cannot skip this filter (F2-6).
 3. Blocked category (``categories_blocked``) of the registrable domain → block.
 4. SafeSearch (``safesearch: true``, F2-5): the search/video front door of Google, Bing,
    YouTube and DuckDuckGo is answered with a CNAME to the provider's strict host. A blocked
@@ -30,6 +34,8 @@ from dns_proxy.hosts import normalize_host, registrable_domain, suffix_match
 DATA_DIR = Path(__file__).resolve().parent / "data"
 CATEGORIES_PATH = DATA_DIR / "categories.csv"
 EMERGENCY_ALLOWLIST_PATH = DATA_DIR / "emergency_allowlist.txt"
+DOH_ENDPOINTS_PATH = DATA_DIR / "doh_endpoints.txt"
+DOH_CANARY = "use-application-dns.net"
 
 CATEGORY_NAMES: Mapping[str, str] = {
     "education": "học tập",
@@ -45,6 +51,7 @@ class Action(StrEnum):
     ALLOW = "allow"  # forward upstream
     BLOCK = "block"  # 0.0.0.0 / :: + tray notice (D-006)
     SAFESEARCH = "safesearch"  # CNAME to the provider's strict host (F2-5)
+    NXDOMAIN = "nxdomain"  # DoH canary (F2-6)
 
 
 # F2-5: exact host names (not suffixes: mail.google.com must keep working) → strict host
@@ -75,7 +82,7 @@ SAFESEARCH_CNAMES: Mapping[str, str] = {
 
 @dataclass(frozen=True)
 class BlockReason:
-    code: str  # domain_rule | category
+    code: str  # domain_rule | doh | category
     message: str  # short Vietnamese sentence for the child (NT4)
     set_by: str  # who set the rule (NT4)
     category: str | None = None
@@ -86,7 +93,8 @@ class Verdict:
     action: Action
     host: str
     domain: str  # registrable domain: the only thing that may go into an event (F3-1)
-    rule: str  # emergency | allow_rule | block_rule | category | safesearch | default
+    # emergency | doh_canary | allow_rule | block_rule | doh | category | safesearch | default
+    rule: str
     reason: BlockReason | None = None
     target: str | None = None  # SafeSearch CNAME target
 
@@ -104,11 +112,19 @@ def load_categories() -> Mapping[str, str]:
     }
 
 
+def _host_file(path: Path) -> frozenset[str]:
+    hosts = {normalize_host(ln) for ln in _data_lines(path.read_text(encoding="utf-8"))}
+    return frozenset(h for h in hosts if h)
+
+
 @cache
 def load_emergency_allowlist() -> frozenset[str]:
-    text = EMERGENCY_ALLOWLIST_PATH.read_text(encoding="utf-8")
-    hosts = {normalize_host(ln) for ln in _data_lines(text)}
-    return frozenset(h for h in hosts if h)
+    return _host_file(EMERGENCY_ALLOWLIST_PATH)
+
+
+@cache
+def load_doh_endpoints() -> frozenset[str]:
+    return _host_file(DOH_ENDPOINTS_PATH)
 
 
 def _domain_set(values: Iterable[Any]) -> frozenset[str]:
@@ -122,6 +138,8 @@ class DomainRules:
     block: frozenset[str] = frozenset()
     blocked_categories: frozenset[str] = frozenset()
     safesearch: bool = False
+    doh_block: bool = False
+    doh_endpoints: frozenset[str] = field(default_factory=frozenset, repr=False)
     categories: Mapping[str, str] = field(default_factory=dict, repr=False)
     emergency: frozenset[str] = field(default_factory=frozenset, repr=False)
 
@@ -142,6 +160,8 @@ class DomainRules:
             block=_domain_set(domains.get("block") or []),
             blocked_categories=frozenset(c for c in cats if c in CATEGORY_NAMES),
             safesearch=body.get("safesearch") is True,
+            doh_block=body.get("doh_block") is True,
+            doh_endpoints=load_doh_endpoints(),
             categories=load_categories() if categories is None else categories,
             emergency=load_emergency_allowlist() if emergency is None else emergency,
         )
@@ -159,6 +179,8 @@ class DomainRules:
         domain = registrable_domain(host)
         if suffix_match(host, self.emergency):
             return Verdict(Action.ALLOW, host, domain, "emergency")
+        if self.doh_block and host == DOH_CANARY:
+            return Verdict(Action.NXDOMAIN, host, domain, "doh_canary")
 
         allowed = suffix_match(host, self.allow)
         blocked = suffix_match(host, self.block)
@@ -171,6 +193,14 @@ class DomainRules:
                 set_by=self.set_by,
             )
             return Verdict(Action.BLOCK, host, domain, "block_rule", reason)
+        if self.doh_block and suffix_match(host, self.doh_endpoints):
+            reason = BlockReason(
+                code="doh",
+                message=f"Máy chủ DNS mã hóa {domain} bị chặn để bộ lọc an toàn do "
+                f"{self.set_by} bật luôn hoạt động.",
+                set_by=self.set_by,
+            )
+            return Verdict(Action.BLOCK, host, domain, "doh", reason)
 
         category = self.category_of(host)
         if category in self.blocked_categories:

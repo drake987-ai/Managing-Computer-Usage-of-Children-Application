@@ -171,3 +171,56 @@ def test_blocked_beats_safesearch_and_allow_keeps_it() -> None:
     assert blocked.decide("www.youtube.com").action is Action.BLOCK
     allowed = _rules(safesearch=True, domains={"allow": ["youtube.com"]})
     assert allowed.decide("www.youtube.com").action is Action.SAFESEARCH
+
+
+def test_full_block_50_with_doh_is_at_least_95_percent() -> None:
+    """F2-3/F2-6: bộ 50 miền (gồm 8 điểm cuối DoH) bị chặn ≥95%."""
+    rules = _rules(
+        domains={"block": list(BLOCK_TEST_DOMAINS)},
+        categories_blocked=list(BLOCK_TEST_CATEGORIES),
+        doh_block=True,
+    )
+    rows = block_50()
+    blocked = sum(rules.decide(r["host"]).action is Action.BLOCK for r in rows)
+    assert len(rows) == 50 and blocked / len(rows) >= 0.95
+
+
+def test_doh_endpoints_blocked_only_when_switch_on() -> None:
+    """F2-6: chặn điểm cuối DoH khi doh_block bật; không chặn trang chủ google.com/quad9."""
+    on, off = _rules(doh_block=True), _rules(doh_block=False)
+    for host in ("dns.google", "mozilla.cloudflare-dns.com", "dns.quad9.net", "dns.nextdns.io"):
+        v = on.decide(host)
+        assert v.action is Action.BLOCK and v.reason and v.reason.code == "doh", host
+        assert off.decide(host).action is Action.ALLOW
+    assert on.decide("www.google.com").action is not Action.BLOCK
+    assert on.decide("www.quad9.net").action is Action.ALLOW
+
+
+def test_doh_canary_is_nxdomain() -> None:
+    """F2-6: canary use-application-dns.net → NXDOMAIN (Firefox tự tắt DoH)."""
+    assert _rules(doh_block=True).decide("use-application-dns.net").action is Action.NXDOMAIN
+    assert _rules(doh_block=False).decide("use-application-dns.net").action is Action.ALLOW
+
+
+def test_browser_policy_files_disable_doh() -> None:
+    """F2-6: file .reg tắt DoH cho Chrome/Edge/Firefox, có bản gỡ tương ứng."""
+    from pathlib import Path
+
+    scripts = Path(__file__).resolve().parents[2] / "agent" / "scripts"
+    on = (scripts / "browser_policies.reg").read_text(encoding="utf-8")
+    off = (scripts / "browser_policies_remove.reg").read_text(encoding="utf-8")
+    assert on.startswith("Windows Registry Editor Version 5.00")
+    for key in (r"Policies\Google\Chrome]", r"Policies\Microsoft\Edge]"):
+        assert key + '\n"DnsOverHttpsMode"="off"' in on
+        assert key + '\n"DnsOverHttpsMode"=-' in off
+    assert r"Mozilla\Firefox\DNSOverHTTPS]" + '\n"Enabled"=dword:00000000' in on
+    assert r"[-HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS]" in off
+
+
+def test_browser_policy_files_are_ascii() -> None:
+    """F2-6: reg.exe đọc file không BOM → chỉ dùng ASCII."""
+    from pathlib import Path
+
+    scripts = Path(__file__).resolve().parents[2] / "agent" / "scripts"
+    for name in ("browser_policies.reg", "browser_policies_remove.reg"):
+        (scripts / name).read_bytes().decode("ascii")
