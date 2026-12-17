@@ -9,9 +9,11 @@ fallback cheap).
 from __future__ import annotations
 
 import copy
+import hmac
 import os
 import secrets
 import time
+from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Protocol
 
@@ -42,13 +44,19 @@ class ServiceClient(Protocol):
 
     def submit_wrong_block(self, subject: str, reason_code: str) -> ChildRequestItem: ...
 
-    def request_uninstall(self, parent_password: str) -> tuple[bool, str]: ...
+    def request_uninstall(self, parent_password: str) -> tuple[bool, str]:
+        """F4-5 / D-015: the *service* verifies the parent password and rate-limits it."""
+        ...
 
     def acknowledge_eye_rest(self) -> None: ...
 
     def dismiss_block_notice(self) -> None: ...
 
     def trigger_demo_event(self, action: str) -> None: ...
+
+
+UNINSTALL_MAX_FAILURES = 5  # D-015, same policy as parent login (F5-1)
+UNINSTALL_LOCKOUT_SEC = 15 * 60
 
 
 def _check_reason(reason_code: str) -> str:
@@ -105,7 +113,11 @@ class MockServiceClient:
         self,
         initial_remaining_sec: int = 42 * 60,
         uninstall_secret: str | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._clock = clock
+        self._uninstall_failures = 0
+        self._uninstall_locked_until = 0.0
         self._last_tick = time.monotonic()
         self._next_req_id = 3
         self._base_quota_min = 90
@@ -309,14 +321,26 @@ class MockServiceClient:
         return self._uninstall_secret
 
     def request_uninstall(self, parent_password: str) -> tuple[bool, str]:
-        # In real Service mode, this forwards to Server/Local hash verification + writes audit event
-        if len(parent_password) < 10:
-            return False, "Mật khẩu phụ huynh phải có ít nhất 10 ký tự."
-        if parent_password == self._uninstall_secret:
+        # Mirrors what the real service does (D-015): verify, rate-limit, audit.
+        now = self._clock()
+        if now < self._uninstall_locked_until:
+            wait_min = int((self._uninstall_locked_until - now + 59) // 60)
+            return False, f"Đã nhập sai quá nhiều lần. Vui lòng thử lại sau {wait_min} phút."
+        if len(parent_password) >= 10 and hmac.compare_digest(
+            parent_password.encode(), self._uninstall_secret.encode()
+        ):
+            self._uninstall_failures = 0
             return (
                 True,
                 "Xác thực hợp lệ! Đã ghi nhận sự kiện gỡ cài đặt vào nhật ký kiểm toán (F4).",
             )
+        self._uninstall_failures += 1
+        if self._uninstall_failures >= UNINSTALL_MAX_FAILURES:
+            self._uninstall_failures = 0
+            self._uninstall_locked_until = now + UNINSTALL_LOCKOUT_SEC
+            return False, "Đã nhập sai 5 lần. Chức năng gỡ cài đặt tạm khóa 15 phút."
+        if len(parent_password) < 10:
+            return False, "Mật khẩu phụ huynh phải có ít nhất 10 ký tự."
         return False, "Mật khẩu chưa đúng. Vui lòng nhờ phụ huynh kiểm tra lại."
 
     def acknowledge_eye_rest(self) -> None:

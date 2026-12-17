@@ -169,3 +169,18 @@ def test_mock_today_matches_live_usage() -> None:
     snap = MockServiceClient().get_snapshot()
     assert snap.daily_history[-1].total_min == snap.quota_used_min
     assert sum(g.used_min for g in snap.app_groups) == snap.quota_used_min
+
+
+def test_uninstall_locks_after_five_failures() -> None:
+    """D-015, F4-5: sai mật khẩu phụ huynh 5 lần → khóa chức năng gỡ 15 phút."""
+    now = [1000.0]
+    client = MockServiceClient(uninstall_secret="MeLan@Test2026!", clock=lambda: now[0])
+    for _ in range(5):
+        ok, _msg = client.request_uninstall("wrong-password-123")
+        assert ok is False
+    ok, msg = client.request_uninstall("MeLan@Test2026!")
+    assert ok is False
+    assert "thử lại sau" in msg
+    now[0] += 15 * 60 + 1
+    ok, _msg = client.request_uninstall("MeLan@Test2026!")
+    assert ok is True
