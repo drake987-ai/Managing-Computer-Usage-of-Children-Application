@@ -19,7 +19,12 @@ from app.api.pagination import Page, PageNo, PageSize, paginate
 from app.core.crypto import NICKNAME, FieldCipher
 from app.core.policy_schema import PolicyBody
 from app.core.ratelimit import client_ip
-from app.core.security import LoginStatus, authenticate_parent
+from app.core.security import (
+    LoginStatus,
+    PasswordPolicyError,
+    authenticate_parent,
+    hash_password,
+)
 from app.core.signing import signing_key_from_settings
 from app.db import scoping
 from app.db.models import Child, Device, Parent, Policy
@@ -104,7 +109,8 @@ class PolicyOut(BaseModel):
     version: int
     created_at: datetime
     created_by: int | None
-    body: PolicyBody
+    body: PolicyBody  # `local_unlock_hash` is always null here (secret, D-025)
+    local_unlock_set: bool = False
 
 
 # --- helpers --------------------------------------------------------------------------
@@ -299,13 +305,40 @@ def new_enroll_code(
 
 
 def _policy_out(policy: Policy) -> PolicyOut:
+    body = policy_body(policy)
     return PolicyOut(
         id=policy.id,
         version=policy.version,
         created_at=policy.created_at,
         created_by=policy.created_by,
-        body=policy_body(policy),
+        body=body.model_copy(update={"local_unlock_hash": None}),
+        local_unlock_set=body.local_unlock_hash is not None,
     )
+
+
+def _sign_and_push(
+    db: Session, request: Request, child: Child, body: PolicyBody, parent_id: int
+) -> PolicyOut:
+    policy = create_policy(
+        db,
+        signing_key_from_settings(request.app.state.settings),
+        child=child,
+        body=body,
+        parent=db.get(Parent, parent_id),
+        ip=client_ip(request),
+    )
+    devices = active_devices(db, child.id)
+    for d in devices:  # F4-2: agents fetch the new version now instead of at the next beat
+        enqueue(db, d.id, "policy_updated", {"version": policy.version})
+    db.commit()
+    for d in devices:
+        request.app.state.command_bus.notify(d.id)
+    return _policy_out(policy)
+
+
+def _current_unlock_hash(db: Session, child_id: int) -> str | None:
+    current = latest_policy(db, child_id)
+    return policy_body(current).local_unlock_hash if current is not None else None
 
 
 @router.get("/children/{child_id}/policy")
@@ -322,24 +355,52 @@ def get_child_policy(child_id: int, p: ParentPrincipal, db: DbSession) -> Policy
 def new_child_policy(
     child_id: int, body: PolicyBody, request: Request, p: ParentPrincipal, db: DbSession
 ) -> PolicyOut:
-    """F4-3: a change is a new signed version; older versions are never modified."""
+    """F4-3: a change is a new signed version; older versions are never modified.
+
+    The local unlock hash cannot be set here: whatever the client sends is replaced by the
+    current one (use ``PUT …/local-unlock``)."""
     assert p.parent_id is not None
     child = _owned_child(db, p.parent_id, child_id)
-    policy = create_policy(
-        db,
-        signing_key_from_settings(request.app.state.settings),
-        child=child,
-        body=body,
-        parent=db.get(Parent, p.parent_id),
-        ip=client_ip(request),
-    )
-    devices = active_devices(db, child.id)
-    for d in devices:  # F4-2: agents fetch the new version now instead of at the next beat
-        enqueue(db, d.id, "policy_updated", {"version": policy.version})
-    db.commit()
-    for d in devices:
-        request.app.state.command_bus.notify(d.id)
-    return _policy_out(policy)
+    body = body.model_copy(update={"local_unlock_hash": _current_unlock_hash(db, child.id)})
+    return _sign_and_push(db, request, child, body, p.parent_id)
+
+
+class LocalUnlockIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=1, max_length=256)  # parent account password (re-confirm)
+    unlock_secret: str = Field(min_length=1, max_length=256)
+
+
+@router.put("/children/{child_id}/local-unlock")
+def set_local_unlock(
+    child_id: int, body: LocalUnlockIn, request: Request, p: ParentPrincipal, db: DbSession
+) -> PolicyOut:
+    """D-002/D-025: set the secret a parent types **at the child's computer** to lift the
+    rules after ``offline.max_days`` without server. Only its argon2id hash goes into a new
+    signed policy version. Needs the account password again (403 wrong, 423 locked)."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    parent = db.get(Parent, p.parent_id)
+    assert parent is not None
+    check = authenticate_parent(db, parent.email, body.password)
+    if check.status is not LoginStatus.OK:
+        db.commit()  # keep the failure count (F5-1)
+        if check.status is LoginStatus.LOCKED:
+            raise HTTPException(status.HTTP_423_LOCKED, "Tạm khóa 15 phút do nhập sai nhiều lần.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Mật khẩu không đúng.")
+    if body.unlock_secret == body.password:
+        raise HTTPException(
+            422,
+            "Mật khẩu mở khóa tại máy phải khác mật khẩu đăng nhập.",
+        )
+    try:
+        secret_hash = hash_password(body.unlock_secret)
+    except PasswordPolicyError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    current = latest_policy(db, child.id)
+    rules = policy_body(current) if current is not None else default_policy_body()
+    new_body = rules.model_copy(update={"local_unlock_hash": secret_hash})
+    return _sign_and_push(db, request, child, new_body, p.parent_id)
 
 
 # --- urgent commands (P-3, F4-2) ------------------------------------------------------

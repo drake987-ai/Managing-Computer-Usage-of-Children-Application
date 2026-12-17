@@ -38,6 +38,8 @@ class FolderAcl(Protocol):
 
     def restrict_to_admins(self, path: Path) -> None: ...
 
+    def restrict_folder_private(self, path: Path) -> None: ...
+
     def restrict_file_to_admins(self, path: Path) -> None: ...
 
 
@@ -51,6 +53,21 @@ def icacls_file_args(path: Path) -> list[str]:
         f"*{SID_SYSTEM}:F",
         "/grant:r",
         f"*{SID_ADMINISTRATORS}:F",
+        "/Q",
+    ]
+
+
+def icacls_private_args(path: Path) -> list[str]:
+    """argv for a folder children must not even read (agent.db + its -wal/-shm files, which
+    hold the local unlock hash, D-002): SYSTEM + Administrators only, inherited by new files."""
+    return [
+        "icacls",
+        str(path),
+        "/inheritance:r",
+        "/grant:r",
+        f"*{SID_SYSTEM}:(OI)(CI)F",
+        "/grant:r",
+        f"*{SID_ADMINISTRATORS}:(OI)(CI)F",
         "/Q",
     ]
 
@@ -79,6 +96,9 @@ class IcaclsFolderAcl:
 
     def restrict_file_to_admins(self, path: Path) -> None:
         self._run(icacls_file_args(path))
+
+    def restrict_folder_private(self, path: Path) -> None:
+        self._run(icacls_private_args(path))
 
     @staticmethod
     def _run(args: list[str]) -> None:

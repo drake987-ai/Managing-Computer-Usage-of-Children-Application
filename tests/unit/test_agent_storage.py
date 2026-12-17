@@ -59,6 +59,29 @@ def test_production_dir_gets_acl(tmp_path: Path) -> None:
     acl = FakeFolderAcl()
     prepare_data_dir(d, acl)
     assert acl.restricted == [d.path]
+    assert acl.private == [d.path / "private"]  # D-002: agent.db unreadable for children
+
+
+def test_private_folder_acl_has_no_users() -> None:
+    """D-002/F5-7: thư mục chứa agent.db (+ -wal/-shm) — trẻ không đọc được băm mở khóa."""
+    from winapi.acl import icacls_private_args
+
+    args = icacls_private_args(Path(r"C:\PD\OpenGuardKids\private"))
+    assert "/inheritance:r" in args
+    assert not any(SID_USERS in a for a in args)
+    assert f"*{SID_SYSTEM}:(OI)(CI)F" in args and f"*{SID_ADMINISTRATORS}:(OI)(CI)F" in args
+
+
+def test_legacy_db_moved_into_private_folder(tmp_path: Path) -> None:
+    """D-002: agent.db của bản P2-T1 (nằm ngoài) được chuyển vào thư mục private."""
+    d = DataDir(tmp_path / "OGK", dev=True)
+    d.path.mkdir()
+    with AgentStore(d.path / "agent.db") as s:
+        s.add_usage("2026-12-17", "daily", 42)
+    prepare_data_dir(d)
+    assert not (d.path / "agent.db").exists()
+    with AgentStore(d.db_path) as s:
+        assert s.usage("2026-12-17") == {"daily": 42}
 
 
 def test_acl_failure_is_not_swallowed(tmp_path: Path) -> None:
@@ -83,12 +106,30 @@ def test_open_store_in_dev_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     """F5-7: open_store dùng OGK_AGENT_DATA_DIR, tạo agent.db với schema hiện tại."""
     monkeypatch.setenv("OGK_AGENT_DATA_DIR", str(tmp_path / "data"))
     with open_store() as s:
-        assert s.db_path == tmp_path / "data" / "agent.db"
-    conn = sqlite3.connect(tmp_path / "data" / "agent.db")
+        assert s.db_path == tmp_path / "data" / "private" / "agent.db"
+    conn = sqlite3.connect(tmp_path / "data" / "private" / "agent.db")
     assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     conn.close()
-    assert {"policy_cache", "event_queue", "counters", "time_anchor"} <= tables
+    assert {"policy_cache", "event_queue", "counters", "time_anchor", "agent_state"} <= tables
+
+
+def test_v1_database_migrates_to_v2(tmp_path: Path) -> None:
+    """P-5: agent.db của bản cũ (schema v1) được nâng lên v2, giữ dữ liệu, có agent_state."""
+    from storage.store import _SCHEMA_V1
+
+    conn = sqlite3.connect(tmp_path / "a.db")
+    conn.executescript(f"{_SCHEMA_V1} PRAGMA user_version = 1;")
+    conn.execute("INSERT INTO counters VALUES ('2026-12-17', 'daily', 99)")
+    conn.commit()
+    conn.close()
+    with AgentStore(tmp_path / "a.db") as s:
+        assert s.usage("2026-12-17") == {"daily": 99}
+        state = s.agent_state()
+        assert state.last_contact is None and state.unlock_failures == 0
+        assert s.update_agent_state(last_contact=5.0).last_contact == 5.0
+        with pytest.raises(StoreError):
+            s.update_agent_state(password="x")
 
 
 def test_reopen_keeps_data(tmp_path: Path) -> None:

@@ -2,6 +2,7 @@
 
 from storage.paths import DataDir, prepare_data_dir, resolve_data_dir
 from storage.store import (
+    AgentState,
     AgentStore,
     CachedPolicy,
     StalePolicyError,
@@ -19,6 +20,7 @@ def open_store(data_dir: DataDir | None = None) -> AgentStore:
 
 
 __all__ = [
+    "AgentState",
     "AgentStore",
     "CachedPolicy",
     "DataDir",

@@ -35,6 +35,8 @@ _DOMAIN_RE = re.compile(
 )
 _EXE_RE = re.compile(r"^[^\\/:*?\"<>|]{1,64}\.exe$", re.IGNORECASE)
 _GROUP_ID_RE = r"^[a-z][a-z0-9_]{0,23}$"
+# PHC string of argon2id (passlib/argon2-cffi), e.g. $argon2id$v=19$m=65536,t=3,p=4$salt$hash
+ARGON2ID_RE = r"^\$argon2id\$v=\d+\$m=\d+,t=\d+,p=\d+\$[A-Za-z0-9+/]{8,}\$[A-Za-z0-9+/]{16,}$"
 
 Minutes = Annotated[int, Field(ge=0, le=MINUTES_PER_DAY)]
 
@@ -123,6 +125,10 @@ class PolicyBody(_Strict):
     doh_block: bool = True
     offline: Offline = Field(default_factory=Offline)
     paused_until: datetime | None = None
+    # D-002/D-025: argon2id hash of the parent's *local unlock* secret (not the login password),
+    # used by the agent after `offline.max_days` without server. Set only by the server through
+    # `PUT /parent/children/{id}/local-unlock`; never shown to the child or in audit values.
+    local_unlock_hash: str | None = Field(default=None, pattern=ARGON2ID_RE, max_length=256)
 
     @field_validator("warnings_min")
     @classmethod
