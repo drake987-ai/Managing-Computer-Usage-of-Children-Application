@@ -6,20 +6,24 @@ Errors use the PROTOCOL shape ``{"error": "<code>", "detail": "<msg>"}``.
 
 from __future__ import annotations
 
+import re
+import time
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.api.deps import DbSession
 from app.core.device_tokens import ACCESS_TTL, AccessClaims, TokenError, verify_access_token
+from app.core.domains import normalize_host, registrable_domain
 from app.core.ratelimit import RateLimiter, client_ip, rate_limit
 from app.core.signing import policy_verify_key_b64
 from app.db.base import utcnow
 from app.db.models import Device
 from app.services.enrollment import authenticate_device, enroll_device, refresh_tokens
+from app.services.events import MAX_BATCH, IncomingEvent, ingest_events
 from app.services.heartbeat import process_heartbeat
 from app.services.policy import latest_policy, signed_document
 
@@ -148,6 +152,74 @@ class HeartbeatOut(BaseModel):
     commands: list[CommandOut]
 
 
+EventType = Literal[
+    "app_start",
+    "app_stop",
+    "domain_query",
+    "blocked_app",
+    "blocked_domain",
+    "quota_warning",
+    "locked",
+    "unlock_request",
+    "override_granted",
+]
+APP_EVENT_TYPES = frozenset({"app_start", "app_stop", "blocked_app"})
+DOMAIN_EVENT_TYPES = frozenset({"domain_query", "blocked_domain"})
+# Characters that only appear in URLs, paths or free text — never in an F3-1 subject.
+_URL_CHARS = re.compile(r"[/\\?#@:%&=]")
+_APP_RE = re.compile(r"^[A-Za-z0-9 _.()+\-]{1,60}\.exe$", re.IGNORECASE)
+_TOKEN_RE = re.compile(r"^[a-z0-9_.\-]{1,64}$")
+MAX_FUTURE_SEC = 86_400
+
+
+class EventIn(BaseModel):
+    """F3-1: only these fields; ``device_id``/``child_id`` come from the token."""
+
+    model_config = ConfigDict(extra="forbid")
+    idempotency_key: str = Field(
+        pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    )
+    ts: float = Field(gt=0)
+    type: EventType
+    subject: str = Field(min_length=1, max_length=253)
+    duration_sec: int = Field(default=0, ge=0, le=86_400)
+    policy_id: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def _subject(self) -> EventIn:
+        """NT2: subject is an app file name or a registrable domain, never a URL."""
+        raw = self.subject.strip()
+        if _URL_CHARS.search(raw) or "  " in raw:
+            raise ValueError("subject không được là URL, đường dẫn hay câu chữ tự do")
+        if self.type in APP_EVENT_TYPES:
+            if not _APP_RE.match(raw):
+                raise ValueError("subject của sự kiện ứng dụng phải là tên file .exe")
+            self.subject = raw.lower()
+        elif self.type in DOMAIN_EVENT_TYPES:
+            host = normalize_host(raw)
+            if host is None:
+                raise ValueError("subject của sự kiện tên miền phải là tên miền")
+            self.subject = registrable_domain(host)  # never keep full host names
+        else:
+            if not _TOKEN_RE.match(raw.lower()):
+                raise ValueError("subject phải là mã ngắn (vd daily, games, example.test)")
+            self.subject = raw.lower()
+        if self.ts > time.time() + MAX_FUTURE_SEC:
+            raise ValueError("ts ở tương lai quá xa")
+        return self
+
+
+class EventsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    events: list[EventIn] = Field(min_length=1, max_length=MAX_BATCH)
+
+
+class EventsOut(BaseModel):
+    accepted: int
+    duplicates: int
+    expired: int
+
+
 # --- endpoints ------------------------------------------------------------------------
 
 
@@ -252,3 +324,28 @@ def heartbeat(
         latest_policy_version=result.latest_policy_version,
         commands=[CommandOut(**c) for c in result.commands],
     )
+
+
+@router.post("/events")
+def post_events(body: EventsIn, request: Request, dev: CurrentDevice, db: DbSession) -> EventsOut:
+    """F3-1/P-4: a batch of up to 500 events; re-sending a batch is safe (idempotency key).
+    Any event with a URL-like subject rejects the whole batch (422, NT2)."""
+    device = db.get(Device, dev.device_id)
+    assert device is not None
+    result = ingest_events(
+        db,
+        device,
+        [
+            IncomingEvent(
+                idempotency_key=e.idempotency_key,
+                ts=e.ts,
+                type=e.type,
+                subject=e.subject,
+                duration_sec=e.duration_sec,
+                policy_id=e.policy_id,
+            )
+            for e in body.events
+        ],
+        retention_days=request.app.state.settings.retention_days,
+    )
+    return EventsOut(accepted=result.accepted, duplicates=result.duplicates, expired=result.expired)
