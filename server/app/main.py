@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -9,8 +10,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app.api import agent_v1, auth, child_view, parent
 from app.core.config import Settings, get_settings
+from app.core.csrf import CSRFMiddleware
+from app.core.device_tokens import TokenError
 from app.db.session import make_engine, make_session_factory
+from app.services import retention
+from app.services.commands import CommandBus
 
 APP_VERSION = "0.1.0"
 
@@ -24,9 +30,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = make_engine(settings.db_url)
         app.state.engine = engine
         app.state.session_factory = make_session_factory(engine)
+        # F3-4: delete data past OGK_RETENTION_DAYS at startup, then daily.
+        retention_task = asyncio.create_task(
+            retention.retention_loop(app.state.session_factory, settings.retention_days)
+        )
         try:
             yield
         finally:
+            await retention.stop(retention_task)
             engine.dispose()
 
     app = FastAPI(
@@ -39,6 +50,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.env == "development" else None,
     )
     app.state.settings = settings
+    app.state.command_bus = CommandBus()
+    # CSRF on every POST/PUT/PATCH/DELETE outside the bearer-token agent API (F5-2).
+    app.add_middleware(CSRFMiddleware)
+    app.include_router(auth.router)
+    app.include_router(parent.router)
+    app.include_router(child_view.router)
+    app.include_router(agent_v1.router)
+
+    @app.exception_handler(TokenError)
+    async def _token_error(request: Request, exc: TokenError) -> JSONResponse:
+        return agent_v1.token_error_response(exc)
 
     @app.get("/healthz", include_in_schema=False)
     def healthz(request: Request) -> JSONResponse:

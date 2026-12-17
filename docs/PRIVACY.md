@@ -47,7 +47,7 @@
 | `device.id` | Mã thiết bị ngẫu nhiên (UUID) | Theo thiết bị | PH |
 | `device.child_id` | Máy này thuộc trẻ nào | Theo thiết bị | Hệ thống |
 | `device.label` | Tên do phụ huynh đặt, vd "Máy học của Bin" | Theo thiết bị | PH, Trẻ |
-| `device.fingerprint_hash` | Băm SHA-256 của định danh máy + muối: phát hiện token bị chép sang máy khác (P-1). Không đọc được định danh gốc | Theo thiết bị | Hệ thống |
+| `device.fingerprint_hash` | Agent gửi băm SHA-256 của định danh máy + muối; server chỉ lưu băm HMAC của giá trị đó để nhận ra khi cài lại agent trên cùng máy (P-1). Không đọc được định danh gốc | Theo thiết bị | Hệ thống |
 | `device.refresh_hash` | Băm của refresh token hiện hành; không lưu token gốc (F5-4, F5-5) | Đến khi xoay vòng/thu hồi | Hệ thống |
 | `device.revoked_at` | Thời điểm phụ huynh gỡ thiết bị → mọi token mất hiệu lực (F5-4) | Theo thiết bị | PH |
 | `device.last_seen_at` | Lần cuối máy liên lạc server — cho phụ huynh biết agent còn chạy | Theo thiết bị | PH, Trẻ |
@@ -77,7 +77,7 @@
 | `policy.id` | Khóa nội bộ, cũng là `policy_id` trong sự kiện | Theo trẻ | Hệ thống |
 | `policy.child_id` | Luật áp cho trẻ nào | Theo trẻ | Hệ thống |
 | `policy.version` | Số phiên bản tăng dần; agent từ chối bản cũ hơn (F4-3) | Theo trẻ | PH, Trẻ |
-| `policy.body_json` | Nội dung luật: giờ dùng, lịch, app/tên miền bị chặn, lý do chặn | Theo trẻ | PH, Trẻ |
+| `policy.body_json` | Tài liệu chính sách đã ký, bất biến: nội dung luật (giờ dùng, lịch, app/tên miền bị chặn, lý do chặn) + số phiên bản, thời điểm ban hành và **tên hiển thị của người đặt luật tại thời điểm đó** (để trẻ biết ai đặt luật — NT4). Chỉ nhận tên miền, không nhận URL; không có trường tự do ngoài lý do chặn | Theo trẻ | PH, Trẻ |
 | `policy.signature` | Chữ ký Ed25519 để agent phát hiện luật bị sửa trái phép (D-003) | Theo trẻ | Hệ thống |
 | `policy.created_by` | Ai đặt luật — hiện cho trẻ cùng lý do chặn (NT4) | Theo trẻ | PH, Trẻ |
 | `policy.created_at` | Thời điểm đặt luật | Theo trẻ | PH, Trẻ |
@@ -115,7 +115,7 @@
 | `command.id` | Khóa nội bộ, dùng để xác nhận đã nhận (ack) | 90 ngày | Hệ thống |
 | `command.device_id` | Lệnh cho máy nào | 90 ngày | Hệ thống |
 | `command.type` | Khóa ngay / mở khóa / cộng giờ / xóa dữ liệu / có luật mới / đã trả lời yêu cầu | 90 ngày | PH |
-| `command.args_json` | Tham số lệnh, vd số phút cộng thêm | 90 ngày | PH |
+| `command.args_json` | Tham số lệnh: số phút cộng thêm, số phiên bản luật mới, tên hiển thị PH đã ra lệnh (`set_by`) và lý do khóa ngắn do PH viết (≤80 ký tự) — để trẻ biết ai khóa và vì sao (NT4). Không chứa dữ liệu hoạt động của trẻ | 90 ngày | PH, Trẻ (trên khay) |
 | `command.created_at` | Thời điểm tạo lệnh | 90 ngày | PH |
 | `command.delivered_at` | Đã gửi xuống máy | 90 ngày | PH |
 | `command.acked_at` | Máy xác nhận đã thực hiện | 90 ngày | PH |
@@ -126,12 +126,12 @@
 | `audit_log.id` | Khóa nội bộ | 90 ngày | Hệ thống |
 | `audit_log.ts` | Lúc nào | 90 ngày | PH, Trẻ |
 | `audit_log.actor_type` | Ai thực hiện: phụ huynh / thiết bị / hệ thống | 90 ngày | PH, Trẻ |
-| `audit_log.actor_id` | Mã của người/thiết bị thực hiện | 90 ngày | PH, Trẻ |
+| `audit_log.actor_id` | Mã của người/thiết bị thực hiện (trẻ chỉ thấy tên hiển thị của PH / "Máy tính của em" / "Ứng dụng", không thấy mã) | 90 ngày | PH |
 | `audit_log.ip` | Thực hiện từ IP nào — F4-4 yêu cầu; chỉ IP của phiên phụ huynh/thiết bị | 90 ngày | PH |
 | `audit_log.action` | Hành động, vd `policy.create`, `enroll_code.create` (= bằng chứng đồng ý), `device.clock_tamper` (D-005) | 90 ngày | PH, Trẻ |
 | `audit_log.target_type` | Loại đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
 | `audit_log.target_id` | Đối tượng bị thay đổi | 90 ngày | PH, Trẻ |
-| `audit_log.old_json` | Giá trị cũ — **không bao giờ** chứa mật khẩu, băm, token hay khóa | 90 ngày | PH, Trẻ |
+| `audit_log.old_json` | Giá trị cũ — **không bao giờ** chứa mật khẩu, băm, token hay khóa. Đổi luật: chỉ các luật thay đổi (vd `quota.weekday_min: 90`). Trẻ xem dưới dạng câu ngắn | 90 ngày | PH, Trẻ |
 | `audit_log.new_json` | Giá trị mới — cùng ràng buộc như trên | 90 ngày | PH, Trẻ |
 | `audit_log.child_id` | Thay đổi liên quan trẻ nào (để trẻ xem được). Không phải khóa ngoại: dòng "đã xóa dữ liệu của trẻ" phải còn lại làm bằng chứng sau khi xóa | 90 ngày | PH, Trẻ |
 
@@ -146,6 +146,10 @@
 | `web_session.created_at` | Lúc đăng nhập | Như trên | Hệ thống |
 | `web_session.expires_at` | Hết hạn 12 giờ | Như trên | Hệ thống |
 | `web_session.revoked_at` | Đăng xuất / bị hủy | Như trên | Hệ thống |
+
+Vai trò **admin** (F5-6) không lưu trong cơ sở dữ liệu: là danh sách email phụ huynh trong biến
+môi trường `OGK_ADMIN_EMAILS` trên server. Admin chỉ làm được việc hệ thống (vd bảng phân loại
+tên miền); admin **không** xem được dữ liệu của gia đình khác.
 
 ### 3.12 `category` — bảng phân loại tên miền (F2-4)
 Không chứa dữ liệu cá nhân.

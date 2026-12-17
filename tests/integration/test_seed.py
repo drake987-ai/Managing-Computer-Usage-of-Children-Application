@@ -16,8 +16,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, decode_b64_key
+from app.core.crypto import NICKNAME, FieldCipher, keyed_hash
+from app.core.signing import policy_verify_key_b64, verify_document
 from app.db.models import AuditLog, Child, EnrollCode, Parent, Policy
 from app.db.session import make_engine, make_session_factory
+from app.services.policy import DEFAULT_POLICY_PATH, signed_document
 from server.scripts import gen_secrets, seed
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -72,11 +75,11 @@ def test_seed_creates_demo_dataset(session: Session, settings: Settings) -> None
 def test_child_nickname_is_encrypted(session: Session, settings: Settings) -> None:
     """F5-5: biệt danh trẻ lưu mã hóa AES-GCM, không ở dạng rõ."""
     seed.seed(session, settings, PASSWORD)
-    key = settings.aes_key_bytes
+    cipher = FieldCipher.from_settings(settings)
     names = set()
     for child in session.scalars(select(Child)):
-        assert b"Bin" not in child.nickname_enc and len(child.nickname_enc) >= 12 + 16
-        names.add(seed.decrypt_field(key, child.nickname_enc))
+        assert b"Bin" not in child.nickname_enc and len(child.nickname_enc) >= 1 + 12 + 16
+        names.add(cipher.decrypt(child.nickname_enc, NICKNAME))
     assert names == {"Bin", "Na"}
 
 
@@ -85,29 +88,22 @@ def test_policy_signature_verifies_over_canonical_json(
 ) -> None:
     """D-003/F4-3: chữ ký Ed25519 hợp lệ trên canonical JSON; sửa body → sai chữ ký."""
     seed.seed(session, settings, PASSWORD)
-    assert settings.policy_signing_key_path is not None
-    public = seed.load_signing_key(settings.policy_signing_key_path).public_key()
+    public = policy_verify_key_b64(settings)
+    assert public is not None
     policy = session.scalars(select(Policy)).first()
     assert policy is not None
-    document = {
-        "policy_id": policy.id,
-        "version": policy.version,
-        "child_id": policy.child_id,
-        "issued_at": seed.iso_utc(policy.created_at),
-        "set_by": seed.DEMO_DISPLAY_NAME,
-        "body": json.loads(policy.body_json),
-    }
-    signature = base64.b64decode(policy.signature)
-    public.verify(signature, seed.canonical_json(document))
+    document = signed_document(policy)
+    assert document["set_by"] == seed.DEMO_DISPLAY_NAME
+    assert document["policy_id"] == policy.id and document["version"] == 1
+    assert verify_document(public, document)
 
     document["body"]["quota"]["weekday_min"] = 999
-    with pytest.raises(Exception):  # noqa: B017 - cryptography raises InvalidSignature
-        public.verify(signature, seed.canonical_json(document))
+    assert not verify_document(public, document)
 
 
 def test_default_policy_6_11_is_well_formed() -> None:
     """F2-4: policy mặc định 6-11 có quota, lịch 7x48 slot, chặn nhóm không phù hợp."""
-    body = json.loads(seed.DEFAULT_POLICY_PATH.read_text(encoding="utf-8"))
+    body = json.loads(DEFAULT_POLICY_PATH.read_text(encoding="utf-8"))
     assert len(body["schedule"]) == 7
     assert all(len(day) == 48 and set(day) <= {"0", "1"} for day in body["schedule"])
     assert "age_inappropriate" in body["categories_blocked"]
@@ -123,7 +119,7 @@ def test_enroll_code_is_hashed_one_time_and_audited(session: Session, settings: 
     assert row.code_hash != code and code not in row.code_hash
     assert settings.hmac_secret is not None
     hmac_key = decode_b64_key(settings.hmac_secret.get_secret_value())
-    assert row.code_hash == seed.hash_enroll_code(hmac_key, code)
+    assert row.code_hash == keyed_hash(hmac_key, code)
     assert row.used_at is None
     ttl = row.expires_at - row.created_at
     assert abs(ttl.total_seconds() - 600) < 5

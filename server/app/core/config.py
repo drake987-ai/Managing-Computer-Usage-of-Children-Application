@@ -67,6 +67,10 @@ class Settings(BaseSettings):
 
     retention_days: int = Field(default=90, ge=1, le=365)
 
+    # Comma-separated parent emails with the admin role (D-013): system operations only,
+    # never access to another family's data.
+    admin_emails: str = ""
+
     @model_validator(mode="after")
     def _check_secrets(self) -> Settings:
         for name in ("aes_key", "hmac_secret", "session_secret"):
@@ -90,10 +94,20 @@ class Settings(BaseSettings):
         return self
 
     @property
+    def admin_email_set(self) -> frozenset[str]:
+        return frozenset(e.strip().lower() for e in self.admin_emails.split(",") if e.strip())
+
+    @property
     def aes_key_bytes(self) -> bytes:
         if self.aes_key is None:
             raise RuntimeError("OGK_AES_KEY chưa được cấu hình (chạy gen_secrets.py)")
         return decode_b64_key(self.aes_key.get_secret_value())
+
+    @property
+    def hmac_key_bytes(self) -> bytes:
+        if self.hmac_secret is None:
+            raise RuntimeError("OGK_HMAC_SECRET chưa được cấu hình (chạy gen_secrets.py)")
+        return decode_b64_key(self.hmac_secret.get_secret_value())
 
 
 @lru_cache

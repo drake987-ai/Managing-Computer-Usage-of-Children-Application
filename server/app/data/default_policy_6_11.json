@@ -42,7 +42,7 @@
   "doh_block": true,
   "offline": {
     "max_days": 7,
-    "on_expire": null
+    "on_expire": "keep_last_signed"
   },
   "paused_until": null
 }

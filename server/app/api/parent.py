@@ -1,0 +1,538 @@
+"""Parent API: children and devices (F4-1, F5-4, F5-6).
+
+Every lookup goes through ``app.db.scoping`` with the parent id from the server session;
+ids of another family answer 404. Writes are CSRF-protected by the global middleware.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import DbSession, ParentPrincipal
+from app.api.pagination import Page, PageNo, PageSize, paginate
+from app.core.crypto import NICKNAME, FieldCipher
+from app.core.policy_schema import PolicyBody
+from app.core.ratelimit import client_ip
+from app.core.security import LoginStatus, authenticate_parent
+from app.core.signing import signing_key_from_settings
+from app.db import scoping
+from app.db.models import Child, Device, Parent, Policy
+from app.services.audit import AuditEntry, parent_entries, record_audit
+from app.services.commands import active_devices, enqueue
+from app.services.devices import revoke_device
+from app.services.enrollment import create_enroll_code
+from app.services.policy import (
+    create_policy,
+    default_policy_body,
+    latest_policy,
+    policy_body,
+)
+from app.services.retention import purge_child_data
+
+router = APIRouter(prefix="/parent", tags=["parent"])
+
+AgeBand = Literal["6-11", "12-15", "16-17"]
+
+
+# --- schemas --------------------------------------------------------------------------
+
+
+def _clean_text(value: str) -> str:
+    value = " ".join(value.split())
+    if not value:
+        raise ValueError("không được để trống")
+    return value
+
+
+class ChildCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nickname: str = Field(min_length=1, max_length=32)
+    age_band: AgeBand
+
+    _clean = field_validator("nickname")(_clean_text)
+
+
+class ChildUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nickname: str | None = Field(default=None, min_length=1, max_length=32)
+    age_band: AgeBand | None = None
+
+    @field_validator("nickname")
+    @classmethod
+    def _clean(cls, v: str | None) -> str | None:
+        return None if v is None else _clean_text(v)
+
+
+class ChildOut(BaseModel):
+    id: int
+    nickname: str
+    age_band: str
+    device_count: int
+    created_at: datetime
+
+
+class DeviceUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(min_length=1, max_length=64)
+
+    _clean = field_validator("label")(_clean_text)
+
+
+class DeviceOut(BaseModel):
+    id: str
+    child_id: int
+    label: str
+    revoked: bool
+    revoked_at: datetime | None
+    last_seen_at: datetime | None
+    last_policy_version: int | None
+
+
+class EnrollCodeOut(BaseModel):
+    code: str
+    expires_at: datetime
+
+
+class PolicyOut(BaseModel):
+    id: int
+    version: int
+    created_at: datetime
+    created_by: int | None
+    body: PolicyBody
+
+
+# --- helpers --------------------------------------------------------------------------
+
+
+def get_cipher(request: Request) -> FieldCipher:
+    return FieldCipher.from_settings(request.app.state.settings)
+
+
+Cipher = Annotated[FieldCipher, Depends(get_cipher)]
+
+
+def _not_found() -> HTTPException:
+    return HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy.")
+
+
+def _owned_child(db: Session, parent_id: int, child_id: int) -> Child:
+    child = scoping.child_owned_by(db, parent_id, child_id)
+    if child is None:
+        raise _not_found()
+    return child
+
+
+def _owned_device(db: Session, parent_id: int, device_id: str) -> Device:
+    device = scoping.device_owned_by(db, parent_id, device_id)
+    if device is None:
+        raise _not_found()
+    return device
+
+
+def _child_out(db: Session, cipher: FieldCipher, child: Child) -> ChildOut:
+    count = db.scalar(select(func.count()).where(Device.child_id == child.id)) or 0
+    return ChildOut(
+        id=child.id,
+        nickname=cipher.decrypt(child.nickname_enc, NICKNAME),
+        age_band=child.age_band,
+        device_count=count,
+        created_at=child.created_at,
+    )
+
+
+def _device_out(device: Device) -> DeviceOut:
+    return DeviceOut(
+        id=device.id,
+        child_id=device.child_id,
+        label=device.label,
+        revoked=device.revoked_at is not None,
+        revoked_at=device.revoked_at,
+        last_seen_at=device.last_seen_at,
+        last_policy_version=device.last_policy_version,
+    )
+
+
+# --- children -------------------------------------------------------------------------
+
+
+@router.get("/children")
+def list_children(
+    p: ParentPrincipal, db: DbSession, cipher: Cipher, page: PageNo = 1, page_size: PageSize = 20
+) -> Page[ChildOut]:
+    assert p.parent_id is not None
+    rows, total = paginate(db, scoping.children_of(p.parent_id), page, page_size)
+    return Page[ChildOut](
+        items=[_child_out(db, cipher, c) for c in rows],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.post("/children", status_code=status.HTTP_201_CREATED)
+def create_child(
+    body: ChildCreate, request: Request, p: ParentPrincipal, db: DbSession, cipher: Cipher
+) -> ChildOut:
+    assert p.parent_id is not None
+    child = Child(
+        parent_id=p.parent_id,
+        nickname_enc=cipher.encrypt(body.nickname, NICKNAME),
+        age_band=body.age_band,
+    )
+    db.add(child)
+    db.flush()
+    record_audit(
+        db,
+        actor_type="parent",
+        actor_id=p.parent_id,
+        ip=client_ip(request),
+        action="child.create",
+        target_type="child",
+        target_id=child.id,
+        child_id=child.id,
+        new={"age_band": body.age_band},
+    )
+    # F2-4: every child starts with the signed default policy (v1); the parent edits it
+    # by creating new versions.
+    create_policy(
+        db,
+        signing_key_from_settings(request.app.state.settings),
+        child=child,
+        body=default_policy_body(),
+        parent=db.get(Parent, p.parent_id),
+        ip=client_ip(request),
+    )
+    db.commit()
+    return _child_out(db, cipher, child)
+
+
+@router.get("/children/{child_id}")
+def get_child(child_id: int, p: ParentPrincipal, db: DbSession, cipher: Cipher) -> ChildOut:
+    assert p.parent_id is not None
+    return _child_out(db, cipher, _owned_child(db, p.parent_id, child_id))
+
+
+@router.patch("/children/{child_id}")
+def update_child(
+    child_id: int,
+    body: ChildUpdate,
+    request: Request,
+    p: ParentPrincipal,
+    db: DbSession,
+    cipher: Cipher,
+) -> ChildOut:
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    old: dict[str, Any] = {}
+    new: dict[str, Any] = {}
+    if body.age_band is not None and body.age_band != child.age_band:
+        old["age_band"], new["age_band"] = child.age_band, body.age_band
+        child.age_band = body.age_band
+    if body.nickname is not None:
+        child.nickname_enc = cipher.encrypt(body.nickname, NICKNAME)
+        new["nickname"] = "changed"  # never log the plaintext of an encrypted column
+    if new:
+        record_audit(
+            db,
+            actor_type="parent",
+            actor_id=p.parent_id,
+            ip=client_ip(request),
+            action="child.update",
+            target_type="child",
+            target_id=child.id,
+            child_id=child.id,
+            old=old or None,
+            new=new,
+        )
+    db.commit()
+    return _child_out(db, cipher, child)
+
+
+@router.delete("/children/{child_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_child(child_id: int, request: Request, p: ParentPrincipal, db: DbSession) -> Response:
+    """Delete a child profile with its devices, policies, events and requests (cascade).
+    The audit row survives (audit_log.child_id is not a FK, D-011)."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    # Device rows go with the child (cascade): their tokens no longer resolve to a device.
+    devices = db.scalar(select(func.count()).where(Device.child_id == child.id)) or 0
+    record_audit(
+        db,
+        actor_type="parent",
+        actor_id=p.parent_id,
+        ip=client_ip(request),
+        action="child.delete",
+        target_type="child",
+        target_id=child.id,
+        child_id=child.id,
+        old={"age_band": child.age_band, "devices": devices},
+    )
+    db.delete(child)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/children/{child_id}/enroll-code", status_code=status.HTTP_201_CREATED)
+def new_enroll_code(
+    child_id: int, request: Request, p: ParentPrincipal, db: DbSession
+) -> EnrollCodeOut:
+    """P-1: one-time pairing code (8 chars, 10 min). Creating it is the parent's recorded
+    consent (audit ``enroll_code.create``, NĐ 13/2023). A new code cancels older unused ones.
+    The code is shown once; only its HMAC digest is stored (F5-5)."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    code, expires_at = create_enroll_code(
+        db,
+        request.app.state.settings.hmac_key_bytes,
+        parent_id=p.parent_id,
+        child=child,
+        ip=client_ip(request),
+    )
+    db.commit()
+    return EnrollCodeOut(code=code, expires_at=expires_at)
+
+
+def _policy_out(policy: Policy) -> PolicyOut:
+    return PolicyOut(
+        id=policy.id,
+        version=policy.version,
+        created_at=policy.created_at,
+        created_by=policy.created_by,
+        body=policy_body(policy),
+    )
+
+
+@router.get("/children/{child_id}/policy")
+def get_child_policy(child_id: int, p: ParentPrincipal, db: DbSession) -> PolicyOut:
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    policy = latest_policy(db, child.id)
+    if policy is None:
+        raise _not_found()
+    return _policy_out(policy)
+
+
+@router.post("/children/{child_id}/policy", status_code=status.HTTP_201_CREATED)
+def new_child_policy(
+    child_id: int, body: PolicyBody, request: Request, p: ParentPrincipal, db: DbSession
+) -> PolicyOut:
+    """F4-3: a change is a new signed version; older versions are never modified."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    policy = create_policy(
+        db,
+        signing_key_from_settings(request.app.state.settings),
+        child=child,
+        body=body,
+        parent=db.get(Parent, p.parent_id),
+        ip=client_ip(request),
+    )
+    devices = active_devices(db, child.id)
+    for d in devices:  # F4-2: agents fetch the new version now instead of at the next beat
+        enqueue(db, d.id, "policy_updated", {"version": policy.version})
+    db.commit()
+    for d in devices:
+        request.app.state.command_bus.notify(d.id)
+    return _policy_out(policy)
+
+
+# --- urgent commands (P-3, F4-2) ------------------------------------------------------
+
+
+class CommandIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["lock_now", "unlock", "add_minutes"]
+    minutes: Literal[15, 30, 60] | None = None  # add_minutes only (D-016 choices)
+    reason: str | None = Field(default=None, min_length=1, max_length=80)  # lock_now (NT4)
+
+    @model_validator(mode="after")
+    def _args_match_type(self) -> CommandIn:
+        if (self.type == "add_minutes") != (self.minutes is not None):
+            raise ValueError("minutes chỉ dùng (và bắt buộc) với add_minutes")
+        if self.reason is not None and self.type != "lock_now":
+            raise ValueError("reason chỉ dùng với lock_now")
+        return self
+
+
+class CommandsOut(BaseModel):
+    command_ids: list[int]
+
+
+@router.post("/children/{child_id}/commands", status_code=status.HTTP_201_CREATED)
+def send_command(
+    child_id: int, body: CommandIn, request: Request, p: ParentPrincipal, db: DbSession
+) -> CommandsOut:
+    """P-3: lock now / unlock / add minutes on every active device of the child (< 5 s).
+
+    ``set_by`` travels with the command so the child sees who did it (NT4)."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    devices = active_devices(db, child.id)
+    if not devices:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Trẻ chưa có máy tính nào được kết nối.")
+    parent = db.get(Parent, p.parent_id)
+    assert parent is not None
+    args: dict[str, Any] = {"set_by": parent.display_name}
+    if body.minutes is not None:
+        args["minutes"] = body.minutes
+    if body.type == "lock_now":
+        args["reason"] = body.reason
+    cmds = [enqueue(db, d.id, body.type, args) for d in devices]
+    record_audit(
+        db,
+        actor_type="parent",
+        actor_id=p.parent_id,
+        ip=client_ip(request),
+        action=f"command.{body.type}",
+        target_type="child",
+        target_id=child.id,
+        child_id=child.id,
+        new={k: v for k, v in args.items() if k != "set_by"} | {"devices": len(cmds)},
+    )
+    db.commit()
+    bus = request.app.state.command_bus
+    for d in devices:
+        bus.notify(d.id)
+    return CommandsOut(command_ids=[c.id for c in cmds])
+
+
+# --- delete all data of a child (F3-4) ------------------------------------------------
+
+
+class PurgeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=1, max_length=256)  # re-confirm: irreversible action
+
+
+class PurgeOut(BaseModel):
+    deleted_events: int
+    deleted_requests: int
+    command_ids: list[int]
+
+
+@router.post("/children/{child_id}/purge")
+def purge_child(
+    child_id: int, body: PurgeIn, request: Request, p: ParentPrincipal, db: DbSession
+) -> PurgeOut:
+    """F3-4 "Xóa toàn bộ dữ liệu của con tôi": server now, agents via ``purge_data``.
+
+    The parent types their password again; wrong password counts toward the login
+    lockout (F5-1): 403 wrong, 423 locked."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    parent = db.get(Parent, p.parent_id)
+    assert parent is not None
+    check = authenticate_parent(db, parent.email, body.password)
+    if check.status is not LoginStatus.OK:
+        db.commit()  # keep the failure count
+        if check.status is LoginStatus.LOCKED:
+            raise HTTPException(status.HTTP_423_LOCKED, "Tạm khóa 15 phút do nhập sai nhiều lần.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Mật khẩu không đúng.")
+    result = purge_child_data(db, child, parent_id=p.parent_id, ip=client_ip(request))
+    db.commit()
+    bus = request.app.state.command_bus
+    for d in active_devices(db, child.id):
+        bus.notify(d.id)
+    return PurgeOut(
+        deleted_events=result.events,
+        deleted_requests=result.requests,
+        command_ids=result.command_ids,
+    )
+
+
+# --- devices --------------------------------------------------------------------------
+
+
+@router.get("/devices")
+def list_devices(
+    p: ParentPrincipal,
+    db: DbSession,
+    child_id: int | None = None,
+    page: PageNo = 1,
+    page_size: PageSize = 20,
+) -> Page[DeviceOut]:
+    assert p.parent_id is not None
+    rows, total = paginate(db, scoping.devices_of(p.parent_id, child_id), page, page_size)
+    return Page[DeviceOut](
+        items=[_device_out(d) for d in rows], page=page, page_size=page_size, total=total
+    )
+
+
+@router.get("/devices/{device_id}")
+def get_device(device_id: str, p: ParentPrincipal, db: DbSession) -> DeviceOut:
+    assert p.parent_id is not None
+    return _device_out(_owned_device(db, p.parent_id, device_id))
+
+
+@router.patch("/devices/{device_id}")
+def rename_device(
+    device_id: str, body: DeviceUpdate, request: Request, p: ParentPrincipal, db: DbSession
+) -> DeviceOut:
+    assert p.parent_id is not None
+    device = _owned_device(db, p.parent_id, device_id)
+    if body.label != device.label:
+        record_audit(
+            db,
+            actor_type="parent",
+            actor_id=p.parent_id,
+            ip=client_ip(request),
+            action="device.rename",
+            target_type="device",
+            target_id=device.id,
+            child_id=device.child_id,
+            old={"label": device.label},
+            new={"label": body.label},
+        )
+        device.label = body.label
+    db.commit()
+    return _device_out(device)
+
+
+@router.delete("/devices/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_device(device_id: str, request: Request, p: ParentPrincipal, db: DbSession) -> Response:
+    """Remove (revoke) a device: its tokens stop working immediately (F5-4)."""
+    assert p.parent_id is not None
+    device = _owned_device(db, p.parent_id, device_id)
+    if revoke_device(db, device):
+        record_audit(
+            db,
+            actor_type="parent",
+            actor_id=p.parent_id,
+            ip=client_ip(request),
+            action="device.revoke",
+            target_type="device",
+            target_id=device.id,
+            child_id=device.child_id,
+            new={"revoked": True},
+        )
+    db.commit()
+    request.app.state.command_bus.disconnect(device.id)  # close its WebSocket now
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- audit (F4-4) ---------------------------------------------------------------------
+
+
+@router.get("/audit")
+def list_audit(
+    p: ParentPrincipal,
+    db: DbSession,
+    child_id: int | None = None,
+    page: PageNo = 1,
+    page_size: PageSize = 50,
+) -> Page[AuditEntry]:
+    """F4-4: who changed what, when, from which IP, old and new values — newest first.
+
+    Scoped in SQL by ``scoping.audit_of``: a foreign ``child_id`` simply yields nothing,
+    while entries about this parent's purged children stay visible (D-011)."""
+    assert p.parent_id is not None
+    rows, total = paginate(db, scoping.audit_of(p.parent_id, child_id), page, page_size)
+    return Page[AuditEntry](
+        items=parent_entries(db, rows), page=page, page_size=page_size, total=total
+    )

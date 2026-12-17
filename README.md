@@ -56,4 +56,14 @@ C:\venvs\ogk-server\Scripts\python.exe server\scripts\seed.py --password "<mật
 Seed chạy lại nhiều lần được (không tạo trùng), và từ chối chạy khi `OGK_ENV=production`.
 Không có mật khẩu nào được ghi sẵn trong mã nguồn (F5-5).
 
+### Chạy server qua HTTPS (TLS ≥ 1.2, F5-3)
+```powershell
+# Tạo CA lab + chứng chỉ server (thêm --host <IP VM> cho mỗi địa chỉ agent sẽ gọi), ghi đường dẫn vào .env
+C:\venvs\ogk-server\Scripts\python.exe server\scripts\make_lab_ca.py --host localhost --host 127.0.0.1 --update-env
+powershell -ExecutionPolicy Bypass -File server\scripts\run_server.ps1     # https://127.0.0.1:8443
+```
+- Chứng chỉ và khóa nằm trong `.secrets/tls/` (không commit). Chạy lại `make_lab_ca.py` giữ nguyên CA → **pin CA không đổi**; `--force` tạo CA mới.
+- Script in **SPKI pin** (SHA-256, base64) của CA và server — agent lưu pin khi ghép đôi và từ chối server không khớp.
+- Server không chạy HTTP trần: thiếu `OGK_TLS_CERT_PATH`/`OGK_TLS_KEY_PATH` → dừng với hướng dẫn. Đổi `OGK_HOST=0.0.0.0` khi agent chạy ở VM khác.
+
 *(Hướng dẫn cài agent 15 phút sẽ bổ sung khi hoàn thiện `/agent`.)*
