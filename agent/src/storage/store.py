@@ -12,6 +12,9 @@ Tables:
   `engine.timekeeper` checkpoints) + monotonic/wall readings taken with it (M6).
 * `agent_state`   — one row (schema v2): last successful server contact (offline expiry, P-5),
   local-unlock wrong-attempt counter / lockout and the end of an active local unlock (D-002).
+  v3: extra minutes granted today (`add_minutes`, D-016), an active parent `lock_now` (F4-2)
+  — kept so a restart of the service does not undo them — and the wrong-password counter /
+  lockout of the legal uninstall (F4-5, D-015).
 
 All methods are thread-safe (one connection + lock): the service tick, sync loop and IPC server
 share one store.
@@ -29,7 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 POLICY_KEEP = 2  # current + previous last-good version
 MAX_QUEUE = 50_000  # offline safety cap; oldest events are dropped first
 UPLOAD_BATCH = 500  # server limit per POST /api/v1/events
@@ -91,6 +94,15 @@ CREATE TABLE agent_state (
 INSERT INTO agent_state (id) VALUES (1);
 """
 
+_SCHEMA_V3 = """
+ALTER TABLE agent_state ADD COLUMN bonus_day TEXT;
+ALTER TABLE agent_state ADD COLUMN bonus_sec REAL NOT NULL DEFAULT 0;
+ALTER TABLE agent_state ADD COLUMN parent_lock_by TEXT;
+ALTER TABLE agent_state ADD COLUMN parent_lock_reason TEXT;
+ALTER TABLE agent_state ADD COLUMN uninstall_failures INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE agent_state ADD COLUMN uninstall_locked_until REAL;
+"""
+
 
 class StoreError(ValueError):
     """Invalid data handed to the store (programming error or tampered input)."""
@@ -117,9 +129,26 @@ class AgentState:
     unlock_failures: int  # wrong local-unlock secrets in a row (D-002: 5 → 15 min lockout)
     unlock_locked_until: float | None
     local_unlock_until: float | None  # rules lifted at the computer by a parent until then
+    bonus_day: str | None = None  # day the extra minutes below belong to (YYYY-MM-DD)
+    bonus_sec: float = 0.0  # extra time granted by the parent that day (add_minutes)
+    parent_lock_by: str | None = None  # active lock_now: who locked (NT4); None = no lock
+    parent_lock_reason: str | None = None
+    uninstall_failures: int = 0  # wrong parent passwords for uninstall in a row (D-015)
+    uninstall_locked_until: float | None = None
 
 
-_STATE_FIELDS = ("last_contact", "unlock_failures", "unlock_locked_until", "local_unlock_until")
+_STATE_FIELDS = (
+    "last_contact",
+    "unlock_failures",
+    "unlock_locked_until",
+    "local_unlock_until",
+    "bonus_day",
+    "bonus_sec",
+    "parent_lock_by",
+    "parent_lock_reason",
+    "uninstall_failures",
+    "uninstall_locked_until",
+)
 
 
 @dataclass(frozen=True)
@@ -219,6 +248,8 @@ class AgentStore:
                 self._conn.executescript(f"BEGIN; {_SCHEMA_V1} PRAGMA user_version = 1; COMMIT;")
             if version < 2:
                 self._conn.executescript(f"BEGIN; {_SCHEMA_V2} PRAGMA user_version = 2; COMMIT;")
+            if version < 3:
+                self._conn.executescript(f"BEGIN; {_SCHEMA_V3} PRAGMA user_version = 3; COMMIT;")
 
     def _tx(self) -> _Tx:
         return _Tx(self._conn, self._lock)
@@ -378,7 +409,7 @@ class AgentStore:
             ).fetchone()
         return AgentState(*row)
 
-    def update_agent_state(self, **values: float | int | None) -> AgentState:
+    def update_agent_state(self, **values: float | int | str | None) -> AgentState:
         unknown = set(values) - set(_STATE_FIELDS)
         if unknown:
             raise StoreError(f"unknown agent_state fields {sorted(unknown)}")

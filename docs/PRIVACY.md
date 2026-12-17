@@ -187,6 +187,12 @@ tài khoản của trẻ chỉ đọc (F5-7). Dữ liệu không rời máy tr�
 | agent · `agent_state.unlock_failures` | Số lần nhập sai mật khẩu mở khóa tại máy liên tiếp (5 lần → khóa 15', D-002) | Về 0 khi đúng hoặc khi bị khóa | Hệ thống |
 | agent · `agent_state.unlock_locked_until` | Hết hạn khóa nhập mật khẩu mở khóa tại máy | Tới khi hết hạn | Hệ thống |
 | agent · `agent_state.local_unlock_until` | PH đã mở khóa tại máy (bỏ luật) tới lúc nào; xóa khi có kết nối lại. Mỗi lần mở khóa còn ghi một sự kiện `override_granted` (subject `local_unlock`) gửi lên server | ≤ 2 giờ | Trẻ (tray), PH (sự kiện) |
+| agent · `agent_state.bonus_day` | Ngày áp dụng số phút cho thêm bên dưới | Ghi đè mỗi lần PH cho thêm | Hệ thống |
+| agent · `agent_state.bonus_sec` | Số phút phụ huynh cho thêm **hôm nay** (lệnh `add_minutes`, D-016) — giữ khi máy/dịch vụ khởi động lại; sang ngày mới không còn tác dụng | Ghi đè mỗi lần PH cho thêm | Trẻ (tray: thời gian còn lại), PH |
+| agent · `agent_state.parent_lock_by` | Phụ huynh đang bấm "khóa máy ngay" (F4-2): tên người khóa để hiện cho trẻ (NT4) — giữ khi dịch vụ khởi động lại | Tới khi PH mở khóa | Trẻ (cửa sổ giải thích), PH |
+| agent · `agent_state.parent_lock_reason` | Lý do ngắn (≤ 80 ký tự) PH ghi khi khóa máy ngay, hiện cho trẻ (NT4) — giữ khi dịch vụ khởi động lại | Tới khi PH mở khóa | Trẻ (cửa sổ giải thích), PH |
+| agent · `agent_state.uninstall_failures` | Số lần nhập sai mật khẩu phụ huynh khi gỡ cài đặt liên tiếp (5 lần → khóa 15', F4-5, D-015) | Về 0 khi đúng hoặc khi bị khóa | Hệ thống |
+| agent · `agent_state.uninstall_locked_until` | Hết hạn khóa nhập mật khẩu gỡ cài đặt | Tới khi hết hạn | Hệ thống |
 
 Tệp `credentials.json` (cùng thư mục, **chỉ** SYSTEM/Administrators đọc được — trẻ không đọc được):
 
