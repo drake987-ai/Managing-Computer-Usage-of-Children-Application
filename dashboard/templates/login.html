@@ -20,6 +20,10 @@
         <label class="field-label" for="password">Mật khẩu</label>
         <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu (tối thiểu 10 ký tự)" />
       </div>
+      <div id="totp-wrap" class="hidden">
+        <label class="field-label" for="totp_code">Mã xác thực 2 bước (6 số TOTP)</label>
+        <input id="totp_code" name="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Ví dụ: 123456" />
+      </div>
       <div id="login-error" class="muted" style="color: var(--accent-rose); font-weight: 700;"></div>
       <button type="submit" class="btn btn-primary" id="login-btn">Đăng nhập</button>
     </form>
@@ -31,12 +35,16 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const err = document.getElementById("login-error");
   const btn = document.getElementById("login-btn");
+  const totpWrap = document.getElementById("totp-wrap");
+  const totpInput = document.getElementById("totp_code");
   err.textContent = "";
   btn.disabled = true;
   try {
     const body = new URLSearchParams();
     body.set("email", document.getElementById("email").value.trim());
     body.set("password", document.getElementById("password").value);
+    const code = totpInput.value.trim();
+    if (code) body.set("totp_code", code);
     const res = await fetch("/auth/login", {
       method: "POST",
       credentials: "same-origin",
@@ -45,6 +53,10 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (data.totp_required) {
+        totpWrap.classList.remove("hidden");
+        totpInput.focus();
+      }
       err.textContent = data.detail || "Đăng nhập thất bại.";
       return;
     }

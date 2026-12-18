@@ -147,7 +147,7 @@ class MockServiceClient:
             today_schedule_slots=_default_schedule_slots(),
             current_slot_index=now_slot,
             app_groups=[
-                AppGroupBudget("study", "Học tập", 20, None, "#22C55E"),
+                AppGroupBudget("study", "Học tập", 20, None, "#22C55E", exempt_from_daily=True),
                 AppGroupBudget("games", "Trò chơi", 12, 45, "#F97316"),
                 AppGroupBudget("other", "Giải trí & Khác", 16, 45, "#3B82F6"),
             ],

@@ -38,6 +38,7 @@ class AppGroupBudget:
     used_min: int
     budget_min: int | None  # None means unlimited (e.g. Study)
     accent_color: str
+    exempt_from_daily: bool = False
 
 
 @dataclass(slots=True)
@@ -167,6 +168,8 @@ class AgentSnapshot:
     emergency_resources: list[EmergencyResource] = field(default_factory=list)
     eye_rest_remaining_sec: int = 1200
     eye_rest_due: bool = False
+    study_session_min: int = 0
+    study_break_due: bool = False
     latest_block: BlockNotice | None = None
     # Subjects (app name / second-level domain) blocked recently: the only values the child
     # can report as "wrong block" — no free-text input (D-007, NT2).

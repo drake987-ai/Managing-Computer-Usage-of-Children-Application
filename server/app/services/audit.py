@@ -251,6 +251,11 @@ def _describe(
         "command.unlock": "Mở khóa máy.",
         "request.answer": "Bố mẹ đã trả lời yêu cầu của em.",
         "child.purge": "Xóa toàn bộ dữ liệu sử dụng máy của em.",
+        "child_view.open": "Mở chế độ xem minh bạch cho em.",
+        "auth.totp_enable": "Bật xác thực 2 yếu tố (TOTP) cho tài khoản phụ huynh.",
+        "auth.totp_disable": "Tắt xác thực 2 yếu tố (TOTP) cho tài khoản phụ huynh.",
+        "admin.category_upsert": "Cập nhật phân loại tên miền hệ thống.",
+        "admin.category_delete": "Xóa tên miền khỏi bảng phân loại hệ thống.",
     }
     return simple.get(action, "Có một thay đổi."), []
 

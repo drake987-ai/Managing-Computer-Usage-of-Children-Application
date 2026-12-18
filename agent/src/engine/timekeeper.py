@@ -51,16 +51,19 @@ Clock = Callable[[], float]
 
 
 @lru_cache(maxsize=16)
-def get_zone(name: str | None) -> tzinfo:
-    """Timezone of the policy (`body.timezone`); unknown names fall back to Asia/Ho_Chi_Minh."""
-    name = name or DEFAULT_TZ
+def _resolve_zone(name: str) -> tzinfo:
     try:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
         hours = _FIXED_ZONES.get(name)
         if hours is None:
-            return get_zone(DEFAULT_TZ) if name != DEFAULT_TZ else timezone(timedelta(hours=7))
+            return _resolve_zone(DEFAULT_TZ) if name != DEFAULT_TZ else timezone(timedelta(hours=7))
         return timezone(timedelta(hours=hours), name)
+
+
+def get_zone(name: str | None) -> tzinfo:
+    """Timezone of the policy (`body.timezone`); unknown names fall back to Asia/Ho_Chi_Minh."""
+    return _resolve_zone(name or DEFAULT_TZ)
 
 
 def local_datetime(ts: float, tz: str | None = DEFAULT_TZ) -> datetime:

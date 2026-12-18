@@ -21,6 +21,9 @@
     policy: null,
     policyVersion: 1,
     localUnlockSet: false,
+    isAdmin: false,
+    totpEnabled: false,
+    pendingTotpSecret: "",
     scheduleBits: Array.from({ length: 7 }, () => Array(48).fill(0)),
     appRules: [],
     reportDays: 7,
@@ -432,6 +435,18 @@
     document.getElementById("pol-games-budget").value =
       gamesGroup && gamesGroup.budget_min !== null ? String(gamesGroup.budget_min) : "";
 
+    const studyGroup = (pol.body.app_groups || []).find((g) => g.id === "study");
+    document.getElementById("pol-study-exempt").checked = studyGroup
+      ? Boolean(studyGroup.exempt_from_daily)
+      : true;
+    document.getElementById("pol-study-apps").value = (
+      (studyGroup && studyGroup.match) ||
+      []
+    )
+      .map((m) => m.name)
+      .filter(Boolean)
+      .join("\n");
+
     state.scheduleBits = (pol.body.schedule || []).map((row) =>
       row.split("").map((ch) => (ch === "1" ? 1 : 0))
     );
@@ -604,13 +619,25 @@
         .filter(Boolean);
 
     const gamesVal = document.getElementById("pol-games-budget").value.trim();
-    const otherGroups = (base.app_groups || []).filter((g) => g.id !== "games");
+    const otherGroups = (base.app_groups || []).filter(
+      (g) => g.id !== "games" && g.id !== "study"
+    );
     const gamesMatch = ((base.app_groups || []).find((g) => g.id === "games") || {}).match || [];
+    const studyPrev = (base.app_groups || []).find((g) => g.id === "study") || {};
+    const studyShaMatches = (studyPrev.match || []).filter((m) => m.sha256 && !m.name);
+    const studyNameMatches = parseLines("pol-study-apps").map((name) => ({ name }));
     const groups = [
       ...otherGroups,
       {
+        id: "study",
+        budget_min: studyPrev.budget_min ?? null,
+        exempt_from_daily: document.getElementById("pol-study-exempt").checked,
+        match: [...studyNameMatches, ...studyShaMatches],
+      },
+      {
         id: "games",
         budget_min: gamesVal === "" ? null : Number(gamesVal),
+        exempt_from_daily: false,
         match: gamesMatch,
       },
     ];
@@ -893,13 +920,148 @@
       state.auditPage += 1;
       await loadAudit();
     });
+
+    // Optional TOTP 2FA controls
+    document.getElementById("totp-setup-btn").addEventListener("click", async () => {
+      try {
+        const res = await api("/auth/totp/setup", { method: "POST" });
+        state.pendingTotpSecret = res.secret;
+        document.getElementById("totp-secret-val").textContent = res.secret;
+        document.getElementById("totp-uri-val").textContent = res.otpauth_uri;
+        document.getElementById("totp-enable-form").classList.remove("hidden");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("totp-enable-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/auth/totp/enable", {
+          method: "POST",
+          json: {
+            password: document.getElementById("totp-enable-pw").value,
+            secret: state.pendingTotpSecret,
+            code: document.getElementById("totp-enable-code").value.trim(),
+          },
+        });
+        state.totpEnabled = true;
+        state.pendingTotpSecret = "";
+        document.getElementById("totp-enable-pw").value = "";
+        document.getElementById("totp-enable-code").value = "";
+        renderTotpState();
+        showToast("Đã bật xác thực 2 bước (TOTP)!");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("totp-disable-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/auth/totp/disable", {
+          method: "POST",
+          json: {
+            password: document.getElementById("totp-disable-pw").value,
+            code: document.getElementById("totp-disable-code").value.trim(),
+          },
+        });
+        state.totpEnabled = false;
+        document.getElementById("totp-disable-pw").value = "";
+        document.getElementById("totp-disable-code").value = "";
+        renderTotpState();
+        showToast("Đã tắt xác thực 2 bước (TOTP).");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Admin Category Catalog controls
+    document.getElementById("admin-cat-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const domain = document.getElementById("admin-cat-domain").value.trim();
+      const category = document.getElementById("admin-cat-select").value;
+      try {
+        await api("/admin/categories", {
+          method: "POST",
+          json: { domain, category },
+        });
+        document.getElementById("admin-cat-domain").value = "";
+        showToast(`Đã lưu phân loại cho ${domain}.`);
+        await loadAdminCategories();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("admin-cat-search-btn").addEventListener("click", loadAdminCategories);
+    document.getElementById("admin-cat-filter").addEventListener("change", loadAdminCategories);
+  }
+
+  function renderTotpState() {
+    const statusText = document.getElementById("totp-status-text");
+    const offBox = document.getElementById("totp-off-box");
+    const enableForm = document.getElementById("totp-enable-form");
+    const disableForm = document.getElementById("totp-disable-form");
+    if (state.totpEnabled) {
+      statusText.textContent = "Đang bật — đăng nhập sẽ yêu cầu mã 6 số TOTP.";
+      offBox.classList.add("hidden");
+      disableForm.classList.remove("hidden");
+    } else {
+      statusText.textContent = "Chưa bật (mặc định tắt — phụ huynh tự bật nếu cần tăng bảo mật).";
+      offBox.classList.remove("hidden");
+      enableForm.classList.add("hidden");
+      disableForm.classList.add("hidden");
+    }
+  }
+
+  async function loadAdminCategories() {
+    if (!state.isAdmin) return;
+    const q = document.getElementById("admin-cat-q").value.trim();
+    const cat = document.getElementById("admin-cat-filter").value;
+    const qs = new URLSearchParams({ page_size: "50" });
+    if (q) qs.set("q", q);
+    if (cat) qs.set("category", cat);
+    const data = await api(`/admin/categories?${qs.toString()}`);
+    document.getElementById("admin-cat-total").textContent = `${data.total} tên miền`;
+    const tbody = document.getElementById("admin-cat-tbody");
+    clearEl(tbody);
+    (data.items || []).forEach((item) => {
+      const tr = document.createElement("tr");
+      const tdDom = makeEl("td", "", item.domain);
+      const tdCat = makeEl("td", "", item.category);
+      const tdSrc = makeEl("td", "", item.source || "—");
+      const tdAct = document.createElement("td");
+      const delBtn = makeEl("button", "btn btn-danger btn-sm", "Xóa");
+      delBtn.type = "button";
+      delBtn.addEventListener("click", async () => {
+        if (!confirm(`Xóa tên miền "${item.domain}" khỏi danh mục phân loại?`)) return;
+        try {
+          await api(`/admin/categories/${encodeURIComponent(item.domain)}`, { method: "DELETE" });
+          showToast(`Đã xóa ${item.domain}.`);
+          await loadAdminCategories();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+      tdAct.appendChild(delBtn);
+      tr.append(tdDom, tdCat, tdSrc, tdAct);
+      tbody.appendChild(tr);
+    });
   }
 
   async function init() {
     wireEvents();
+    const sess = await api("/auth/session");
     if (!csrfToken) {
-      const sess = await api("/auth/session");
       csrfToken = sess.csrf_token || "";
+    }
+    state.isAdmin = Boolean(sess.is_admin);
+    state.totpEnabled = Boolean(sess.totp_enabled);
+    renderTotpState();
+    if (state.isAdmin) {
+      document.getElementById("admin-tab-btn").classList.remove("hidden");
+      await loadAdminCategories();
     }
     await loadChildren();
     await refreshChildData();

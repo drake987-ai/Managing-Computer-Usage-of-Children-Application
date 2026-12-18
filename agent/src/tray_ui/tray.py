@@ -21,6 +21,8 @@ class TrayController(QObject):
         self._demo_mode = demo_mode
         self._tray: QSystemTrayIcon | None = None
         self._last_notified_stage: WarningStage = WarningStage.NONE
+        self._last_eye_rest_due: bool = False
+        self._last_study_break_due: bool = False
         self._menu: QMenu | None = None
         self._status_action: QAction | None = None
 
@@ -122,3 +124,24 @@ class TrayController(QObject):
                     QSystemTrayIcon.MessageIcon.Warning,
                     5000,
                 )
+
+        # Health & study rest reminders (apply even during exempt study time!)
+        if snap.study_break_due and not self._last_study_break_due:
+            self._tray.showMessage(
+                "Nhắc nghỉ giải lao khi học tập",
+                (
+                    f"Em đã học {snap.study_session_min} phút rồi. "
+                    "Đứng dậy vươn vai và nghỉ mắt 5 phút nhé!"
+                ),
+                QSystemTrayIcon.MessageIcon.Information,
+                5000,
+            )
+        elif snap.eye_rest_due and not self._last_eye_rest_due:
+            self._tray.showMessage(
+                "Nhắc nghỉ mắt 20-20-20",
+                "Em đã dùng máy 20 phút. Hãy nhìn xa khoảng 6 mét trong 20 giây để bảo vệ mắt nhé!",
+                QSystemTrayIcon.MessageIcon.Information,
+                4500,
+            )
+        self._last_eye_rest_due = snap.eye_rest_due
+        self._last_study_break_due = snap.study_break_due

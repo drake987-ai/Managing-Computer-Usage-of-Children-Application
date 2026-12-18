@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -22,9 +22,12 @@ from tray_ui.models import (
     REASON_CODES,
     AgentSnapshot,
     AppGroupBudget,
+    AuditEntry,
     BlockNotice,
     ChildRequestItem,
+    DailyStat,
     EmergencyResource,
+    UsageRankItem,
     answer_text,
     compute_warning_stage,
     normalize_subject,
@@ -33,7 +36,22 @@ from tray_ui.models import (
 IPC_FILE = "ipc.json"  # = service.ipc.IPC_FILE (the tray does not import the service)
 TIMEOUT_SEC = 3.0
 EYE_REST_SEC = 20 * 60
+STUDY_BREAK_INTERVAL_MIN = 45
 NO_LIMIT_SEC = 24 * 3600
+_WEEKDAYS_VI = ("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+
+_EMERGENCY_DOMAIN_LABELS: dict[str, tuple[str, str]] = {
+    "tongdai111.vn": ("Cổng Tổng đài 111", "Thông tin hỗ trợ và bảo vệ trẻ em quốc gia."),
+    "molisa.gov.vn": ("Bộ LĐ-TB&XH", "Cơ quan bảo vệ trẻ em — luôn được phép truy cập."),
+    "bocongan.gov.vn": ("Cổng Bộ Công an", "Thông tin an toàn và hỗ trợ khẩn cấp."),
+    "moh.gov.vn": ("Bộ Y tế", "Thông tin y tế, sức khỏe cộng đồng."),
+    "moet.gov.vn": ("Bộ Giáo dục & Đào tạo", "Cổng thông tin giáo dục quốc gia (NT6)."),
+    "vnedu.vn": ("Sổ liên lạc điện tử vnEdu", "Tra cứu bài tập và thông báo trường học (NT6)."),
+    "truonghoc.example": (
+        "Cổng trường học (Demo)",
+        "Tài nguyên học tập nhà trường — miễn chặn (NT6).",
+    ),
+}
 
 GROUP_LABELS = {
     "study": ("Học tập", "#22C55E"),
@@ -106,6 +124,7 @@ class HttpServiceClient:
         self._lock_notice: dict[str, Any] | None = None
         self._eye_rest_started = monotonic()
         self._eye_rest_due = False
+        self._study_break_ack_min = 0
         self.notices: list[dict[str, Any]] = []  # new notices since the last snapshot
 
     # --- transport ------------------------------------------------------------------------
@@ -224,16 +243,92 @@ class HttpServiceClient:
         bonus_min = int((td.get("bonus_sec") or 0) // 60)
         quota_min = int(limit // 60) - bonus_min if limit is not None else 0
         groups = []
+        study_used_min = 0
         for g in td.get("groups") or []:
             label, color = GROUP_LABELS.get(g["id"], DEFAULT_GROUP)
+            used_min = int(g["used_sec"] // 60)
+            exempt = bool(g.get("exempt_from_daily"))
+            if exempt:
+                study_used_min += used_min
             groups.append(
-                AppGroupBudget(g["id"], label, int(g["used_sec"] // 60), g["budget_min"], color)
+                AppGroupBudget(
+                    g["id"],
+                    label,
+                    used_min,
+                    g["budget_min"],
+                    color,
+                    exempt_from_daily=exempt,
+                )
             )
         requests = [_request_item(r) for r in td.get("requests") or []]
         schedule = td.get("schedule") or "0" * 48
         if not self._eye_rest_due and self._mono() - self._eye_rest_started >= EYE_REST_SEC:
             self._eye_rest_due = True
         eye_left = max(0, int(EYE_REST_SEC - (self._mono() - self._eye_rest_started)))
+        if study_used_min < self._study_break_ack_min:
+            self._study_break_ack_min = 0
+        study_break_due = (study_used_min - self._study_break_ack_min) >= STUDY_BREAK_INTERVAL_MIN
+
+        history: list[DailyStat] = []
+        for row in td.get("history") or []:
+            day_str = str(row.get("day") or "")
+            try:
+                wd = _WEEKDAYS_VI[date.fromisoformat(day_str).weekday()]
+            except ValueError:
+                wd = ""
+            history.append(
+                DailyStat(
+                    date_str=day_str,
+                    weekday_label=wd,
+                    study_min=int(row.get("study_min") or 0),
+                    entertainment_min=int(row.get("entertainment_min") or 0),
+                    other_min=int(row.get("other_min") or 0),
+                    quota_min=int(row.get("quota_min") or quota_min),
+                )
+            )
+
+        top_apps = [
+            UsageRankItem(
+                name=str(item.get("name") or ""),
+                minutes=int(item.get("minutes") or 0),
+                category=str(item.get("category") or "Ứng dụng"),
+            )
+            for item in td.get("top_apps") or []
+            if item.get("name")
+        ]
+        top_domains = [
+            UsageRankItem(
+                name=str(item.get("name") or ""),
+                minutes=int(item.get("minutes") or 0),
+                category=str(item.get("category") or "Lượt truy cập"),
+            )
+            for item in td.get("top_domains") or []
+            if item.get("name")
+        ]
+        audit_logs = [
+            AuditEntry(
+                ts=str(item.get("ts") or ""),
+                actor_name=str(item.get("actor_name") or "Bố mẹ"),
+                action=str(item.get("action") or ""),
+                summary=str(item.get("summary") or ""),
+                old_value=str(item.get("old_value") or ""),
+                new_value=str(item.get("new_value") or ""),
+            )
+            for item in td.get("audit_logs") or []
+        ]
+        emergency = list(EMERGENCY_RESOURCES)
+        for dom in td.get("emergency_domains") or []:
+            d_str = str(dom).strip().lower()
+            if not d_str:
+                continue
+            title, desc = _EMERGENCY_DOMAIN_LABELS.get(
+                d_str,
+                (f"Trang miễn chặn: {d_str}", "Tài nguyên khẩn cấp/giáo dục luôn mở (NT6)."),
+            )
+            emergency.append(
+                EmergencyResource(title=title, value=d_str, kind="url", description=desc)
+            )
+
         locked = bool(st.get("lock"))
         set_by = str(st.get("set_by") or "")
         return AgentSnapshot(
@@ -254,10 +349,16 @@ class HttpServiceClient:
             today_schedule_slots=[1 if c == "1" else 0 for c in schedule],
             current_slot_index=int(td.get("slot") or 0),
             app_groups=groups,
+            daily_history=history,
+            top_apps=top_apps,
+            top_domains=top_domains,
             requests=requests,
-            emergency_resources=list(EMERGENCY_RESOURCES),
+            audit_logs=audit_logs,
+            emergency_resources=emergency,
             eye_rest_remaining_sec=eye_left,
             eye_rest_due=self._eye_rest_due,
+            study_session_min=study_used_min,
+            study_break_due=study_break_due,
             latest_block=self._latest_block,
             recent_blocked_subjects=list(td.get("recent_blocked") or []),
             last_sync_at=_hhmm(
@@ -292,6 +393,16 @@ class HttpServiceClient:
     def acknowledge_eye_rest(self) -> None:
         self._eye_rest_due = False
         self._eye_rest_started = self._mono()
+        try:
+            td = self.today()
+            study_min = sum(
+                int(g.get("used_sec", 0) // 60)
+                for g in td.get("groups") or []
+                if g.get("exempt_from_daily")
+            )
+            self._study_break_ack_min = study_min
+        except ServiceUnavailableError:
+            pass
 
     def dismiss_block_notice(self) -> None:
         self._latest_block = None

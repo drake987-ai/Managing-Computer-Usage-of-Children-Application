@@ -24,6 +24,7 @@
     <button type="button" class="tab-btn" data-tab="devices">Yêu cầu &amp; Thiết bị</button>
     <button type="button" class="tab-btn" data-tab="reports">Báo cáo &amp; Biểu đồ</button>
     <button type="button" class="tab-btn" data-tab="audit">Nhật ký kiểm toán</button>
+    <button type="button" id="admin-tab-btn" class="tab-btn hidden" data-tab="admin">Quản trị tên miền (Admin)</button>
   </nav>
 
   <!-- TAB 1: OVERVIEW & URGENT COMMANDS -->
@@ -191,10 +192,44 @@
           <label class="field-label" for="pol-games-budget">Ngân sách nhóm Trò chơi (phút/ngày, để trống = không giới hạn phụ)</label>
           <input id="pol-games-budget" type="number" min="0" max="1440" placeholder="45" />
         </div>
+
+        <div class="stack" style="padding-top: 6px; border-top: 1px solid #e2e8f0;">
+          <label class="cat-pill">
+            <input type="checkbox" id="pol-study-exempt" checked />
+            Nhóm Học tập chạy độc lập (không trừ vào hạn mức ngày; vẫn nhắc nghỉ mắt &amp; giải lao)
+          </label>
+          <div>
+            <label class="field-label" for="pol-study-apps">Ứng dụng nhóm Học tập (mỗi dòng 1 tên file .exe)</label>
+            <textarea id="pol-study-apps" rows="3" placeholder="vd: winword.exe&#10;scratch.exe"></textarea>
+          </div>
+        </div>
       </div>
     </div>
 
     <div class="grid-2">
+      <div class="card stack">
+        <h3>Xác thực 2 bước (TOTP 2FA — tùy chọn)</h3>
+        <div class="muted" id="totp-status-text">Đang kiểm tra trạng thái 2FA...</div>
+        <div id="totp-off-box" class="stack">
+          <button type="button" class="btn btn-secondary btn-sm" id="totp-setup-btn">Thiết lập TOTP 2FA</button>
+          <form id="totp-enable-form" class="stack hidden">
+            <div class="card card-cream stack" style="padding: 12px;">
+              <div class="muted">Nhập mã bí mật này vào ứng dụng xác thực (Google Authenticator / Aegis / Bitwarden):</div>
+              <div class="enroll-code-box" id="totp-secret-val" style="font-size: 15px; letter-spacing: 2px;"></div>
+              <div class="muted" style="word-break: break-all;">URI: <code id="totp-uri-val"></code></div>
+            </div>
+            <input id="totp-enable-pw" type="password" placeholder="Mật khẩu phụ huynh hiện tại" required />
+            <input id="totp-enable-code" type="text" inputmode="numeric" maxlength="8" placeholder="Nhập mã 6 số từ ứng dụng xác thực" required />
+            <button type="submit" class="btn btn-green">Xác nhận bật 2FA</button>
+          </form>
+        </div>
+        <form id="totp-disable-form" class="stack hidden">
+          <input id="totp-disable-pw" type="password" placeholder="Mật khẩu phụ huynh hiện tại" required />
+          <input id="totp-disable-code" type="text" inputmode="numeric" maxlength="8" placeholder="Nhập mã 6 số TOTP hiện tại để tắt" required />
+          <button type="submit" class="btn btn-danger btn-sm">Tắt xác thực 2 bước</button>
+        </form>
+      </div>
+
       <div class="card stack">
         <h3>Mật khẩu mở khóa tại máy khi mất mạng quá hạn</h3>
         <div class="muted" id="local-unlock-state">Chưa đặt mật khẩu mở khóa tại máy.</div>
@@ -204,15 +239,15 @@
           <button type="submit" class="btn btn-secondary">Cập nhật mật khẩu mở khóa tại máy</button>
         </form>
       </div>
+    </div>
 
-      <div class="card card-rose stack">
-        <h3 style="color: var(--accent-rose);">Xóa toàn bộ dữ liệu của con tôi (F3)</h3>
-        <div class="muted">Xóa ngay toàn bộ sự kiện và yêu cầu của trẻ trên máy chủ đồng thời gửi lệnh xóa bộ đệm xuống máy trẻ.</div>
-        <form id="purge-form" class="stack">
-          <input id="purge-pw" type="password" placeholder="Nhập lại mật khẩu phụ huynh để xác nhận xóa" required />
-          <button type="submit" class="btn btn-danger">Xóa toàn bộ dữ liệu của trẻ đang chọn</button>
-        </form>
-      </div>
+    <div class="card card-rose stack">
+      <h3 style="color: var(--accent-rose);">Xóa toàn bộ dữ liệu của con tôi (F3)</h3>
+      <div class="muted">Xóa ngay toàn bộ sự kiện và yêu cầu của trẻ trên máy chủ đồng thời gửi lệnh xóa bộ đệm xuống máy trẻ.</div>
+      <form id="purge-form" class="row">
+        <input id="purge-pw" type="password" placeholder="Nhập lại mật khẩu phụ huynh để xác nhận xóa" style="flex: 1; min-width: 220px;" required />
+        <button type="submit" class="btn btn-danger">Xóa toàn bộ dữ liệu của trẻ đang chọn</button>
+      </form>
     </div>
   </section>
 
@@ -293,6 +328,60 @@
             </tr>
           </thead>
           <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 6: ADMIN CATEGORY CATALOG (only visible when is_admin == true) -->
+  <section id="tab-admin" class="tab-panel stack hidden">
+    <div class="card stack">
+      <div>
+        <h3 style="margin-bottom: 2px;">Quản trị danh mục phân loại tên miền (Vai trò Admin — F5)</h3>
+        <div class="muted">Admin chỉ quản lý danh mục phân loại hệ thống và không có quyền xem dữ liệu gia đình khác. Lưu ý F2-9: nhóm <code>age_inappropriate</code> chỉ nhận tên miền thử nghiệm (<code>.test</code>, <code>.example</code>, <code>.invalid</code>, <code>.localhost</code>).</div>
+      </div>
+      <form id="admin-cat-form" class="row">
+        <input id="admin-cat-domain" type="text" placeholder="Tên miền (vd: hoctap.example)" style="flex: 1; min-width: 180px;" required />
+        <select id="admin-cat-select" class="inline-select">
+          <option value="education">Giáo dục (education)</option>
+          <option value="entertainment">Giải trí (entertainment)</option>
+          <option value="social">Mạng xã hội (social)</option>
+          <option value="games">Trò chơi (games)</option>
+          <option value="age_inappropriate">Không phù hợp lứa tuổi (age_inappropriate)</option>
+          <option value="uncategorized">Chưa phân loại (uncategorized)</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Lưu phân loại</button>
+      </form>
+    </div>
+
+    <div class="card stack">
+      <div class="row" style="justify-content: space-between;">
+        <div class="row" style="flex: 1;">
+          <input id="admin-cat-q" type="text" placeholder="Tìm theo tên miền..." style="max-width: 240px;" />
+          <select id="admin-cat-filter" class="inline-select">
+            <option value="">Tất cả 6 nhóm</option>
+            <option value="education">Giáo dục</option>
+            <option value="entertainment">Giải trí</option>
+            <option value="social">Mạng xã hội</option>
+            <option value="games">Trò chơi</option>
+            <option value="age_inappropriate">Không phù hợp lứa tuổi</option>
+            <option value="uncategorized">Chưa phân loại</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="admin-cat-search-btn">Lọc</button>
+        </div>
+        <span class="muted" id="admin-cat-total">0 tên miền</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tên miền</th>
+              <th>Nhóm phân loại</th>
+              <th>Nguồn</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="admin-cat-tbody"></tbody>
         </table>
       </div>
     </div>

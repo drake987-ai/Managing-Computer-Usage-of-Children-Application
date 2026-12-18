@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api import agent_v1, auth, child_view, dashboard, parent
+from app.api import admin, agent_v1, auth, child_view, dashboard, parent
 from app.core.config import Settings, get_settings
 from app.core.csrf import CSRFMiddleware
 from app.core.device_tokens import TokenError
@@ -56,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(CSRFMiddleware)
     app.include_router(auth.router)
     app.include_router(parent.router)
+    app.include_router(admin.router)
     app.include_router(child_view.router)
     app.include_router(agent_v1.router)
     app.include_router(dashboard.router)
