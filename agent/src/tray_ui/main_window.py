@@ -188,7 +188,9 @@ class MainWindow(QMainWindow):
             for key, glyph, _label in NAV_ITEMS:
                 btn = self._nav_buttons[key]
                 btn.setText(glyph)
-                btn.setStyleSheet("text-align: center; padding: 10px 4px;")
+                btn.setProperty("compact", "true")
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
         else:
             self._sidebar.setFixedWidth(214)
             self._brand_lbl.setText("OpenGuard Kids")
@@ -196,7 +198,9 @@ class MainWindow(QMainWindow):
             for key, glyph, label in NAV_ITEMS:
                 btn = self._nav_buttons[key]
                 btn.setText(f"  {glyph}   {label}")
-                btn.setStyleSheet("")
+                btn.setProperty("compact", "false")
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
 
         self.home_page.set_compact_mode(compact)
         self.stats_page.set_compact_mode(compact)

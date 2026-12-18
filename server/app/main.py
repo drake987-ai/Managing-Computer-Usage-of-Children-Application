@@ -8,9 +8,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api import agent_v1, auth, child_view, parent
+from app.api import agent_v1, auth, child_view, dashboard, parent
 from app.core.config import Settings, get_settings
 from app.core.csrf import CSRFMiddleware
 from app.core.device_tokens import TokenError
@@ -57,6 +58,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(parent.router)
     app.include_router(child_view.router)
     app.include_router(agent_v1.router)
+    app.include_router(dashboard.router)
+    if dashboard.STATIC_DIR.is_dir():
+        app.mount("/static", StaticFiles(directory=str(dashboard.STATIC_DIR)), name="static")
 
     @app.exception_handler(TokenError)
     async def _token_error(request: Request, exc: TokenError) -> JSONResponse:

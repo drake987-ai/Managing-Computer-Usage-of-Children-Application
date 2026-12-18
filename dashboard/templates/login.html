@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Đăng nhập Phụ huynh — OpenGuard Kids{% endblock %}
+{% block body %}
+<div class="login-wrap">
+  <div class="card login-card stack">
+    <div class="row" style="justify-content: center;">
+      <img src="/static/img/mascot_base.png" alt="OpenGuard Kids Mascot" width="76" height="76" />
+    </div>
+    <div style="text-align: center;">
+      <h2 style="margin-bottom: 4px; font-size: 20px;">OpenGuard Kids</h2>
+      <div class="muted">Công cụ đồng hành cùng con trên không gian mạng</div>
+    </div>
+
+    <form id="login-form" class="stack">
+      <div>
+        <label class="field-label" for="email">Email phụ huynh</label>
+        <input id="email" name="email" type="email" required autocomplete="username" placeholder="me.lan@demo.example" />
+      </div>
+      <div>
+        <label class="field-label" for="password">Mật khẩu</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu (tối thiểu 10 ký tự)" />
+      </div>
+      <div id="login-error" class="muted" style="color: var(--accent-rose); font-weight: 700;"></div>
+      <button type="submit" class="btn btn-primary" id="login-btn">Đăng nhập</button>
+    </form>
+  </div>
+</div>
+
+<script>
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = document.getElementById("login-error");
+  const btn = document.getElementById("login-btn");
+  err.textContent = "";
+  btn.disabled = true;
+  try {
+    const body = new URLSearchParams();
+    body.set("email", document.getElementById("email").value.trim());
+    body.set("password", document.getElementById("password").value);
+    const res = await fetch("/auth/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      err.textContent = data.detail || "Đăng nhập thất bại.";
+      return;
+    }
+    window.location.href = "/dashboard";
+  } catch (_ex) {
+    err.textContent = "Không kết nối được tới máy chủ.";
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+{% endblock %}

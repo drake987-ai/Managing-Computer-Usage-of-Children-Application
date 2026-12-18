@@ -19,7 +19,7 @@ from tray_ui.http_client import HttpServiceClient, ServiceUnavailableError  # no
 from tray_ui.ipc_client import MockServiceClient  # noqa: E402
 from tray_ui.main_window import MainWindow  # noqa: E402
 from tray_ui.models import WarningStage  # noqa: E402
-from tray_ui.theme import build_app_stylesheet  # noqa: E402
+from tray_ui.theme import build_app_stylesheet, build_light_palette  # noqa: E402
 from tray_ui.tray import TrayController  # noqa: E402
 from tray_ui.widgets.lock_screen import LockScreenWindow  # noqa: E402
 from tray_ui.widgets.popups import (  # noqa: E402
@@ -216,6 +216,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+    app.setPalette(build_light_palette())
     app.setQuitOnLastWindowClosed(False)
     app.setStyleSheet(build_app_stylesheet())
 

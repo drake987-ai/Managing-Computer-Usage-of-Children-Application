@@ -19,7 +19,14 @@ from tray_ui.models import (
     normalize_subject,
     summarize_period,
 )
-from tray_ui.theme import ASSETS_DIR, MASCOT_BASE_PATH, TRAY_ICO_PATH, TRAY_ICON_PATH
+from tray_ui.theme import (
+    ASSETS_DIR,
+    MASCOT_BASE_PATH,
+    PALETTE,
+    TRAY_ICO_PATH,
+    TRAY_ICON_PATH,
+    build_app_stylesheet,
+)
 
 
 def test_mascot_and_tray_assets_exist() -> None:
@@ -184,3 +191,12 @@ def test_uninstall_locks_after_five_failures() -> None:
     now[0] += 15 * 60 + 1
     ok, _msg = client.request_uninstall("MeLan@Test2026!")
     assert ok is True
+
+
+def test_theme_forces_explicit_light_label_and_menu_colors() -> None:
+    """Ensure Windows Dark Mode cannot leave labels faded on light cards."""
+    qss = build_app_stylesheet()
+    assert f"color: {PALETTE['text_primary']};" in qss
+    assert "QLabel" in qss
+    assert "QComboBox QAbstractItemView" in qss
+    assert "QMenu" in qss

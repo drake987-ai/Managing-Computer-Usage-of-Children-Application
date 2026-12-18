@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block title %}Bảng điều khiển Phụ huynh — OpenGuard Kids{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div class="brand">
+    <img src="/static/img/mascot_base.png" alt="OpenGuard Kids" />
+    <div>
+      <div>OpenGuard Kids</div>
+      <div class="muted" style="font-weight: 500;">Bảng điều khiển Phụ huynh</div>
+    </div>
+  </div>
+
+  <div class="topbar-actions">
+    <select id="child-select" class="inline-select" aria-label="Chọn hồ sơ trẻ"></select>
+    <button type="button" id="open-child-view-btn" class="btn btn-secondary btn-sm">Chế độ Trẻ xem (NT5)</button>
+    <button type="button" id="logout-btn" class="btn btn-danger btn-sm">Đăng xuất</button>
+  </div>
+</header>
+
+<main class="container">
+  <nav class="tab-bar" aria-label="Mục quản lý">
+    <button type="button" class="tab-btn active" data-tab="overview">Tổng quan &amp; Lệnh khẩn</button>
+    <button type="button" class="tab-btn" data-tab="policy">Chính sách &amp; Lịch 7×48</button>
+    <button type="button" class="tab-btn" data-tab="devices">Yêu cầu &amp; Thiết bị</button>
+    <button type="button" class="tab-btn" data-tab="reports">Báo cáo &amp; Biểu đồ</button>
+    <button type="button" class="tab-btn" data-tab="audit">Nhật ký kiểm toán</button>
+  </nav>
+
+  <!-- TAB 1: OVERVIEW & URGENT COMMANDS -->
+  <section id="tab-overview" class="tab-panel stack">
+    <div class="grid-4">
+      <div class="card card-cream">
+        <div class="muted">Đã dùng hôm nay</div>
+        <div class="kpi-value" id="kpi-today">--</div>
+      </div>
+      <div class="card card-green">
+        <div class="muted">Chuỗi ngày đạt mục tiêu</div>
+        <div class="kpi-value" id="kpi-streak">--</div>
+      </div>
+      <div class="card card-blue">
+        <div class="muted">Yêu cầu chờ duyệt</div>
+        <div class="kpi-value" id="kpi-pending">--</div>
+      </div>
+      <div class="card card-rose">
+        <div class="muted">Lần chặn (7 ngày)</div>
+        <div class="kpi-value" id="kpi-blocked">--</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card stack">
+        <h3>Lệnh khẩn tới máy trẻ (dưới 5 giây)</h3>
+        <div class="muted">Gửi qua WebSocket tới tất cả thiết bị đang hoạt động của trẻ đã chọn.</div>
+        <div>
+          <label class="field-label" for="lock-reason-input">Lý do hiển thị cho trẻ khi khóa ngay (NT4)</label>
+          <input id="lock-reason-input" type="text" maxlength="80" placeholder="Ví dụ: Đến giờ ăn tối cùng gia đình rồi" />
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-danger" id="cmd-lock-btn">Khóa ngay</button>
+          <button type="button" class="btn btn-green" id="cmd-unlock-btn">Mở khóa</button>
+          <button type="button" class="btn btn-primary" data-add-min="15">+15 phút</button>
+          <button type="button" class="btn btn-secondary" data-add-min="30">+30 phút</button>
+          <button type="button" class="btn btn-secondary" data-add-min="60">+60 phút</button>
+        </div>
+        <div class="item-row">
+          <div>
+            <strong>Chế độ Tạm nghỉ của phụ huynh (2 giờ)</strong>
+            <div class="muted" id="pause-status-text">Đang áp dụng kiểm soát bình thường</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="toggle-pause-btn">Tạm nghỉ 2 giờ</button>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <h3>Hồ sơ Trẻ &amp; Ghép đôi nhanh</h3>
+        <div class="row">
+          <button type="button" class="btn btn-primary btn-sm" id="gen-enroll-btn">Tạo mã ghép 8 ký tự (10 phút)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="refresh-all-btn">Làm mới dữ liệu</button>
+        </div>
+        <div id="enroll-box" class="hidden stack">
+          <div class="enroll-code-box" id="enroll-code-val">--------</div>
+          <div class="muted" id="enroll-expiry-text" style="text-align: center;"></div>
+        </div>
+        <form id="add-child-form" class="row">
+          <input id="new-child-name" type="text" maxlength="32" placeholder="Thêm hồ sơ trẻ (vd: Bông)" style="flex: 1; min-width: 140px;" required />
+          <select id="new-child-age" class="inline-select">
+            <option value="6-11">6–11 tuổi</option>
+            <option value="12-15">12–15 tuổi</option>
+            <option value="16-17">16–17 tuổi</option>
+          </select>
+          <button type="submit" class="btn btn-green btn-sm">+ Thêm trẻ</button>
+        </form>
+        <div id="children-list" class="stack"></div>
+      </div>
+    </div>
+
+    <div class="card stack">
+      <h3>Yêu cầu mới nhất từ trẻ (NT3)</h3>
+      <div id="overview-requests" class="stack"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: POLICY & 7x48 SCHEDULE -->
+  <section id="tab-policy" class="tab-panel stack hidden">
+    <div class="card stack">
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <h3 style="margin-bottom: 2px;">Chính sách sử dụng (phiên bản <span id="pol-version">v1</span>)</h3>
+          <div class="muted">Mỗi lần lưu sẽ tạo phiên bản mới có chữ ký Ed25519 và đồng bộ xuống máy trẻ trong 60 giây.</div>
+        </div>
+        <button type="button" class="btn btn-primary" id="save-policy-btn">Lưu &amp; Ký chính sách</button>
+      </div>
+
+      <div class="grid-4">
+        <div>
+          <label class="field-label" for="pol-weekday">Hạn mức ngày thường (phút)</label>
+          <input id="pol-weekday" type="number" min="0" max="1440" value="90" />
+        </div>
+        <div>
+          <label class="field-label" for="pol-weekend">Hạn mức cuối tuần (phút)</label>
+          <input id="pol-weekend" type="number" min="0" max="1440" value="120" />
+        </div>
+        <div>
+          <label class="field-label" for="pol-grace">Thời gian ân hạn lưu bài (giây)</label>
+          <input id="pol-grace" type="number" min="0" max="600" value="60" />
+        </div>
+        <div>
+          <label class="field-label" for="pol-offline-days">Tối đa ngoại tuyến (ngày)</label>
+          <input id="pol-offline-days" type="number" min="1" max="30" value="7" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card stack">
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <h3 style="margin-bottom: 2px;">Lịch tuần cho phép sử dụng (Ma trận 7×48 ô 30 phút)</h3>
+          <div class="muted">Bấm vào từng ô (màu xanh = cho phép, xám = khóa) hoặc dùng nút mẫu nhanh cho từng ngày.</div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-secondary btn-sm" id="sched-preset-school">Mẫu đi học (07:00–20:30)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="sched-preset-open">Mở toàn tuần</button>
+        </div>
+      </div>
+      <div class="schedule-wrap">
+        <div class="sched-hours">
+          <span></span>
+          <span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span>
+          <span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span>
+          <span>Mẫu nhanh</span>
+        </div>
+        <div id="schedule-grid" class="schedule-grid"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card stack">
+        <h3>Phân loại Website (6 nhóm) &amp; An toàn tìm kiếm</h3>
+        <div id="category-checks" class="cat-grid"></div>
+        <div class="row" style="padding-top: 6px;">
+          <label class="cat-pill"><input type="checkbox" id="pol-safesearch" /> Cưỡng chế SafeSearch</label>
+          <label class="cat-pill"><input type="checkbox" id="pol-doh" /> Chặn DNS-over-HTTPS (DoH)</label>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="pol-domains-block">Tên miền luôn chặn (mỗi dòng 1 miền)</label>
+            <textarea id="pol-domains-block" rows="4" placeholder="vd: game-demo.example"></textarea>
+          </div>
+          <div>
+            <label class="field-label" for="pol-domains-allow">Tên miền luôn cho phép</label>
+            <textarea id="pol-domains-allow" rows="4" placeholder="vd: vio.edu.vn"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <h3>Ứng dụng chặn / cho phép &amp; Ngân sách nhóm</h3>
+        <div class="muted">Nhập tên file <code>.exe</code> (hoặc kèm mã SHA-256) và lý do hiển thị cho trẻ (NT4).</div>
+        <div class="row">
+          <input id="app-rule-name" type="text" placeholder="Tên file (vd: game.exe)" style="flex: 1; min-width: 120px;" />
+          <input id="app-rule-reason" type="text" maxlength="80" placeholder="Lý do hiển thị cho trẻ" style="flex: 1; min-width: 140px;" />
+          <select id="app-rule-mode" class="inline-select">
+            <option value="block">Chặn</option>
+            <option value="allow">Cho phép</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="add-app-rule-btn">+ Thêm</button>
+        </div>
+        <div id="app-rules-list" class="stack"></div>
+
+        <div>
+          <label class="field-label" for="pol-games-budget">Ngân sách nhóm Trò chơi (phút/ngày, để trống = không giới hạn phụ)</label>
+          <input id="pol-games-budget" type="number" min="0" max="1440" placeholder="45" />
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card stack">
+        <h3>Mật khẩu mở khóa tại máy khi mất mạng quá hạn</h3>
+        <div class="muted" id="local-unlock-state">Chưa đặt mật khẩu mở khóa tại máy.</div>
+        <form id="local-unlock-form" class="stack">
+          <input id="lu-parent-pw" type="password" placeholder="Nhập lại mật khẩu tài khoản phụ huynh" required />
+          <input id="lu-secret" type="password" placeholder="Mật khẩu mở khóa tại máy trẻ (≥10 ký tự, khác mật khẩu trên)" required />
+          <button type="submit" class="btn btn-secondary">Cập nhật mật khẩu mở khóa tại máy</button>
+        </form>
+      </div>
+
+      <div class="card card-rose stack">
+        <h3 style="color: var(--accent-rose);">Xóa toàn bộ dữ liệu của con tôi (F3)</h3>
+        <div class="muted">Xóa ngay toàn bộ sự kiện và yêu cầu của trẻ trên máy chủ đồng thời gửi lệnh xóa bộ đệm xuống máy trẻ.</div>
+        <form id="purge-form" class="stack">
+          <input id="purge-pw" type="password" placeholder="Nhập lại mật khẩu phụ huynh để xác nhận xóa" required />
+          <button type="submit" class="btn btn-danger">Xóa toàn bộ dữ liệu của trẻ đang chọn</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: REQUESTS & DEVICES -->
+  <section id="tab-devices" class="tab-panel stack hidden">
+    <div class="card stack">
+      <div class="row" style="justify-content: space-between;">
+        <h3>Hộp thư yêu cầu của trẻ (NT3)</h3>
+        <select id="req-status-filter" class="inline-select">
+          <option value="">Tất cả trạng thái</option>
+          <option value="pending">Đang chờ duyệt</option>
+          <option value="approved">Đã đồng ý</option>
+          <option value="denied">Từ chối</option>
+        </select>
+      </div>
+      <div id="requests-inbox" class="stack"></div>
+    </div>
+
+    <div class="card stack">
+      <h3>Thiết bị của trẻ</h3>
+      <div id="devices-list" class="stack"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: REPORTS & CHARTS -->
+  <section id="tab-reports" class="tab-panel stack hidden">
+    <div class="card stack">
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <h3 style="margin-bottom: 2px;">Biểu đồ thời lượng &amp; Thống kê (F3)</h3>
+          <div class="muted">Cùng bộ số liệu mà trẻ xem được ở chế độ Minh bạch (NT5).</div>
+        </div>
+        <div class="row no-print">
+          <button type="button" class="chip active" data-report-days="7">7 ngày</button>
+          <button type="button" class="chip" data-report-days="30">30 ngày</button>
+          <a id="export-csv-link" class="btn btn-secondary btn-sm" href="#">Xuất CSV</a>
+          <button type="button" class="btn btn-secondary btn-sm" id="print-report-btn">In / PDF</button>
+        </div>
+      </div>
+      <div id="report-chart-wrap"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card stack">
+        <h3>Top 10 Ứng dụng sử dụng nhiều</h3>
+        <div id="report-top-apps" class="stack"></div>
+      </div>
+      <div class="card stack">
+        <h3>Top 10 Tên miền (chỉ tên miền cấp 2)</h3>
+        <div id="report-top-domains" class="stack"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: AUDIT LOG -->
+  <section id="tab-audit" class="tab-panel stack hidden">
+    <div class="card stack">
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <h3 style="margin-bottom: 2px;">Nhật ký kiểm toán (F4)</h3>
+          <div class="muted">Ghi lại mọi thay đổi: ai thực hiện, lúc nào, từ địa chỉ IP nào, giá trị cũ và mới.</div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-secondary btn-sm" id="audit-prev">Trang trước</button>
+          <span class="muted" id="audit-page-info">Trang 1</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="audit-next">Trang sau</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Người thực hiện</th>
+              <th>IP</th>
+              <th>Thay đổi</th>
+              <th>Chi tiết (Cũ → Mới)</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}

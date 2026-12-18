@@ -21,6 +21,7 @@ class TrayController(QObject):
         self._demo_mode = demo_mode
         self._tray: QSystemTrayIcon | None = None
         self._last_notified_stage: WarningStage = WarningStage.NONE
+        self._menu: QMenu | None = None
         self._status_action: QAction | None = None
 
     def start(self) -> bool:
@@ -59,6 +60,7 @@ class TrayController(QObject):
             exit_act = menu.addAction("Đóng giao diện (Demo)")
             exit_act.triggered.connect(self.quit_requested.emit)
 
+        self._menu = menu
         tray.setContextMenu(menu)
         tray.activated.connect(self._on_activated)
         tray.show()
