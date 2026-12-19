@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Hôm nay em đã dùng gì — OpenGuard Kids{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div class="brand">
+    <img src="/static/img/mascot_base.png" alt="Mèo Miu OpenGuard Kids" />
+    <div>
+      <div>OpenGuard Kids · Chế độ của <span id="cv-name">em</span></div>
+      <div class="muted" style="font-weight: 500;">Minh bạch 2 chiều — em xem giống hệt ba mẹ</div>
+    </div>
+  </div>
+
+  <div class="topbar-actions">
+    <button type="button" class="chip active" data-cv-days="7">7 ngày</button>
+    <button type="button" class="chip" data-cv-days="30">30 ngày</button>
+    <button type="button" id="cv-logout-btn" class="btn btn-secondary btn-sm">Thoát chế độ Trẻ xem</button>
+  </div>
+</header>
+
+<main class="container stack">
+  <div class="card card-cream row" style="gap: 18px;">
+    <img src="/static/img/mascot_base.png" alt="Mèo Miu" width="84" height="84" />
+    <div style="flex: 1; min-width: 220px;">
+      <h2 style="margin-bottom: 4px;">Hôm nay em đã dùng gì?</h2>
+      <div class="muted" style="font-size: 13px;">
+        Ứng dụng chỉ ghi tên app, tên trang web chính và thời gian dùng — <strong>không bao giờ</strong> đọc tin nhắn, ghi phím hay chụp màn hình.
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-4">
+    <div class="card card-cream">
+      <div class="muted">Hôm nay đã dùng</div>
+      <div class="kpi-value" id="cv-today">--</div>
+    </div>
+    <div class="card card-green">
+      <div class="muted">Chuỗi ngày đạt mục tiêu</div>
+      <div class="kpi-value" id="cv-streak">--</div>
+    </div>
+    <div class="card card-blue">
+      <div class="muted">Tổng thời gian kỳ này</div>
+      <div class="kpi-value" id="cv-total">--</div>
+    </div>
+    <div class="card card-rose">
+      <div class="muted">Lần trang/app tạm chặn</div>
+      <div class="kpi-value" id="cv-blocked">--</div>
+    </div>
+  </div>
+
+  <div class="card stack">
+    <h3>Biểu đồ sử dụng của em</h3>
+    <div id="cv-chart-wrap"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card stack">
+      <h3>Ứng dụng em mở nhiều nhất</h3>
+      <div id="cv-top-apps" class="stack"></div>
+    </div>
+    <div class="card stack">
+      <h3>Trang web chính em đã truy cập</h3>
+      <div id="cv-top-domains" class="stack"></div>
+    </div>
+  </div>
+
+  <div class="card stack">
+    <h3>Nhật ký thay đổi luật của ba mẹ (NT5)</h3>
+    <div class="muted">Mỗi lần ba mẹ chỉnh thời gian hoặc danh sách trang web đều hiện rõ tại đây.</div>
+    <div id="cv-audit-list" class="stack"></div>
+  </div>
+</main>
+
+<script src="/static/js/child_view.js"></script>
+{% endblock %}

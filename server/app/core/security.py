@@ -97,7 +97,12 @@ class LoginResult:
 
 
 def authenticate_parent(
-    session: Session, email: str, password: str, now: datetime | None = None
+    session: Session,
+    email: str,
+    password: str,
+    now: datetime | None = None,
+    *,
+    reset_on_success: bool = True,
 ) -> LoginResult:
     """Check credentials and update lockout state. The caller commits the session."""
     now = now or utcnow()
@@ -116,7 +121,8 @@ def authenticate_parent(
             return LoginResult(LoginStatus.LOCKED, locked_until=parent.locked_until)
         return LoginResult(LoginStatus.INVALID)
 
-    register_success(parent)
+    if reset_on_success:
+        register_success(parent)
     if new_hash is not None:
         parent.password_hash = new_hash
     return LoginResult(LoginStatus.OK, parent=parent)

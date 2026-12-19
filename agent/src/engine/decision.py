@@ -252,16 +252,23 @@ def evaluate(
         return True
 
     # 3. Machine limit: the sooner of schedule and daily quota.
+    # When the foreground app belongs to an `exempt_from_daily` group (e.g. study), the
+    # schedule (bedtime/curfew) still locks the computer, while daily quota exhaustion does
+    # not interrupt study apps.
     rules = sch.normalize(body.get("schedule"))
     until_closed = sch.seconds_until_closed(rules, local)
-    candidates: list[tuple[float, Reason]] = [
-        (daily.remaining_sec, _daily_reason(daily, set_by, tomorrow))
-    ]
+    in_exempt_group = q.is_exempt_from_daily(body, foreground_group)
+    candidates: list[tuple[float, Reason]] = []
+    if not in_exempt_group:
+        candidates.append((daily.remaining_sec, _daily_reason(daily, set_by, tomorrow)))
     if until_closed is not None:
         closes_at = local_datetime(now + until_closed, tz)
         candidates.append((until_closed, _schedule_reason(rules, closes_at, set_by)))
-    remaining, reason = min(candidates, key=lambda c: c[0])
-    lock = limit(MACHINE, remaining, reason, show_warnings=True)
+    if candidates:
+        remaining, reason = min(candidates, key=lambda c: c[0])
+        lock = limit(MACHINE, remaining, reason, show_warnings=True)
+    else:
+        remaining, reason, lock = None, None, False
 
     # 4. App group budgets (sub-limits, D-017).
     blocked: dict[str, Reason] = {}

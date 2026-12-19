@@ -90,6 +90,10 @@ class AppGroup(_Strict):
     id: str = Field(pattern=_GROUP_ID_RE)
     # Sub-limit inside the daily quota (D-017); None = no extra limit for the group.
     budget_min: Minutes | None = None
+    # Optional (F1 Nên có): when True (default for "study"), usage runs on an independent
+    # counter and does not subtract from the daily general/entertainment quota; schedule &
+    # rest reminders still apply.
+    exempt_from_daily: bool = False
     match: list[AppMatch] = Field(default_factory=list, max_length=200)
 
 

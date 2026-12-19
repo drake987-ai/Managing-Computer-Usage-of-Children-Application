@@ -26,6 +26,7 @@ from app.core.security import (
     hash_password,
 )
 from app.core.signing import signing_key_from_settings
+from app.core.websession import create_web_session, set_session_cookie
 from app.db import scoping
 from app.db.models import Child, ChildRequest, Device, Parent, Policy
 from app.services.audit import AuditEntry, parent_entries, record_audit
@@ -38,6 +39,7 @@ from app.services.policy import (
     latest_policy,
     policy_body,
 )
+from app.services.reports import ChildReportOut, build_child_report, export_child_report_csv
 from app.services.requests import RequestError, answer_request
 from app.services.retention import purge_child_data
 
@@ -693,3 +695,68 @@ def list_audit(
     return Page[AuditEntry](
         items=parent_entries(db, rows), page=page, page_size=page_size, total=total
     )
+
+
+# --- reports & child-view switch (F3-2, F3-6, NT5) -----------------------------------
+
+
+@router.get("/children/{child_id}/report")
+def get_child_report(
+    child_id: int,
+    p: ParentPrincipal,
+    db: DbSession,
+    days: Annotated[int, Query(ge=1, le=90)] = 7,
+) -> ChildReportOut:
+    """F3-2: aggregated daily/weekly usage, top 10 apps & domains, and block counts."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    return build_child_report(db, child.id, days=days)
+
+
+@router.get("/children/{child_id}/report.csv")
+def download_child_report_csv(
+    child_id: int,
+    p: ParentPrincipal,
+    db: DbSession,
+    cipher: Cipher,
+    days: Annotated[int, Query(ge=1, le=90)] = 7,
+) -> Response:
+    """F3-6: export weekly/monthly report as UTF-8 BOM CSV."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    nickname = cipher.decrypt(child.nickname_enc, NICKNAME)
+    csv_body = export_child_report_csv(db, child.id, nickname, days=days)
+    return Response(
+        content=csv_body.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="openguard-report-{child.id}-{days}d.csv"'
+        },
+    )
+
+
+@router.post("/children/{child_id}/child-view-session")
+def open_child_view_session(
+    child_id: int,
+    response: Response,
+    request: Request,
+    p: ParentPrincipal,
+    db: DbSession,
+) -> dict[str, str]:
+    """Switch browser session into read-only ``child_view`` mode for one child (NT5, F5-6)."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    raw_id, row = create_web_session(db, "child_view", child_id=child.id)
+    record_audit(
+        db,
+        actor_type="parent",
+        actor_id=p.parent_id,
+        ip=client_ip(request),
+        action="child_view.open",
+        target_type="child",
+        target_id=child.id,
+        child_id=child.id,
+    )
+    db.commit()
+    set_session_cookie(response, raw_id)
+    return {"role": row.role, "csrf_token": row.csrf_token, "redirect": "/child-view"}

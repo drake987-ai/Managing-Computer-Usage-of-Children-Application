@@ -34,12 +34,13 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Mapping
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from engine.quota import DAILY_BUCKET, match_group
+from engine.quota import DAILY_BUCKET, is_exempt_from_daily, match_group
 from engine.schedule import normalize, slot_of
 from engine.timekeeper import local_datetime
 from storage.store import new_event
@@ -58,6 +59,26 @@ MAX_APP_NAME = 128
 REQUEST_KINDS = ("more_time", "wrong_block")
 REASON_CODES = ("homework", "almost_done", "wrong_block", "other")  # D-007, = server
 OFFLINE_AFTER_SEC = 5 * 60
+ACTIVE_IDLE_LIMIT_SEC = 5 * 60
+MAX_TRACKED_SUBJECTS = 64
+EMERGENCY_ALLOWLIST_PATH = (
+    Path(__file__).resolve().parents[1] / "dns_proxy" / "data" / "emergency_allowlist.txt"
+)
+
+
+def load_emergency_domains(path: Path = EMERGENCY_ALLOWLIST_PATH) -> list[str]:
+    """Load NT6 always-allowed emergency/school domains from the bundled allowlist."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    domains: list[str] = []
+    for raw in lines:
+        cleaned = raw.split("#", 1)[0].strip().lower().rstrip(".")
+        if cleaned and cleaned not in domains:
+            domains.append(cleaned)
+    return domains
+
 
 NOTICE_KINDS = {
     "LockNotice": "lock",
@@ -119,6 +140,10 @@ class TrayLink:
         self._beat: TrayBeat | None = None
         self._blocked: deque[str] = deque(maxlen=RECENT_KEEP)
         self._requests: deque[dict[str, Any]] = deque(maxlen=RECENT_KEEP)
+        self._app_seconds: dict[str, float] = {}
+        self._domain_hits: dict[str, int] = {}
+        self._activity_day: str = date.today().isoformat()
+        self._audit_events: deque[dict[str, Any]] = deque(maxlen=RECENT_KEEP)
 
     # --- notices (runtime → tray) ---------------------------------------------------------
     def push(self, notice: Any) -> None:
@@ -135,8 +160,23 @@ class TrayLink:
                 if subject in self._blocked:
                     self._blocked.remove(subject)
                 self._blocked.appendleft(subject)
-            if data["kind"] == "command" and data.get("type") == "request_answered":
-                self._answer(data.get("args") or {})
+                if data["kind"] == "domain_block":
+                    self._bump_domain_unlocked(subject)
+            if data["kind"] == "command":
+                ctype = str(data.get("type") or "")
+                args = data.get("args") or {}
+                if ctype == "request_answered":
+                    self._answer(args)
+                self._audit_events.appendleft(
+                    {
+                        "ts": datetime.now().strftime("%d/%m %H:%M"),
+                        "actor_name": str(args.get("set_by") or "Bố mẹ"),
+                        "action": ctype,
+                        "summary": self._command_summary(ctype, args),
+                        "old_value": "",
+                        "new_value": str(args.get("status") or args.get("minutes") or ""),
+                    }
+                )
 
     def notices_after(self, seq: int) -> tuple[list[dict[str, Any]], int]:
         with self._lock:
@@ -152,12 +192,71 @@ class TrayLink:
         """D-024 cross-check: idle can only grow as fast as time passes (a tray reporting a sudden
         long idle to stop the counter gets the elapsed time, not its claim)."""
         now = self._mono()
+        today = date.today().isoformat()
         with self._lock:
+            if today != self._activity_day:
+                self._activity_day = today
+                self._app_seconds.clear()
+                self._domain_hits.clear()
             prev = self._beat
             ceiling = IDLE_SLACK_SEC
             if prev is not None and now - prev.at <= self.fresh_sec:
-                ceiling = prev.idle_sec + (now - prev.at) + IDLE_SLACK_SEC
+                elapsed = max(0.0, now - prev.at)
+                ceiling = prev.idle_sec + elapsed + IDLE_SLACK_SEC
+                if (
+                    prev.foreground
+                    and prev.idle_sec <= ACTIVE_IDLE_LIMIT_SEC
+                    and (
+                        prev.foreground in self._app_seconds
+                        or len(self._app_seconds) < MAX_TRACKED_SUBJECTS
+                    )
+                ):
+                    self._app_seconds[prev.foreground] = (
+                        self._app_seconds.get(prev.foreground, 0.0) + elapsed
+                    )
             self._beat = TrayBeat(now, min(max(0.0, idle_sec), ceiling), foreground)
+
+    def _bump_domain_unlocked(self, domain: str) -> None:
+        today = date.today().isoformat()
+        if today != self._activity_day:
+            self._activity_day = today
+            self._app_seconds.clear()
+            self._domain_hits.clear()
+        clean = domain.strip().lower().rstrip(".")
+        if clean and (clean in self._domain_hits or len(self._domain_hits) < MAX_TRACKED_SUBJECTS):
+            self._domain_hits[clean] = self._domain_hits.get(clean, 0) + 1
+
+    def record_domain(self, domain: str) -> None:
+        """Record a second-level domain hit for today's NT5 summary (in-memory only)."""
+        with self._lock:
+            self._bump_domain_unlocked(domain)
+
+    @staticmethod
+    def _command_summary(ctype: str, args: Mapping[str, Any]) -> str:
+        if ctype == "request_answered":
+            st = "đồng ý" if args.get("status") == "approved" else "từ chối"
+            mins = args.get("minutes")
+            return f"Phản hồi yêu cầu ({st}{f' +{mins} phút' if mins else ''})"
+        if ctype == "add_minutes":
+            return f"Cộng thêm {args.get('minutes', 0)} phút sử dụng"
+        if ctype == "lock_now":
+            return "Khóa máy ngay"
+        if ctype == "unlock":
+            return "Mở khóa máy"
+        return f"Lệnh từ bố mẹ: {ctype}"
+
+    def app_seconds_snapshot(self) -> dict[str, float]:
+        with self._lock:
+            return dict(self._app_seconds)
+
+    def domain_hits_snapshot(self) -> dict[str, int]:
+        with self._lock:
+            return dict(self._domain_hits)
+
+    @property
+    def audit_events(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(e) for e in self._audit_events]
 
     def _fresh(self) -> TrayBeat | None:
         beat = self._beat
@@ -281,13 +380,14 @@ class IpcViews:
             if not isinstance(g, Mapping) or not isinstance(g.get("id"), str):
                 continue
             budget = g.get("budget_min")
-            groups.append(
-                {
-                    "id": g["id"],
-                    "used_sec": usage.get(g["id"], 0.0),
-                    "budget_min": budget if isinstance(budget, int) else None,
-                }
-            )
+            entry: dict[str, Any] = {
+                "id": g["id"],
+                "used_sec": usage.get(g["id"], 0.0),
+                "budget_min": budget if isinstance(budget, int) else None,
+            }
+            if is_exempt_from_daily(body, g["id"]):
+                entry["exempt_from_daily"] = True
+            groups.append(entry)
         st = rt.store.agent_state()
         return {
             "day": day,
@@ -299,7 +399,102 @@ class IpcViews:
             "slot": slot,
             "requests": self.link.requests,
             "recent_blocked": self.link.recent_blocked,
+            "history": self._build_history(body, day),
+            "top_apps": self._build_top_apps(body),
+            "top_domains": self._build_top_domains(),
+            "audit_logs": self._build_audit_logs(),
+            "emergency_domains": load_emergency_domains(),
         }
+
+    def _build_history(self, body: Mapping[str, Any], today_day: str) -> list[dict[str, Any]]:
+        raw_hist = self.runtime.store.usage_history(30)
+        if today_day not in raw_hist:
+            today_usage = self.runtime.store.usage(today_day)
+            if today_usage:
+                raw_hist[today_day] = today_usage
+        quota = body.get("quota") if isinstance(body.get("quota"), Mapping) else {}
+        wd_min = int(quota.get("weekday_min") or 90)
+        we_min = int(quota.get("weekend_min") or 120)
+        out: list[dict[str, Any]] = []
+        for day_key in sorted(raw_hist):
+            buckets = raw_hist[day_key]
+            try:
+                d_obj = date.fromisoformat(day_key)
+                q_min = we_min if d_obj.weekday() >= 5 else wd_min
+            except ValueError:
+                q_min = wd_min
+            daily_sec = float(buckets.get(DAILY_BUCKET, 0.0))
+            study_sec = float(buckets.get("study", 0.0))
+            games_sec = float(buckets.get("games", 0.0))
+            # When study is exempt, daily_sec already excludes study; otherwise subtract study.
+            if is_exempt_from_daily(body, "study"):
+                other_sec = max(0.0, daily_sec - games_sec)
+            else:
+                other_sec = max(0.0, daily_sec - study_sec - games_sec)
+            out.append(
+                {
+                    "day": day_key,
+                    "study_min": round(study_sec / 60),
+                    "entertainment_min": round(games_sec / 60),
+                    "other_min": round(other_sec / 60),
+                    "quota_min": q_min,
+                }
+            )
+        return out
+
+    def _build_top_apps(self, body: Mapping[str, Any]) -> list[dict[str, Any]]:
+        totals = self.link.app_seconds_snapshot()
+        for ev in self.runtime.store.pending_events(200):
+            if ev.get("type") == "app_stop":
+                subj = str(ev.get("subject") or "").lower()
+                dur = float(ev.get("duration_sec") or 0)
+                if subj and dur > 0:
+                    totals[subj] = max(totals.get(subj, 0.0), dur)
+        ranked = sorted(totals.items(), key=lambda kv: kv[1], reverse=True)[:8]
+        out: list[dict[str, Any]] = []
+        for name, sec in ranked:
+            grp = match_group(body, name, None)
+            cat = "Học tập" if grp == "study" else ("Trò chơi" if grp == "games" else "Ứng dụng")
+            out.append({"name": name, "minutes": max(1, round(sec / 60)), "category": cat})
+        return out
+
+    def _build_top_domains(self) -> list[dict[str, Any]]:
+        hits = self.link.domain_hits_snapshot()
+        for ev in self.runtime.store.pending_events(200):
+            if ev.get("type") in ("domain_query", "blocked_domain"):
+                subj = str(ev.get("subject") or "").lower()
+                if subj:
+                    hits[subj] = hits.get(subj, 0) + 1
+        ranked = sorted(hits.items(), key=lambda kv: kv[1], reverse=True)[:8]
+        return [
+            {"name": dom, "minutes": count, "category": "Lượt truy cập"} for dom, count in ranked
+        ]
+
+    def _build_audit_logs(self) -> list[dict[str, Any]]:
+        logs: list[dict[str, Any]] = list(self.link.audit_events)
+        for cached in self.runtime.store.cached_policies():
+            try:
+                doc = cached.document()
+            except ValueError:
+                continue
+            actor = str(doc.get("set_by") or "Bố mẹ")
+            body = doc.get("body") if isinstance(doc.get("body"), Mapping) else {}
+            quota = body.get("quota") if isinstance(body.get("quota"), Mapping) else {}
+            wd, we = quota.get("weekday_min"), quota.get("weekend_min")
+            ts_str = datetime.fromtimestamp(cached.received_at).strftime("%d/%m %H:%M")
+            logs.append(
+                {
+                    "ts": ts_str,
+                    "actor_name": actor,
+                    "action": "policy_update",
+                    "summary": f"Cập nhật chính sách v{cached.version}",
+                    "old_value": f"v{cached.version - 1}" if cached.version > 1 else "Mặc định",
+                    "new_value": f"T2–T6: {wd}p · T7–CN: {we}p"
+                    if wd is not None
+                    else f"v{cached.version}",
+                }
+            )
+        return logs[:10]
 
     def foreground_group(self) -> str | None:
         """The app group of the window in use (F1-6), by file name, from the tray's heartbeat."""

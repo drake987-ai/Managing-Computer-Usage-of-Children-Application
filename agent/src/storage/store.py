@@ -376,6 +376,27 @@ class AgentStore:
             ).fetchall()
         return dict(rows)
 
+    def usage_history(self, days: int = 30) -> dict[str, dict[str, float]]:
+        """Return up to ``days`` most recent day_keys (chronological) → ``{bucket: used_sec}``."""
+        days = max(1, min(int(days), 90))
+        with self._lock:
+            day_rows = self._conn.execute(
+                "SELECT DISTINCT day_key FROM counters ORDER BY day_key DESC LIMIT ?",
+                (days,),
+            ).fetchall()
+            if not day_rows:
+                return {}
+            keys = sorted(r[0] for r in day_rows)
+            marks = ",".join("?" * len(keys))
+            rows = self._conn.execute(
+                f"SELECT day_key, bucket, used_sec FROM counters WHERE day_key IN ({marks})",  # noqa: S608
+                keys,
+            ).fetchall()
+        history: dict[str, dict[str, float]] = {k: {} for k in keys}
+        for day_key, bucket, used_sec in rows:
+            history[day_key][bucket] = float(used_sec)
+        return history
+
     def prune_counters(self, keep_from_day_key: str) -> int:
         """Delete counters of days before `keep_from_day_key` (only today's is needed)."""
         _check_day_key(keep_from_day_key)

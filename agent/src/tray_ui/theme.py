@@ -1,89 +1,138 @@
-"""Borderless flat theme, palette, and asset paths for OpenGuard Kids Tray UI."""
+"""Borderless flat theme, Light QPalette lock, and asset paths for OpenGuard Kids Tray UI."""
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from PySide6.QtGui import QPalette
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 MASCOT_BASE_PATH = ASSETS_DIR / "mascot_base.png"
 TRAY_ICON_PATH = ASSETS_DIR / "tray_icon.png"
 TRAY_ICO_PATH = ASSETS_DIR / "tray_icon.ico"
 
-# Warm, kid-friendly lineless palette inspired by our calico cat mascot
+# High-contrast warm, kid-friendly lineless palette (WCAG AA compliant on light surfaces)
 PALETTE = {
-    "bg_canvas": "#F6F7F4",
+    "bg_canvas": "#F4F6F2",
     "bg_sidebar": "#FFFFFF",
     "bg_card": "#FFFFFF",
-    "bg_soft_cream": "#FFF4E6",
-    "bg_soft_green": "#ECFDF3",
-    "bg_soft_blue": "#EFF6FF",
-    "bg_soft_amber": "#FEF3C7",
-    "bg_soft_rose": "#FFF1F2",
-    "text_primary": "#1E293B",
-    "text_secondary": "#64748B",
-    "text_muted": "#94A3B8",
-    "accent_orange": "#F97316",
-    "accent_orange_hover": "#EA580C",
-    "accent_green": "#16A34A",
-    "accent_green_soft": "#22C55E",
-    "accent_blue": "#2563EB",
-    "accent_amber": "#D97706",
-    "accent_rose": "#E11D48",
-    "pill_neutral": "#EEF2F6",
-    "charcoal": "#334155",
+    "bg_soft_cream": "#FFF3E0",
+    "bg_soft_green": "#E8F9EE",
+    "bg_soft_blue": "#EBF3FF",
+    "bg_soft_amber": "#FEF0C7",
+    "bg_soft_rose": "#FFE9EC",
+    "text_primary": "#0F172A",
+    "text_secondary": "#334155",
+    "text_muted": "#475569",
+    "accent_orange": "#EA580C",
+    "accent_orange_hover": "#C2410C",
+    "accent_green": "#15803D",
+    "accent_green_soft": "#16A34A",
+    "accent_blue": "#1D4ED8",
+    "accent_amber": "#B45309",
+    "accent_rose": "#BE123C",
+    "pill_neutral": "#E8EDF3",
+    "charcoal": "#1E293B",
 }
 
 
+def build_light_palette() -> QPalette:
+    """Force an explicit light QPalette so Windows Dark Mode cannot invert label/menu text."""
+    from PySide6.QtGui import QColor, QPalette
+
+    p = PALETTE
+    pal = QPalette()
+    bg = QColor(p["bg_canvas"])
+    card = QColor(p["bg_card"])
+    text = QColor(p["text_primary"])
+    muted = QColor(p["text_muted"])
+    pill = QColor(p["pill_neutral"])
+    accent = QColor(p["accent_orange"])
+
+    pal.setColor(QPalette.ColorRole.Window, bg)
+    pal.setColor(QPalette.ColorRole.WindowText, text)
+    pal.setColor(QPalette.ColorRole.Base, card)
+    pal.setColor(QPalette.ColorRole.AlternateBase, pill)
+    pal.setColor(QPalette.ColorRole.Text, text)
+    pal.setColor(QPalette.ColorRole.Button, pill)
+    pal.setColor(QPalette.ColorRole.ButtonText, text)
+    pal.setColor(QPalette.ColorRole.BrightText, QColor("#FFFFFF"))
+    pal.setColor(QPalette.ColorRole.Highlight, accent)
+    pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#FFFFFF"))
+    pal.setColor(QPalette.ColorRole.ToolTipBase, QColor(p["charcoal"]))
+    pal.setColor(QPalette.ColorRole.ToolTipText, QColor("#FFFFFF"))
+    pal.setColor(QPalette.ColorRole.PlaceholderText, muted)
+    return pal
+
+
 def build_app_stylesheet() -> str:
-    """Return global borderless QSS stylesheet (no harsh outlines anywhere)."""
+    """Return global borderless QSS stylesheet with explicit light-mode foregrounds."""
     p = PALETTE
     return f"""
-    QMainWindow, QDialog, QWidget#RootCanvas {{
+    QMainWindow, QDialog, QWidget#RootCanvas, QWidget#ScrollHolder {{
         background-color: {p["bg_canvas"]};
         color: {p["text_primary"]};
         font-family: "Segoe UI", "Inter", sans-serif;
         font-size: 13px;
     }}
 
+    QLabel, QCheckBox, QRadioButton {{
+        color: {p["text_primary"]};
+        background-color: transparent;
+    }}
+
     QWidget#Sidebar {{
         background-color: {p["bg_sidebar"]};
+        color: {p["text_primary"]};
         border: none;
     }}
 
     QFrame.FlatCard {{
         background-color: {p["bg_card"]};
+        color: {p["text_primary"]};
         border: none;
         border-radius: 18px;
     }}
 
     QFrame.SoftCreamCard {{
         background-color: {p["bg_soft_cream"]};
+        color: {p["text_primary"]};
         border: none;
         border-radius: 18px;
     }}
 
     QFrame.SoftGreenCard {{
         background-color: {p["bg_soft_green"]};
+        color: {p["text_primary"]};
         border: none;
         border-radius: 18px;
     }}
 
     QFrame.SoftBlueCard {{
         background-color: {p["bg_soft_blue"]};
+        color: {p["text_primary"]};
         border: none;
         border-radius: 18px;
     }}
 
     QFrame.SoftAmberCard {{
         background-color: {p["bg_soft_amber"]};
+        color: {p["text_primary"]};
         border: none;
         border-radius: 18px;
     }}
 
     QFrame.SoftRoseCard {{
         background-color: {p["bg_soft_rose"]};
+        color: {p["text_primary"]};
         border: none;
         border-radius: 18px;
+    }}
+
+    QPushButton {{
+        color: {p["text_primary"]};
     }}
 
     QPushButton.NavButton {{
@@ -95,6 +144,12 @@ def build_app_stylesheet() -> str:
         text-align: left;
         font-size: 13px;
         font-weight: 600;
+    }}
+
+    QPushButton.NavButton[compact="true"] {{
+        text-align: center;
+        padding: 10px 4px;
+        font-size: 15px;
     }}
 
     QPushButton.NavButton:hover {{
@@ -133,7 +188,7 @@ def build_app_stylesheet() -> str:
     }}
 
     QPushButton.SecondaryBtn:hover {{
-        background-color: #E2E8F0;
+        background-color: #DCE3EC;
     }}
 
     QPushButton.GreenBtn {{
@@ -146,7 +201,14 @@ def build_app_stylesheet() -> str:
     }}
 
     QPushButton.GreenBtn:hover {{
-        background-color: #15803D;
+        background-color: #166534;
+    }}
+
+    QPushButton.GreenBtn:disabled,
+    QPushButton.PrimaryBtn:disabled,
+    QPushButton.SecondaryBtn:disabled {{
+        background-color: #CBD5E1;
+        color: #475569;
     }}
 
     QPushButton.DangerSoftBtn {{
@@ -159,7 +221,7 @@ def build_app_stylesheet() -> str:
     }}
 
     QPushButton.DangerSoftBtn:hover {{
-        background-color: #FFE4E6;
+        background-color: #FECDD3;
     }}
 
     QPushButton.ChipBtn {{
@@ -186,12 +248,74 @@ def build_app_stylesheet() -> str:
     }}
 
     QLineEdit:focus, QTextEdit:focus, QComboBox:focus {{
-        background-color: #E8EEF5;
+        background-color: #DCE5F0;
+        color: {p["text_primary"]};
     }}
 
-    QScrollArea {{
+    QComboBox::drop-down {{
         border: none;
+        width: 26px;
         background: transparent;
+    }}
+
+    QComboBox QAbstractItemView {{
+        background-color: {p["bg_card"]};
+        color: {p["text_primary"]};
+        selection-background-color: {p["bg_soft_cream"]};
+        selection-color: {p["accent_orange_hover"]};
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 4px;
+        outline: 0;
+    }}
+
+    QMenu {{
+        background-color: {p["bg_card"]};
+        color: {p["text_primary"]};
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 6px;
+    }}
+
+    QMenu::item {{
+        padding: 7px 16px;
+        border-radius: 6px;
+        color: {p["text_primary"]};
+    }}
+
+    QMenu::item:selected {{
+        background-color: {p["bg_soft_cream"]};
+        color: {p["accent_orange_hover"]};
+    }}
+
+    QMenu::item:disabled {{
+        color: {p["text_muted"]};
+    }}
+
+    QMenu::separator {{
+        height: 1px;
+        background: #E2E8F0;
+        margin: 4px 8px;
+    }}
+
+    QToolTip {{
+        background-color: {p["charcoal"]};
+        color: #FFFFFF;
+        border: none;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+    }}
+
+    QMessageBox {{
+        background-color: {p["bg_card"]};
+        color: {p["text_primary"]};
+    }}
+
+    QScrollArea, QScrollArea > QWidget > QWidget {{
+        border: none;
+        background-color: {p["bg_canvas"]};
+        color: {p["text_primary"]};
     }}
 
     QScrollBar:vertical {{
@@ -201,7 +325,7 @@ def build_app_stylesheet() -> str:
     }}
 
     QScrollBar::handle:vertical {{
-        background: #CBD5E1;
+        background: #94A3B8;
         border-radius: 4px;
         min-height: 24px;
     }}

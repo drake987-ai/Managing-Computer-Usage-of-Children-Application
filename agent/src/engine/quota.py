@@ -89,3 +89,20 @@ def match_group(body: Mapping[str, Any], name: str | None, sha256: str | None) -
             if any(m.get("name") == name for m in group.get("match") or []):
                 return group["id"]
     return None
+
+
+def exempt_groups(body: Mapping[str, Any]) -> frozenset[str]:
+    """Group ids marked ``exempt_from_daily: true`` (independent counter, e.g. study)."""
+    out: set[str] = set()
+    for group in body.get("app_groups") or []:
+        if not isinstance(group, Mapping):
+            continue
+        gid = group.get("id")
+        if isinstance(gid, str) and gid != DAILY_BUCKET and group.get("exempt_from_daily") is True:
+            out.add(gid)
+    return frozenset(out)
+
+
+def is_exempt_from_daily(body: Mapping[str, Any], group_id: str | None) -> bool:
+    """True when ``group_id`` runs on an independent counter exempt from the daily quota."""
+    return bool(group_id and group_id in exempt_groups(body))

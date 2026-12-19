@@ -120,11 +120,13 @@ class HomePage(QWidget):
         self._groups_lay.setSpacing(12)
         g_title = QLabel("Ngân sách theo nhóm ứng dụng")
         g_title.setStyleSheet("font-size: 15px; font-weight: 800;")
-        g_sub = QLabel("Mọi nhóm đều tính vào thời gian dùng máy trong ngày.")
-        g_sub.setWordWrap(True)
-        g_sub.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
+        self._groups_sub = QLabel(
+            "Nhóm miễn trừ (Học tập) chạy bộ đếm độc lập — vẫn nhắc nghỉ mắt & giải lao định kỳ."
+        )
+        self._groups_sub.setWordWrap(True)
+        self._groups_sub.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
         self._groups_lay.addWidget(g_title)
-        self._groups_lay.addWidget(g_sub)
+        self._groups_lay.addWidget(self._groups_sub)
         self._groups_body = QVBoxLayout()
         self._groups_body.setSpacing(10)
         self._groups_lay.addLayout(self._groups_body)
@@ -264,11 +266,16 @@ class HomePage(QWidget):
             top_r = QHBoxLayout()
             name_lbl = QLabel(grp.label)
             name_lbl.setStyleSheet("font-weight: 700;")
-            val_text = (
-                f"{grp.used_min} phút · Không giới hạn riêng"
-                if grp.budget_min is None
-                else f"{grp.used_min} / {grp.budget_min} phút"
-            )
+            if grp.exempt_from_daily:
+                val_text = (
+                    f"{grp.used_min} phút · Độc lập (không trừ giờ ngày)"
+                    if grp.budget_min is None
+                    else f"{grp.used_min} / {grp.budget_min} phút · Độc lập"
+                )
+            elif grp.budget_min is None:
+                val_text = f"{grp.used_min} phút · Không giới hạn riêng"
+            else:
+                val_text = f"{grp.used_min} / {grp.budget_min} phút"
             val_lbl = QLabel(val_text)
             val_lbl.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
             top_r.addWidget(name_lbl)
@@ -295,12 +302,22 @@ class HomePage(QWidget):
             self._groups_body.addWidget(row_w)
 
     def _update_eye_and_sync(self, snap: AgentSnapshot) -> None:
-        if snap.eye_rest_due:
+        if snap.study_break_due:
+            self._eye_lbl.setText(
+                f"Em đã học tập {snap.study_session_min} phút rồi! "
+                "Hãy đứng dậy vươn vai, uống nước và nghỉ mắt 5 phút nhé."
+            )
+        elif snap.eye_rest_due:
             self._eye_lbl.setText("Đến giờ nghỉ mắt 20-20-20 rồi! Hãy nhìn xa 6m trong 20 giây.")
         else:
+            study_note = (
+                f" · Học tập hôm nay: {snap.study_session_min} phút"
+                if snap.study_session_min > 0
+                else ""
+            )
             self._eye_lbl.setText(
                 "Nghỉ mắt 20-20-20 tiếp theo sau: "
-                f"{format_duration_mmss(snap.eye_rest_remaining_sec)}"
+                f"{format_duration_mmss(snap.eye_rest_remaining_sec)}{study_note}"
             )
 
         if snap.offline_mode:
