@@ -10,10 +10,12 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentPrincipal, CurrentWebSession, DbSession, ParentPrincipal
 from app.core.crypto import TOTP_FIELD, FieldCipher
-from app.core.ratelimit import client_ip, login_limiter, rate_limit
+from app.core.ratelimit import client_ip, login_limiter, rate_limit, sensitive_limiter
 from app.core.security import (
     LoginStatus,
+    PasswordPolicyError,
     authenticate_parent,
+    hash_password,
     is_locked,
     register_failure,
     register_success,
@@ -29,6 +31,8 @@ from app.core.totp import (
 from app.core.websession import (
     clear_session_cookie,
     create_web_session,
+    prune_expired_sessions,
+    revoke_all_for_parent,
     revoke_web_session,
     set_session_cookie,
 )
@@ -96,6 +100,7 @@ def login(
             )
 
     register_success(parent)
+    prune_expired_sessions(db, parent_id=parent.id)
     # A fresh id on every login (no session fixation).
     raw_id, row = create_web_session(db, "parent", parent_id=parent.id)
     db.commit()
@@ -132,6 +137,56 @@ def logout(response: Response, db: DbSession, ws: CurrentWebSession) -> Response
     return response
 
 
+class PasswordChangeBody(BaseModel):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=1, max_length=1024)
+
+
+@router.post("/password", dependencies=[Depends(rate_limit(sensitive_limiter))])
+def change_password(
+    request: Request,
+    response: Response,
+    body: PasswordChangeBody,
+    db: DbSession,
+    principal: ParentPrincipal,
+) -> dict[str, Any]:
+    """Change parent password, revoke all old sessions, and issue one fresh session."""
+    assert principal.parent_id is not None
+    parent = db.get(Parent, principal.parent_id)
+    if parent is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Vui lòng đăng nhập.")
+    ok, _ = verify_password(body.current_password, parent.password_hash)
+    if not ok:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Mật khẩu hiện tại không đúng.")
+    if body.new_password == body.current_password:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Mật khẩu mới phải khác mật khẩu hiện tại.",
+        )
+    try:
+        parent.password_hash = hash_password(body.new_password)
+    except PasswordPolicyError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+
+    # Revoke every existing session on other devices/browsers, then issue a fresh one here.
+    revoke_all_for_parent(db, parent.id)
+    prune_expired_sessions(db, parent_id=parent.id)
+    raw_id, row = create_web_session(db, "parent", parent_id=parent.id)
+    record_audit(
+        db,
+        actor_type="parent",
+        actor_id=parent.id,
+        ip=client_ip(request),
+        action="auth.password_change",
+        target_type="parent",
+        target_id=parent.id,
+        new={"sessions_revoked": True},
+    )
+    db.commit()
+    set_session_cookie(response, raw_id)
+    return {"ok": True, "csrf_token": row.csrf_token}
+
+
 class TotpEnableBody(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
     secret: str = Field(min_length=16, max_length=128)
@@ -160,7 +215,7 @@ def totp_setup(db: DbSession, principal: ParentPrincipal) -> dict[str, Any]:
     }
 
 
-@router.post("/totp/enable")
+@router.post("/totp/enable", dependencies=[Depends(rate_limit(sensitive_limiter))])
 def totp_enable(
     request: Request,
     body: TotpEnableBody,
@@ -204,7 +259,7 @@ def totp_enable(
     return {"totp_enabled": True}
 
 
-@router.post("/totp/disable")
+@router.post("/totp/disable", dependencies=[Depends(rate_limit(sensitive_limiter))])
 def totp_disable(
     request: Request,
     body: TotpDisableBody,

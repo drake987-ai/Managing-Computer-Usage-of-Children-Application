@@ -17,6 +17,8 @@ from fastapi import HTTPException, Request, status
 
 LOGIN_LIMIT = 10
 LOGIN_WINDOW_SECONDS = 60.0
+SENSITIVE_LIMIT = 10
+SENSITIVE_WINDOW_SECONDS = 60.0
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,7 @@ def client_ip(request: Request) -> str:
 
 
 login_limiter = RateLimiter(LOGIN_LIMIT, LOGIN_WINDOW_SECONDS)
+sensitive_limiter = RateLimiter(SENSITIVE_LIMIT, SENSITIVE_WINDOW_SECONDS)
 
 
 def rate_limit(limiter: RateLimiter) -> Callable[[Request], None]:

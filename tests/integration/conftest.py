@@ -17,7 +17,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.ratelimit import login_limiter
+from app.core.ratelimit import login_limiter, sensitive_limiter
 from app.core.security import hash_password
 from app.db.base import Base
 from app.db.models import Parent
@@ -72,9 +72,11 @@ def make_parent(db: Session) -> Callable[[str], Parent]:
 def client(api_settings: Settings, api_engine: Engine) -> Iterator[TestClient]:
     """HTTPS base URL: session cookies are Secure and would not be sent over http."""
     login_limiter.reset()
+    sensitive_limiter.reset()
     with TestClient(create_app(api_settings), base_url="https://testserver") as c:
         yield c
     login_limiter.reset()
+    sensitive_limiter.reset()
 
 
 def login(client: TestClient, email: str, password: str = PARENT_PASSWORD) -> str:

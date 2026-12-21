@@ -18,7 +18,7 @@ from app.api.deps import DbSession, ParentPrincipal
 from app.api.pagination import Page, PageNo, PageSize, paginate
 from app.core.crypto import NICKNAME, FieldCipher
 from app.core.policy_schema import PolicyBody
-from app.core.ratelimit import client_ip
+from app.core.ratelimit import client_ip, rate_limit, sensitive_limiter
 from app.core.security import (
     LoginStatus,
     PasswordPolicyError,
@@ -581,7 +581,10 @@ class PurgeOut(BaseModel):
     command_ids: list[int]
 
 
-@router.post("/children/{child_id}/purge")
+@router.post(
+    "/children/{child_id}/purge",
+    dependencies=[Depends(rate_limit(sensitive_limiter))],
+)
 def purge_child(
     child_id: int, body: PurgeIn, request: Request, p: ParentPrincipal, db: DbSession
 ) -> PurgeOut:

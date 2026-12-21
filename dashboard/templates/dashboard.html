@@ -427,6 +427,30 @@
         <div class="muted">Lưu ý: Chu kỳ nhắc nghỉ mắt trên máy trẻ cũng chỉnh được riêng trong mục Cài đặt của Tray UI.</div>
       </div>
     </div>
+
+    <div class="card stack">
+      <h3>Đổi mật khẩu tài khoản phụ huynh</h3>
+      <div class="muted">
+        Mật khẩu mới cần ít nhất 10 ký tự. Sau khi đổi, mọi phiên đăng nhập cũ trên thiết bị/trình duyệt khác sẽ tự động bị đăng xuất.
+      </div>
+      <form id="change-password-form" class="grid-3" style="align-items: end;">
+        <div>
+          <label class="field-label" for="pw-current">Mật khẩu hiện tại</label>
+          <input id="pw-current" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu hiện tại" />
+        </div>
+        <div>
+          <label class="field-label" for="pw-new">Mật khẩu mới (≥ 10 ký tự)</label>
+          <input id="pw-new" type="password" required minlength="10" autocomplete="new-password" placeholder="Nhập mật khẩu mới" />
+        </div>
+        <div>
+          <label class="field-label" for="pw-confirm">Nhập lại mật khẩu mới</label>
+          <input id="pw-confirm" type="password" required minlength="10" autocomplete="new-password" placeholder="Xác nhận mật khẩu mới" />
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary btn-sm" id="pw-submit-btn">Đổi mật khẩu</button>
+        </div>
+      </form>
+    </div>
   </section>
 
   <!-- TAB 6: ADMIN CATEGORY CATALOG (only visible when is_admin == true) -->

@@ -1333,6 +1333,36 @@
         playAlertSound(setSoundKind.value);
       });
     }
+
+    const pwForm = document.getElementById("change-password-form");
+    if (pwForm) {
+      pwForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const curEl = document.getElementById("pw-current");
+        const newEl = document.getElementById("pw-new");
+        const cfmEl = document.getElementById("pw-confirm");
+        if (newEl.value !== cfmEl.value) {
+          showToast("Mật khẩu xác nhận không khớp.", true);
+          return;
+        }
+        try {
+          const res = await api("/auth/password", {
+            method: "POST",
+            json: {
+              current_password: curEl.value,
+              new_password: newEl.value,
+            },
+          });
+          if (res && res.csrf_token) {
+            csrfToken = res.csrf_token;
+          }
+          pwForm.reset();
+          showToast("Đã đổi mật khẩu và đăng xuất tất cả phiên cũ trên thiết bị khác.");
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
   }
 
   function renderTotpState() {
