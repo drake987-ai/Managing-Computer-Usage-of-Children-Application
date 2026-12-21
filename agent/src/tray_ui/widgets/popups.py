@@ -144,13 +144,13 @@ class GracePeriodDialog(QDialog):
         head = QHBoxLayout()
         head.addWidget(MascotWidget(MascotMood.REMINDER, size=82))
         text_col = QVBoxLayout()
-        title = QLabel("Còn 60 giây để lưu bài!")
+        title = QLabel("Còn 60 giây để lưu bài")
         title.setStyleSheet("font-size: 16px; font-weight: 800;")
-        self._countdown = QLabel(f"Máy sẽ khóa sau {self._sec} giây nữa.")
+        self._countdown = QLabel(f"Tự khóa sau {self._sec}s.")
         self._countdown.setWordWrap(True)
-        desc = QLabel("Mèo Miu cho em thêm 1 phút ân hạn để lưu tài liệu đang làm dở.")
+        desc = QLabel("Lưu nhanh bài đang làm dở nhé.")
         desc.setWordWrap(True)
-        desc.setStyleSheet(f"color: {PALETTE['text_secondary']};")
+        desc.setProperty("role", "secondary")
         text_col.addWidget(title)
         text_col.addWidget(self._countdown)
         text_col.addWidget(desc)
@@ -188,37 +188,35 @@ class GracePeriodDialog(QDialog):
 
 
 class EyeRestDialog(QDialog):
-    """F3 (Co thi tot): 20-20-20 rule reminder for elementary students."""
+    """F3 (Co thi tot): Gentle, concise 20-20-20 eye rest reminder with 5-min snooze."""
 
     completed = Signal()
+    snoozed = Signal(int)  # minutes
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._sec = 20
-        self.setWindowTitle("Giờ nghỉ mắt 20-20-20")
+        self.setWindowTitle("Nghỉ mắt 20 giây")
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
-        self.setMinimumWidth(400)
+        self.setMinimumWidth(360)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 20, 20, 20)
+        root.setContentsMargins(18, 18, 18, 18)
 
         card = QFrame()
         card.setProperty("class", "SoftGreenCard")
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(20, 18, 20, 18)
-        lay.setSpacing(12)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(10)
 
         row = QHBoxLayout()
-        row.addWidget(MascotWidget(MascotMood.REMINDER, size=86))
+        row.addWidget(MascotWidget(MascotMood.STRETCH, size=80))
         col = QVBoxLayout()
-        title = QLabel("Cùng nghỉ mắt 20 giây nào!")
-        title.setStyleSheet("font-size: 16px; font-weight: 800;")
-        desc = QLabel(
-            "Em đã nhìn màn hình 20 phút rồi. Hãy nhìn ra cửa sổ hoặc một vật cách xa "
-            "khoảng 6 mét trong 20 giây nhé!"
-        )
+        title = QLabel("Nghỉ mắt 20 giây nhé!")
+        title.setStyleSheet("font-size: 15px; font-weight: 800;")
+        desc = QLabel("Nhìn xa ra cửa sổ và vươn vai một chút cho đỡ mỏi nha.")
         desc.setWordWrap(True)
-        self._timer_lbl = QLabel("Đếm ngược nghỉ mắt: 20 giây")
+        self._timer_lbl = QLabel("Còn 20 giây")
         self._timer_lbl.setStyleSheet(f"color: {PALETTE['accent_green']}; font-weight: 700;")
         col.addWidget(title)
         col.addWidget(desc)
@@ -227,9 +225,13 @@ class EyeRestDialog(QDialog):
         lay.addLayout(row)
 
         btn_row = QHBoxLayout()
-        done_btn = QPushButton("Em đã nghỉ mắt xong")
+        snooze_btn = QPushButton("Nhắc lại sau 5p")
+        snooze_btn.setProperty("class", "SecondaryBtn")
+        snooze_btn.clicked.connect(self._snooze)
+        done_btn = QPushButton("Xong rồi")
         done_btn.setProperty("class", "GreenBtn")
         done_btn.clicked.connect(self._finish)
+        btn_row.addWidget(snooze_btn)
         btn_row.addStretch()
         btn_row.addWidget(done_btn)
         lay.addLayout(btn_row)
@@ -243,12 +245,18 @@ class EyeRestDialog(QDialog):
     def _tick(self) -> None:
         self._sec = max(0, self._sec - 1)
         if self._sec == 0:
-            self._timer_lbl.setText("Tuyệt vời! Mắt em đã được thư giãn rồi.")
+            self._timer_lbl.setText("Xong rồi, tiếp tục thôi!")
             self._timer.stop()
         else:
-            self._timer_lbl.setText(f"Đếm ngược nghỉ mắt: {self._sec} giây")
+            self._timer_lbl.setText(f"Còn {self._sec} giây")
+
+    def _snooze(self) -> None:
+        self._timer.stop()
+        self.snoozed.emit(5)
+        self.accept()
 
     def _finish(self) -> None:
+        self._timer.stop()
         self.completed.emit()
         self.accept()
 

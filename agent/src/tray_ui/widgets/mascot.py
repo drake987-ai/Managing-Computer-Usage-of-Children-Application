@@ -59,6 +59,10 @@ class MascotWidget(QWidget):
             MascotMood.EXPLAIN: "#EFF6FF",
             MascotMood.SLEEPY: "#EEF2FF",
             MascotMood.CELEBRATE: "#FEF9C3",
+            MascotMood.STRETCH: "#E0F2FE",
+            MascotMood.CHEER: "#FEF3C7",
+            MascotMood.WAITING: "#FFF3E0",
+            MascotMood.SHIELD: "#E8F9EE",
         }
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(halo_colors.get(self._mood, "#FFF4E6")))

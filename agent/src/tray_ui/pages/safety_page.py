@@ -16,8 +16,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tray_ui.models import AgentSnapshot, EmergencyResource
+from tray_ui.models import AgentSnapshot, EmergencyResource, MascotMood
 from tray_ui.theme import PALETTE
+from tray_ui.widgets.mascot import MascotWidget
 
 
 class SafetyPage(QWidget):
@@ -42,16 +43,19 @@ class SafetyPage(QWidget):
         n_lay.setContentsMargins(20, 18, 20, 18)
         n_lay.setSpacing(10)
 
-        title = QLabel("Danh sách An toàn miễn chặn vĩnh viễn (NT6)")
+        head_row = QHBoxLayout()
+        head_row.setSpacing(14)
+        head_row.addWidget(MascotWidget(MascotMood.SHIELD, size=76))
+        h_col = QVBoxLayout()
+        title = QLabel("An toàn & Trường học luôn mở (NT6)")
         title.setStyleSheet("font-size: 17px; font-weight: 800;")
-        sub = QLabel(
-            "Dù hết giờ hay khóa máy, các tổng đài khẩn cấp, Tổng đài Bảo vệ Trẻ em 111 "
-            "và cổng trường học luôn được ưu tiên tuyệt đối và không bao giờ bị chặn."
-        )
+        sub = QLabel("Tổng đài 111, 113/114/115 và cổng trường học không bao giờ bị chặn.")
         sub.setWordWrap(True)
-        sub.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
-        n_lay.addWidget(title)
-        n_lay.addWidget(sub)
+        sub.setProperty("role", "secondary")
+        h_col.addWidget(title)
+        h_col.addWidget(sub)
+        head_row.addLayout(h_col, 1)
+        n_lay.addLayout(head_row)
 
         self._res_grid = QGridLayout()
         self._res_grid.setSpacing(12)

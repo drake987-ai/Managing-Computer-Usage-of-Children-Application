@@ -412,6 +412,11 @@ class HttpServiceClient:
         """Update local eye-rest reminder cycle (20/30/45 min) from Tray Settings."""
         self._eye_rest_sec = max(60, int(minutes) * 60)
 
+    def snooze_eye_rest(self, minutes: int = 5) -> None:
+        """Defer eye-rest reminder gently by ``minutes`` minutes."""
+        self._eye_rest_due = False
+        self._eye_rest_started = self._mono() - max(0, self._eye_rest_sec - max(60, minutes * 60))
+
     def dismiss_block_notice(self) -> None:
         self._latest_block = None
 

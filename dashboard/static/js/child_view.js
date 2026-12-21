@@ -174,6 +174,38 @@
     document.getElementById("cv-total").textContent = `${rep.period_total_min} phút`;
     document.getElementById("cv-blocked").textContent = String(rep.blocked_total);
 
+    // Companion mascot pose, streak badge & short natural tip
+    const heroMascot = document.getElementById("cv-hero-mascot");
+    const badgeEl = document.getElementById("cv-streak-badge");
+    const tipEl = document.getElementById("cv-companion-tip");
+    if (heroMascot && badgeEl && tipEl) {
+      const s = Number(rep.streak_days || 0);
+      if (s >= 30) {
+        badgeEl.textContent = "★ Nhà thám hiểm bền bỉ (30 ngày)";
+        badgeEl.classList.remove("hidden");
+        heroMascot.src = "/static/img/mascot_celebrate.png";
+        tipEl.textContent = `${s} ngày giữ nhịp đều rồi — rất đáng khen!`;
+      } else if (s >= 7) {
+        badgeEl.textContent = "★ Tuần lễ cân bằng";
+        badgeEl.classList.remove("hidden");
+        heroMascot.src = "/static/img/mascot_celebrate.png";
+        tipEl.textContent = `${s} ngày liên tiếp giữ đúng giờ — tiếp tục nhé!`;
+      } else if (s >= 3) {
+        badgeEl.textContent = "★ Khởi đầu đẹp";
+        badgeEl.classList.remove("hidden");
+        heroMascot.src = "/static/img/mascot_cheer.png";
+        tipEl.textContent = `Đã được ${s} ngày giữ đúng giờ rồi đó, hay lắm!`;
+      } else {
+        badgeEl.classList.add("hidden");
+        heroMascot.src =
+          rep.delta_min < 0 ? "/static/img/mascot_cheer.png" : "/static/img/mascot_happy.png";
+        tipEl.textContent =
+          rep.delta_min < 0
+            ? `Kỳ này em dùng ít hơn kỳ trước ${Math.abs(rep.delta_min)} phút — gọn gàng lắm!`
+            : "Hôm nay cứ thoải mái học và nhớ nghỉ mắt đều nhé.";
+      }
+    }
+
     const deltaNote = document.getElementById("cv-delta-note");
     if (deltaNote) {
       const sign = rep.delta_min > 0 ? "+" : "";

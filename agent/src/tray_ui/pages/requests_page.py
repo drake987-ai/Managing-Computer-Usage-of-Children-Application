@@ -14,8 +14,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tray_ui.models import REASON_LABELS, AgentSnapshot, ChildRequestItem, reason_label
+from tray_ui.models import (
+    REASON_LABELS,
+    AgentSnapshot,
+    ChildRequestItem,
+    MascotMood,
+    reason_label,
+)
 from tray_ui.theme import PALETTE
+from tray_ui.widgets.mascot import MascotWidget
 
 
 class RequestsPage(QWidget):
@@ -35,6 +42,23 @@ class RequestsPage(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(16)
+
+        head_card = QFrame()
+        head_card.setProperty("class", "FlatCard")
+        hc_lay = QHBoxLayout(head_card)
+        hc_lay.setContentsMargins(18, 14, 18, 14)
+        hc_lay.setSpacing(14)
+        hc_lay.addWidget(MascotWidget(MascotMood.WAITING, size=74))
+        hc_col = QVBoxLayout()
+        hc_title = QLabel("Gửi lời nhắn tới ba mẹ")
+        hc_title.setStyleSheet("font-size: 16px; font-weight: 800;")
+        hc_sub = QLabel("Cần thêm giờ hay gặp trang bị chặn nhầm, cứ gửi để ba mẹ xem nhé.")
+        hc_sub.setWordWrap(True)
+        hc_sub.setProperty("role", "secondary")
+        hc_col.addWidget(hc_title)
+        hc_col.addWidget(hc_sub)
+        hc_lay.addLayout(hc_col, 1)
+        root.addWidget(head_card)
 
         self._forms_grid = QGridLayout()
         self._forms_grid.setSpacing(16)

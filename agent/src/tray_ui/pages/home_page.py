@@ -18,7 +18,7 @@ from tray_ui.models import (
     AgentSnapshot,
     AppGroupBudget,
     MascotMood,
-    WarningStage,
+    companion_tip,
     format_duration_mmss,
     format_minutes_vi,
 )
@@ -208,28 +208,9 @@ class HomePage(QWidget):
 
     def update_snapshot(self, snap: AgentSnapshot) -> None:
         self._greeting.setText(f"Chào {snap.child_name}!")
-        if snap.is_locked:
-            self._mascot.set_mood(MascotMood.SLEEPY)
-            self._speech_lbl.setText(
-                f"Máy đang tạm nghỉ: {snap.lock_reason} (Quy định từ {snap.lock_owner})."
-            )
-        elif snap.warning_stage in (WarningStage.MIN_1, WarningStage.MIN_5, WarningStage.MIN_10):
-            self._mascot.set_mood(MascotMood.REMINDER)
-            self._speech_lbl.setText(
-                f"Chú ý nhé! Em chỉ còn {format_duration_mmss(snap.remaining_sec)} "
-                "nữa là hết giờ hôm nay."
-            )
-        elif snap.warning_stage == WarningStage.GRACE_60S:
-            self._mascot.set_mood(MascotMood.REMINDER)
-            self._speech_lbl.setText(
-                f"Đang ở 60 giây ân hạn ({snap.grace_remaining_sec}s) — "
-                "hãy lưu bài đang làm dở ngay nhé!"
-            )
-        else:
-            self._mascot.set_mood(MascotMood.HAPPY)
-            self._speech_lbl.setText(
-                "Hôm nay Mèo Miu đang đồng hành cùng em. Giữ nhịp học và nghỉ mắt điều độ nhé!"
-            )
+        mood, tip = companion_tip(snap)
+        self._mascot.set_mood(mood)
+        self._speech_lbl.setText(tip)
 
         bonus_note = f" (đã cộng +{snap.bonus_min} phút)" if snap.bonus_min > 0 else ""
         self._meta_lbl.setText(

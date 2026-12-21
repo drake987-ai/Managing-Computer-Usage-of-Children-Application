@@ -19,6 +19,7 @@ from tray_ui.models import (
     UsageRankItem,
     compute_streak,
     format_minutes_vi,
+    streak_badge,
     summarize_period,
 )
 from tray_ui.theme import PALETTE
@@ -54,15 +55,17 @@ class StatsPage(QWidget):
         self._mascot = MascotWidget(MascotMood.CELEBRATE, size=94)
         left.addWidget(self._mascot)
         title_col = QVBoxLayout()
-        self._streak_lbl = QLabel("Chuỗi ngày tốt: 0 ngày")
+        self._streak_lbl = QLabel("Chuỗi giữ nhịp: 0 ngày")
         self._streak_lbl.setStyleSheet("font-size: 20px; font-weight: 800;")
-        sub = QLabel(
-            "Đây là cùng bộ báo cáo mà phụ huynh xem — "
-            "giúp em tự theo dõi thói quen mỗi tuần & mỗi tháng."
+        self._badge_lbl = QLabel("")
+        self._badge_lbl.setStyleSheet(
+            f"color: {PALETTE['accent_orange']}; font-weight: 700; font-size: 12px;"
         )
+        sub = QLabel("Cùng bộ số liệu với ba mẹ — tự xem thói quen mỗi tuần & tháng.")
         sub.setWordWrap(True)
         sub.setProperty("role", "secondary")
         title_col.addWidget(self._streak_lbl)
+        title_col.addWidget(self._badge_lbl)
         title_col.addWidget(sub)
         left.addLayout(title_col, 1)
 
@@ -225,7 +228,14 @@ class StatsPage(QWidget):
     def update_snapshot(self, snap: AgentSnapshot) -> None:
         self._last_snap = snap
         streak = compute_streak(snap.daily_history)
-        self._streak_lbl.setText(f"Chuỗi ngày tốt: {streak} ngày liên tiếp")
+        self._streak_lbl.setText(f"Chuỗi giữ nhịp: {streak} ngày liên tiếp")
+        badge = streak_badge(streak)
+        if badge is not None:
+            self._badge_lbl.setText(f"★ Huy hiệu: {badge[0]} ({badge[1]})")
+            self._mascot.set_mood(MascotMood.CELEBRATE)
+        else:
+            self._badge_lbl.setText("Giữ đúng giờ 3 ngày liên tiếp để mở huy hiệu đầu tiên.")
+            self._mascot.set_mood(MascotMood.CHEER)
         self._streak_row.set_days(snap.daily_history)
 
         window = snap.daily_history[-self._days :]
