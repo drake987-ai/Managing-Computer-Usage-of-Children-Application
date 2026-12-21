@@ -374,7 +374,7 @@ class ConsentDialog(QDialog):
         head = QHBoxLayout()
         head.addWidget(MascotWidget(MascotMood.STUDY, size=76))
         t_col = QVBoxLayout()
-        title = QLabel("Đọc kỹ trước khi bắt đầu cùng Mèo Miu!")
+        title = QLabel("Đọc kỹ trước khi bắt đầu cùng 4chi!")
         title.setStyleSheet("font-size: 16px; font-weight: 800;")
         sub = QLabel("Hãy cuộn đọc hết điều khoản bên dưới để biết rõ ứng dụng ghi nhận gì về em.")
         sub.setWordWrap(True)

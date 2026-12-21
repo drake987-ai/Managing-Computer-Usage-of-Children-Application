@@ -89,7 +89,7 @@ class SettingsPage(QWidget):
         pv_lay = QVBoxLayout(preview_card)
         pv_lay.setContentsMargins(12, 10, 12, 10)
         self._preview_lbl = QLabel(
-            "Xem trước: Mèo Miu đang đồng hành cùng em học tập và nghỉ mắt điều độ!"
+            "Xem trước: 4chi đang đồng hành cùng em học tập và nghỉ mắt điều độ!"
         )
         self._preview_lbl.setWordWrap(True)
         pv_lay.addWidget(self._preview_lbl)

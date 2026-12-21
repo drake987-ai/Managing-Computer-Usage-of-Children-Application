@@ -73,7 +73,7 @@ class TrayController(QObject):
         self._tray = tray
         tray.showMessage(
             "OpenGuard Kids đã sẵn sàng!",
-            "Mèo Miu đang đồng hành cùng em. Bấm vào biểu tượng để xem thời gian còn lại.",
+            "4chi đang đồng hành cùng em. Bấm vào biểu tượng để xem thời gian còn lại.",
             QSystemTrayIcon.MessageIcon.Information,
             4000,
         )
@@ -106,7 +106,7 @@ class TrayController(QObject):
             if stage == WarningStage.MIN_10:
                 self._tray.showMessage(
                     "Còn 10 phút sử dụng hôm nay",
-                    "Mèo Miu nhắc nhẹ: em sắp hết thời gian giải trí hôm nay nhé.",
+                    "4chi nhắc nhẹ: em sắp hết thời gian giải trí hôm nay nhé.",
                     QSystemTrayIcon.MessageIcon.Information,
                     4000,
                 )
