@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Hôm nay em đã dùng gì — OpenGuard Kids{% endblock %}
 {% block body %}
-<header class="topbar">
+<header class="topbar child-topbar">
   <div class="brand">
-    <img src="/static/img/mascot_base.png" alt="Mèo Miu OpenGuard Kids" />
+    <img id="cv-nav-mascot" src="/static/img/mascot_happy.png" alt="Mèo Miu OpenGuard Kids" />
     <div>
-      <div>OpenGuard Kids · Chế độ của <span id="cv-name">em</span></div>
-      <div class="muted" style="font-weight: 500;">Minh bạch 2 chiều — em xem giống hệt ba mẹ</div>
+      <div>Góc của <span id="cv-name">em</span> · OpenGuard Kids</div>
+      <div class="muted" style="font-weight: 500;">Cùng xem thói quen với ba mẹ</div>
     </div>
   </div>
 
@@ -39,13 +39,19 @@
     </div>
   </section>
 
-  <div id="cv-main-content" class="stack">
-  <div class="card card-cream row" style="gap: 18px;">
-    <img src="/static/img/mascot_base.png" alt="Mèo Miu" width="84" height="84" />
+  <div id="cv-main-content" class="stack child-view-wrap">
+  <div class="card card-cream row" style="gap: 18px; border-radius: 24px;">
+    <img id="cv-hero-mascot" src="/static/img/mascot_happy.png" alt="Mèo Miu" width="92" height="92" />
     <div style="flex: 1; min-width: 220px;">
-      <h2 style="margin-bottom: 4px;">Hôm nay em đã dùng gì?</h2>
-      <div class="muted" style="font-size: 13px;">
-        Ứng dụng chỉ ghi tên app, tên trang web chính và thời gian dùng — <strong>không bao giờ</strong> đọc tin nhắn, ghi phím hay chụp màn hình.
+      <div class="row" style="gap: 8px; margin-bottom: 4px;">
+        <h2 style="margin: 0;">Hôm nay em đã dùng gì?</h2>
+        <span id="cv-streak-badge" class="badge badge-approved hidden"></span>
+      </div>
+      <div id="cv-companion-tip" style="font-weight: 600; margin-bottom: 4px;">
+        Cứ thoải mái học và nhớ nghỉ mắt đều nhé.
+      </div>
+      <div class="muted" style="font-size: 12px;">
+        Chỉ ghi thời gian dùng, tên app và tên web chính — không đọc tin nhắn, không chụp màn hình.
       </div>
     </div>
   </div>
@@ -62,19 +68,19 @@
 
   <div class="grid-4">
     <div class="card card-cream">
-      <div class="muted">Hôm nay đã dùng</div>
+      <div class="muted">Hôm nay</div>
       <div class="kpi-value" id="cv-today">--</div>
     </div>
     <div class="card card-green">
-      <div class="muted">Chuỗi ngày đạt mục tiêu</div>
+      <div class="muted">Chuỗi giữ nhịp</div>
       <div class="kpi-value" id="cv-streak">--</div>
     </div>
     <div class="card card-blue">
-      <div class="muted">Tổng thời gian kỳ này</div>
+      <div class="muted">Kỳ này đã dùng</div>
       <div class="kpi-value" id="cv-total">--</div>
     </div>
     <div class="card card-rose">
-      <div class="muted">Lần trang/app tạm chặn</div>
+      <div class="muted">Lần nhắc dừng</div>
       <div class="kpi-value" id="cv-blocked">--</div>
     </div>
   </div>

@@ -231,3 +231,21 @@ def test_tray_settings_and_theme_font_variants(tmp_path) -> None:
     assert "font-size: 15px;" in dark_qss
     assert "font-size: 12px;" in build_app_stylesheet("light", "small")
     assert "font-size: 13px;" in build_app_stylesheet("light", "medium")
+
+
+def test_companion_tip_streak_badges_and_all_10_mascot_assets() -> None:
+    from tray_ui.models import MascotMood, companion_tip, streak_badge
+    from tray_ui.theme import ASSETS_DIR
+
+    assert streak_badge(0) is None
+    assert streak_badge(3) == ("Khởi đầu đẹp", "3 ngày giữ nhịp")
+    assert streak_badge(7) == ("Tuần lễ cân bằng", "7 ngày giữ nhịp")
+    assert streak_badge(14) == ("Nhịp sinh hoạt vàng", "14 ngày giữ nhịp")
+    assert streak_badge(30) == ("Nhà thám hiểm bền bỉ", "30 ngày giữ nhịp")
+
+    for mood in MascotMood:
+        assert (ASSETS_DIR / f"mascot_{mood.value}.png").exists(), mood.value
+
+    snap = MockServiceClient().get_snapshot()
+    mood, tip = companion_tip(snap)
+    assert isinstance(mood, MascotMood) and 5 < len(tip) < 120

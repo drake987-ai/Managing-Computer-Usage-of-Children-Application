@@ -213,12 +213,27 @@ class TrayAppCoordinator:
         self._eye_dialog_open = True
         play_alert_sound(self.settings.sound_enabled, self.settings.sound_kind)
         dlg = EyeRestDialog(self.window)
+        handled = [False]
+
+        def _on_snooze(mins: int) -> None:
+            handled[0] = True
+            self._eye_dialog_open = False
+            snoozer = getattr(self.client, "snooze_eye_rest", None)
+            if snoozer is not None:
+                snoozer(mins)
+            else:
+                self.client.acknowledge_eye_rest()
+            self.refresh()
 
         def _done() -> None:
+            if handled[0]:
+                return
+            handled[0] = True
             self._eye_dialog_open = False
             self.client.acknowledge_eye_rest()
             self.refresh()
 
+        dlg.snoozed.connect(_on_snooze)
         dlg.finished.connect(lambda _res: _done())
         dlg.open()
 

@@ -532,6 +532,14 @@ tbody tr:nth-child(odd) {
   display: block;
 }
 
+.child-view-wrap .card {
+  border-radius: 22px;
+}
+
+.child-topbar {
+  border-bottom: 3px solid var(--bg-soft-cream);
+}
+
 @media print {
   .topbar-actions,
   .tab-bar,

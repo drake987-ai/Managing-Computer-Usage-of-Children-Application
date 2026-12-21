@@ -27,6 +27,10 @@ class MascotMood(StrEnum):
     EXPLAIN = "explain"
     SLEEPY = "sleepy"
     CELEBRATE = "celebrate"
+    STRETCH = "stretch"
+    CHEER = "cheer"
+    WAITING = "waiting"
+    SHIELD = "shield"
 
 
 @dataclass(slots=True)
@@ -221,6 +225,68 @@ def compute_streak(history: list[DailyStat]) -> int:
         else:
             break
     return streak
+
+
+def streak_badge(streak: int) -> tuple[str, str] | None:
+    """Return (badge_title, milestone_label) for gentle habit milestones, or None."""
+    if streak >= 30:
+        return ("Nhà thám hiểm bền bỉ", "30 ngày giữ nhịp")
+    if streak >= 14:
+        return ("Nhịp sinh hoạt vàng", "14 ngày giữ nhịp")
+    if streak >= 7:
+        return ("Tuần lễ cân bằng", "7 ngày giữ nhịp")
+    if streak >= 3:
+        return ("Khởi đầu đẹp", "3 ngày giữ nhịp")
+    return None
+
+
+def companion_tip(snap: AgentSnapshot) -> tuple[MascotMood, str]:
+    """Rule-based local companion message (short, natural Vietnamese; no external AI)."""
+    if snap.is_locked:
+        return (
+            MascotMood.SLEEPY,
+            f"Giờ nghỉ rồi: {snap.lock_reason} ({snap.lock_owner}).",
+        )
+    if snap.warning_stage == WarningStage.GRACE_60S:
+        return (
+            MascotMood.REMINDER,
+            f"Còn {snap.grace_remaining_sec}s để lưu bài đang làm dở nhé.",
+        )
+    if snap.warning_stage in (WarningStage.MIN_1, WarningStage.MIN_5, WarningStage.MIN_10):
+        return (
+            MascotMood.REMINDER,
+            f"Còn {format_duration_mmss(snap.remaining_sec)} nữa — sắp xong việc chưa em?",
+        )
+    if snap.study_break_due:
+        return (
+            MascotMood.STRETCH,
+            f"Học {snap.study_session_min} phút rồi, đứng dậy vươn vai uống nước nhé.",
+        )
+    if snap.eye_rest_due:
+        return (
+            MascotMood.REMINDER,
+            "Nhìn xa ra cửa sổ 20 giây cho mắt đỡ mỏi nha.",
+        )
+    streak = compute_streak(snap.daily_history)
+    if streak >= 7:
+        return (
+            MascotMood.CELEBRATE,
+            f"{streak} ngày liên tiếp giữ nhịp rất đều — tiếp tục nhé!",
+        )
+    if streak >= 3:
+        return (
+            MascotMood.CHEER,
+            f"Đã được {streak} ngày giữ đúng giờ rồi đó, hay lắm!",
+        )
+    if snap.study_session_min >= 15:
+        return (
+            MascotMood.STUDY,
+            f"Hôm nay em đã học {snap.study_session_min} phút — nhớ chớp mắt đều nhé.",
+        )
+    return (
+        MascotMood.HAPPY,
+        "Hôm nay cứ thoải mái học và nghỉ mắt đều nhé.",
+    )
 
 
 def summarize_period(history: list[DailyStat], days: int) -> dict[str, int]:
