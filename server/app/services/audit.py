@@ -237,6 +237,8 @@ def _describe(
     if action == "device.rename":
         return "Đổi tên máy tính.", [f"{old.get('label')} → {new.get('label')}."]
     simple = {
+        "seed.parent_create": "Khởi tạo tài khoản phụ huynh mẫu.",
+        "seed.child_create": "Khởi tạo hồ sơ mẫu cho em.",
         "child.create": "Tạo hồ sơ cho em.",
         "child.update": "Sửa thông tin hồ sơ của em.",
         "child.delete": "Xóa hồ sơ và dữ liệu.",

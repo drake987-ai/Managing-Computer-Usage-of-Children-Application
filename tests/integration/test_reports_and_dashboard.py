@@ -92,12 +92,16 @@ def test_dashboard_redirects_and_static_assets_no_cdn(client: TestClient) -> Non
 
     login_html = client.get("/login").text
     assert "OpenGuard Kids" in login_html
+    assert "me.lan@demo.example" not in login_html
     assert "https://" not in login_html
     assert "http://" not in login_html
 
     assert client.get("/static/css/app.css").status_code == 200
     assert client.get("/static/js/dashboard.js").status_code == 200
-    assert client.get("/static/js/child_view.js").status_code == 200
+    cv_js = client.get("/static/js/child_view.js")
+    assert cv_js.status_code == 200
+    assert "entry.who" in cv_js.text
+    assert "entry.actor" not in cv_js.text
     assert client.get("/static/img/mascot_base.png").status_code == 200
 
 
@@ -165,3 +169,9 @@ def test_child_view_switch_and_nt5_parity(
 
     child_report = client.get("/child/report?days=7").json()
     assert child_report == parent_report
+
+    audit = client.get("/child/audit?page_size=20").json()
+    assert audit["items"]
+    for item in audit["items"]:
+        assert item["who"] and "undefined" not in item["who"]
+        assert item["summary"] != "Có một thay đổi."
