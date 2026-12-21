@@ -9,12 +9,14 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, ConfigDict
 
 from app.api.deps import ChildViewPrincipal, DbSession
 from app.api.pagination import Page, PageNo, PageSize, paginate
 from app.core.crypto import NICKNAME, FieldCipher
 from app.db import scoping
 from app.services.audit import ChildAuditEntry, child_entries
+from app.services.privacy_consent import PrivacyConsentOut, get_privacy_consent, save_child_consent
 from app.services.reports import ChildReportOut, build_child_report
 
 router = APIRouter(prefix="/child", tags=["child-view"])
@@ -64,3 +66,36 @@ def list_child_audit(
     return Page[ChildAuditEntry](
         items=child_entries(db, rows), page=page, page_size=page_size, total=total
     )
+
+
+class ChildPrivacyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    terms_accepted: bool | None = None
+    share_top_apps: bool | None = None
+    share_top_domains: bool | None = None
+
+
+@router.get("/privacy")
+def get_my_privacy(p: ChildViewPrincipal, db: DbSession) -> PrivacyConsentOut:
+    """Return the child's current terms acceptance & optional ranking visibility settings."""
+    assert p.child_id is not None
+    return get_privacy_consent(db, p.child_id)
+
+
+@router.put("/privacy")
+def update_my_privacy(
+    body: ChildPrivacyIn,
+    p: ChildViewPrincipal,
+    db: DbSession,
+) -> PrivacyConsentOut:
+    """Let the child accept Terms & toggle optional Top Apps / Top Domains visibility."""
+    assert p.child_id is not None
+    res = save_child_consent(
+        db,
+        p.child_id,
+        terms_accepted=body.terms_accepted,
+        share_top_apps=body.share_top_apps,
+        share_top_domains=body.share_top_domains,
+    )
+    db.commit()
+    return res

@@ -72,7 +72,7 @@ class HomePage(QWidget):
 
         self._meta_lbl = QLabel("")
         self._meta_lbl.setWordWrap(True)
-        self._meta_lbl.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
+        self._meta_lbl.setProperty("role", "secondary")
 
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
@@ -124,7 +124,7 @@ class HomePage(QWidget):
             "Nhóm miễn trừ (Học tập) chạy bộ đếm độc lập — vẫn nhắc nghỉ mắt & giải lao định kỳ."
         )
         self._groups_sub.setWordWrap(True)
-        self._groups_sub.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
+        self._groups_sub.setProperty("role", "secondary")
         self._groups_lay.addWidget(g_title)
         self._groups_lay.addWidget(self._groups_sub)
         self._groups_body = QVBoxLayout()
@@ -178,7 +178,7 @@ class HomePage(QWidget):
             "Màu xanh: giờ được phép · Màu cam: khung 30 phút hiện tại · Màu xám: giờ nghỉ ngơi"
         )
         sc_sub.setWordWrap(True)
-        sc_sub.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
+        sc_sub.setProperty("role", "secondary")
         self._schedule_strip = ScheduleStripWidget()
         sc_lay.addWidget(sc_title)
         sc_lay.addWidget(sc_sub)
@@ -277,7 +277,7 @@ class HomePage(QWidget):
             else:
                 val_text = f"{grp.used_min} / {grp.budget_min} phút"
             val_lbl = QLabel(val_text)
-            val_lbl.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
+            val_lbl.setProperty("role", "secondary")
             top_r.addWidget(name_lbl)
             top_r.addStretch()
             top_r.addWidget(val_lbl)

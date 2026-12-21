@@ -5,13 +5,18 @@
   let csrfToken = csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
 
   const CATEGORIES = [
-    ["education", "Giáo dục"],
-    ["entertainment", "Giải trí"],
-    ["social", "Mạng xã hội"],
-    ["games", "Trò chơi"],
-    ["age_inappropriate", "Không phù hợp lứa tuổi"],
-    ["uncategorized", "Chưa phân loại"],
+    ["education", "Giáo dục", "Wikipedia, Khan Academy, VioEdu"],
+    ["entertainment", "Giải trí", "Phim, nhạc, đọc truyện"],
+    ["social", "Mạng xã hội", "TikTok, Facebook, Instagram"],
+    ["games", "Trò chơi", "Web game, nền tảng game"],
+    ["age_inappropriate", "Không phù hợp lứa tuổi", "Chỉ miền mô phỏng (.test/.example)"],
+    ["uncategorized", "Chưa phân loại", "Các trang ngoài bảng 241 miền"],
   ];
+
+  const DOMAIN_PRESETS = {
+    social: ["tiktok.com", "facebook.com", "instagram.com", "threads.net"],
+    games: ["roblox.com", "poki.com", "crazygames.com"],
+  };
 
   const DAYS_VI = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
@@ -29,6 +34,91 @@
     reportDays: 7,
     auditPage: 1,
   };
+
+  const SETTINGS_KEY = "ogk_dashboard_settings";
+  const DEFAULT_SETTINGS = {
+    theme: "light",
+    fontSize: "medium",
+    eyeRestMin: 20,
+    soundEnabled: true,
+    soundKind: "chime",
+  };
+
+  function loadSettings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+      return { ...DEFAULT_SETTINGS, ...raw };
+    } catch (_ex) {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  function saveSettings(cfg) {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg));
+    } catch (_ex) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function resolveTheme(mode) {
+    if (mode === "system") {
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+    }
+    return mode === "dark" ? "dark" : "light";
+  }
+
+  function applySettings(cfg) {
+    const root = document.documentElement;
+    root.setAttribute("data-theme", resolveTheme(cfg.theme));
+    const size = ["small", "medium", "large"].includes(cfg.fontSize) ? cfg.fontSize : "medium";
+    root.setAttribute("data-font-size", size);
+  }
+
+  function playAlertSound(kind) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const now = ctx.currentTime;
+      if (kind === "drop") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.18);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      } else if (kind === "soft_beep") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520, now);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.setValueAtTime(880, now + 0.12);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }
+      setTimeout(() => ctx.close().catch(() => {}), 500);
+    } catch (_ex) {
+      // Audio blocked by browser autoplay policy
+    }
+  }
+
+  let uiSettings = loadSettings();
+  applySettings(uiSettings);
 
   function showToast(msg, isError = false) {
     const el = document.getElementById("toast");
@@ -181,8 +271,52 @@
     });
   }
 
+  function slotTimeLabel(slotIdx) {
+    const startH = String(Math.floor(slotIdx / 2)).padStart(2, "0");
+    const startM = slotIdx % 2 === 0 ? "00" : "30";
+    const endSlot = slotIdx + 1;
+    const endH = String(Math.floor(endSlot / 2)).padStart(2, "0");
+    const endM = endSlot % 2 === 0 ? "00" : "30";
+    return `${startH}:${startM}–${endH}:${endM}`;
+  }
+
+  let isDraggingSched = false;
+  let dragTargetVal = 1;
+  document.addEventListener("pointerup", () => {
+    isDraggingSched = false;
+  });
+  document.addEventListener("pointercancel", () => {
+    isDraggingSched = false;
+  });
+
+  function populateScheduleRangeSelectors() {
+    const startSel = document.getElementById("sched-range-start");
+    const endSel = document.getElementById("sched-range-end");
+    if (!startSel || !endSel || startSel.options.length > 0) return;
+    for (let s = 0; s < 48; s += 1) {
+      const hh = String(Math.floor(s / 2)).padStart(2, "0");
+      const mm = s % 2 === 0 ? "00" : "30";
+      const o1 = document.createElement("option");
+      o1.value = String(s);
+      o1.textContent = `${hh}:${mm}`;
+      startSel.appendChild(o1);
+    }
+    for (let s = 1; s <= 48; s += 1) {
+      const hh = String(Math.floor(s / 2)).padStart(2, "0");
+      const mm = s % 2 === 0 ? "00" : "30";
+      const o2 = document.createElement("option");
+      o2.value = String(s);
+      o2.textContent = `${hh}:${mm}`;
+      endSel.appendChild(o2);
+    }
+    startSel.value = "14"; // 07:00
+    endSel.value = "41"; // 20:30
+  }
+
   function renderScheduleGrid() {
+    populateScheduleRangeSelectors();
     const grid = document.getElementById("schedule-grid");
+    const hoverInfo = document.getElementById("sched-hover-info");
     clearEl(grid);
     state.scheduleBits.forEach((rowBits, dayIdx) => {
       const row = makeEl("div", "sched-day-row");
@@ -191,13 +325,33 @@
       rowBits.forEach((bit, slotIdx) => {
         const cell = makeEl("button", bit ? "sched-cell on" : "sched-cell");
         cell.type = "button";
-        const hh = String(Math.floor(slotIdx / 2)).padStart(2, "0");
-        const mm = slotIdx % 2 === 0 ? "00" : "30";
-        cell.title = `${DAYS_VI[dayIdx]} ${hh}:${mm}`;
-        cell.addEventListener("click", () => {
-          state.scheduleBits[dayIdx][slotIdx] = state.scheduleBits[dayIdx][slotIdx] ? 0 : 1;
-          cell.classList.toggle("on", Boolean(state.scheduleBits[dayIdx][slotIdx]));
+        const rangeTxt = slotTimeLabel(slotIdx);
+        const updateHover = () => {
+          const allowed = Boolean(state.scheduleBits[dayIdx][slotIdx]);
+          if (hoverInfo) {
+            hoverInfo.textContent = `${DAYS_VI[dayIdx]} · ${rangeTxt} (${allowed ? "Cho phép" : "Khóa"})`;
+          }
+        };
+        const paint = (val) => {
+          state.scheduleBits[dayIdx][slotIdx] = val;
+          cell.classList.toggle("on", Boolean(val));
+          updateHover();
+        };
+        cell.title = `${DAYS_VI[dayIdx]} ${rangeTxt}`;
+        cell.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          isDraggingSched = true;
+          dragTargetVal = state.scheduleBits[dayIdx][slotIdx] ? 0 : 1;
+          paint(dragTargetVal);
         });
+        cell.addEventListener("pointerenter", () => {
+          if (isDraggingSched) {
+            paint(dragTargetVal);
+          } else {
+            updateHover();
+          }
+        });
+        cell.addEventListener("focus", updateHover);
         row.appendChild(cell);
       });
 
@@ -205,12 +359,14 @@
       quickWrap.style.gap = "4px";
       const onBtn = makeEl("button", "btn btn-secondary btn-sm", "Mở");
       onBtn.type = "button";
+      onBtn.style.padding = "4px 8px";
       onBtn.addEventListener("click", () => {
         state.scheduleBits[dayIdx].fill(1);
         renderScheduleGrid();
       });
       const offBtn = makeEl("button", "btn btn-secondary btn-sm", "Khóa");
       offBtn.type = "button";
+      offBtn.style.padding = "4px 8px";
       offBtn.addEventListener("click", () => {
         state.scheduleBits[dayIdx].fill(0);
         renderScheduleGrid();
@@ -223,18 +379,47 @@
     });
   }
 
+  function applyScheduleRange(value) {
+    const start = Number(document.getElementById("sched-range-start").value);
+    const end = Number(document.getElementById("sched-range-end").value);
+    const group = document.getElementById("sched-range-days").value;
+    if (end <= start) {
+      showToast("Giờ kết thúc phải sau giờ bắt đầu.", true);
+      return;
+    }
+    const days =
+      group === "weekdays" ? [0, 1, 2, 3, 4] : group === "weekend" ? [5, 6] : [0, 1, 2, 3, 4, 5, 6];
+    days.forEach((d) => {
+      for (let s = start; s < end; s += 1) {
+        state.scheduleBits[d][s] = value;
+      }
+    });
+    renderScheduleGrid();
+    showToast(value ? "Đã mở khung giờ vừa chọn." : "Đã khóa khung giờ vừa chọn.");
+  }
+
   function renderCategoryChecks(selected) {
     const wrap = document.getElementById("category-checks");
     clearEl(wrap);
     const set = new Set(selected || []);
-    CATEGORIES.forEach(([key, label]) => {
+    CATEGORIES.forEach(([key, label, hint]) => {
       const lbl = makeEl("label", "cat-pill");
+      lbl.style.alignItems = "flex-start";
       const cb = document.createElement("input");
       cb.type = "checkbox";
       cb.value = key;
       cb.checked = set.has(key);
+      cb.style.marginTop = "2px";
+      const txtWrap = document.createElement("div");
+      txtWrap.appendChild(makeEl("div", "", label));
+      if (hint) {
+        const sub = makeEl("div", "muted", hint);
+        sub.style.fontWeight = "500";
+        sub.style.fontSize = "11px";
+        txtWrap.appendChild(sub);
+      }
       lbl.appendChild(cb);
-      lbl.appendChild(document.createTextNode(label));
+      lbl.appendChild(txtWrap);
       wrap.appendChild(lbl);
     });
   }
@@ -430,6 +615,9 @@
     document.getElementById("pol-doh").checked = Boolean(pol.body.doh_block);
     document.getElementById("pol-domains-block").value = (pol.body.domains.block || []).join("\n");
     document.getElementById("pol-domains-allow").value = (pol.body.domains.allow || []).join("\n");
+    document.getElementById("pol-domains-keywords").value = (
+      pol.body.domains.keywords || []
+    ).join("\n");
 
     const gamesGroup = (pol.body.app_groups || []).find((g) => g.id === "games");
     document.getElementById("pol-games-budget").value =
@@ -476,6 +664,41 @@
     }
   }
 
+  function renderHiddenRankBox(container, field, label, alreadyProposed) {
+    clearEl(container);
+    const box = makeEl("div", "card card-cream stack");
+    box.style.padding = "14px";
+    box.appendChild(
+      makeEl(
+        "div",
+        "muted",
+        `Trẻ hiện đang chọn ẩn bảng xếp hạng ${label} (quyền riêng tư NT2). Biểu đồ tổng thời gian màn hình vẫn hoạt động bình thường.`
+      )
+    );
+    const btn = makeEl(
+      "button",
+      alreadyProposed ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm",
+      alreadyProposed ? "Đã gửi đề nghị — đang chờ trẻ đồng ý" : `Đề nghị trẻ mở lại ${label}`
+    );
+    btn.type = "button";
+    btn.disabled = Boolean(alreadyProposed);
+    btn.addEventListener("click", async () => {
+      if (!state.selectedChildId) return;
+      try {
+        await api(`/parent/children/${state.selectedChildId}/privacy-proposal`, {
+          method: "POST",
+          json: { field },
+        });
+        showToast("Đã gửi đề nghị mở lại mục thống kê chi tiết tới trẻ.");
+        await loadReport();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+    box.appendChild(btn);
+    container.appendChild(box);
+  }
+
   async function loadReport() {
     if (!state.selectedChildId) return;
     const rep = await api(
@@ -486,12 +709,38 @@
     document.getElementById("kpi-pending").textContent = String(rep.pending_requests);
     document.getElementById("kpi-blocked").textContent = String(rep.blocked_total);
 
+    const deltaEl = document.getElementById("report-delta-note");
+    if (deltaEl) {
+      const sign = rep.delta_min > 0 ? "+" : "";
+      const pct = rep.delta_pct !== null && rep.delta_pct !== undefined ? ` (${sign}${rep.delta_pct}%)` : "";
+      deltaEl.textContent = `Tổng ${rep.days} ngày: ${rep.period_total_min} phút · So với ${rep.days} ngày trước: ${sign}${rep.delta_min} phút${pct} (dữ liệu thời gian màn hình luôn sẵn có).`;
+    }
+
     document.getElementById("export-csv-link").href =
       `/parent/children/${state.selectedChildId}/report.csv?days=${state.reportDays}`;
 
     renderSvgChart(document.getElementById("report-chart-wrap"), rep.daily);
-    renderRankList(document.getElementById("report-top-apps"), rep.top_apps, "app");
-    renderRankList(document.getElementById("report-top-domains"), rep.top_domains, "domain");
+    const proposals = new Set(rep.pending_proposals || []);
+    if (rep.share_top_apps === false) {
+      renderHiddenRankBox(
+        document.getElementById("report-top-apps"),
+        "share_top_apps",
+        "ứng dụng dùng nhiều",
+        proposals.has("share_top_apps")
+      );
+    } else {
+      renderRankList(document.getElementById("report-top-apps"), rep.top_apps, "app");
+    }
+    if (rep.share_top_domains === false) {
+      renderHiddenRankBox(
+        document.getElementById("report-top-domains"),
+        "share_top_domains",
+        "tên miền chính",
+        proposals.has("share_top_domains")
+      );
+    } else {
+      renderRankList(document.getElementById("report-top-domains"), rep.top_domains, "domain");
+    }
   }
 
   async function loadRequests() {
@@ -663,6 +912,7 @@
       domains: {
         block: parseLines("pol-domains-block"),
         allow: parseLines("pol-domains-allow"),
+        keywords: parseLines("pol-domains-keywords"),
       },
       categories_blocked: cats,
       safesearch: document.getElementById("pol-safesearch").checked,
@@ -837,6 +1087,45 @@
       renderScheduleGrid();
     });
 
+    document
+      .getElementById("sched-range-allow")
+      .addEventListener("click", () => applyScheduleRange(1));
+    document.getElementById("sched-range-block").addEventListener("click", () => applyScheduleRange(0));
+
+    document.querySelectorAll("[data-domain-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.domainPreset;
+        const preset = DOMAIN_PRESETS[key] || [];
+        const ta = document.getElementById("pol-domains-block");
+        const existing = new Set(
+          ta.value
+            .split(/\r?\n/)
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
+        );
+        preset.forEach((d) => existing.add(d));
+        ta.value = Array.from(existing).sort().join("\n");
+        showToast("Đã thêm gợi ý tên miền — bấm 'Lưu & Ký chính sách' để áp dụng.");
+      });
+    });
+
+    document.querySelectorAll("[data-kw-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const kw = (btn.dataset.kwPreset || "").trim().toLowerCase();
+        if (!kw) return;
+        const ta = document.getElementById("pol-domains-keywords");
+        const existing = new Set(
+          ta.value
+            .split(/\r?\n/)
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
+        );
+        existing.add(kw);
+        ta.value = Array.from(existing).sort().join("\n");
+        showToast(`Đã thêm từ khóa “${kw}” — bấm 'Lưu & Ký chính sách' để áp dụng.`);
+      });
+    });
+
     document.getElementById("add-app-rule-btn").addEventListener("click", () => {
       const name = document.getElementById("app-rule-name").value.trim();
       const reason = document.getElementById("app-rule-reason").value.trim();
@@ -1002,6 +1291,48 @@
 
     document.getElementById("admin-cat-search-btn").addEventListener("click", loadAdminCategories);
     document.getElementById("admin-cat-filter").addEventListener("change", loadAdminCategories);
+
+    // Dashboard Settings controls
+    const setTheme = document.getElementById("set-theme");
+    const setFont = document.getElementById("set-font-size");
+    const setEye = document.getElementById("set-eye-rest-min");
+    const setSoundOn = document.getElementById("set-sound-enabled");
+    const setSoundKind = document.getElementById("set-sound-kind");
+    const setSoundTest = document.getElementById("set-sound-test-btn");
+
+    if (setTheme && setFont && setEye && setSoundOn && setSoundKind && setSoundTest) {
+      setTheme.value = uiSettings.theme;
+      setFont.value = uiSettings.fontSize;
+      setEye.value = String(uiSettings.eyeRestMin);
+      setSoundOn.checked = Boolean(uiSettings.soundEnabled);
+      setSoundKind.value = uiSettings.soundKind;
+      setSoundKind.disabled = !uiSettings.soundEnabled;
+
+      const commitSettings = () => {
+        uiSettings = {
+          theme: setTheme.value,
+          fontSize: setFont.value,
+          eyeRestMin: Number(setEye.value),
+          soundEnabled: setSoundOn.checked,
+          soundKind: setSoundKind.value,
+        };
+        setSoundKind.disabled = !uiSettings.soundEnabled;
+        saveSettings(uiSettings);
+        applySettings(uiSettings);
+        showToast("Đã lưu cài đặt giao diện.");
+      };
+
+      [setTheme, setFont, setEye, setSoundOn, setSoundKind].forEach((el) =>
+        el.addEventListener("change", commitSettings)
+      );
+      setSoundTest.addEventListener("click", () => {
+        if (!setSoundOn.checked) {
+          showToast("Hãy bật âm báo trước khi nghe thử.", true);
+          return;
+        }
+        playAlertSound(setSoundKind.value);
+      });
+    }
   }
 
   function renderTotpState() {

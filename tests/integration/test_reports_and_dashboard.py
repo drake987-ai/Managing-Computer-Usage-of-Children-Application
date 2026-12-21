@@ -175,3 +175,71 @@ def test_child_view_switch_and_nt5_parity(
     for item in audit["items"]:
         assert item["who"] and "undefined" not in item["who"]
         assert item["summary"] != "Có một thay đổi."
+
+
+def test_child_privacy_consent_and_parent_proposal_flow(
+    client: TestClient, db: Session, make_parent: Callable[[str], Parent]
+) -> None:
+    """NT1/NT2/NT5: child accepts terms & hides optional Top Apps; chart stays intact;
+    parent can only propose re-opening (never force)."""
+    pa = make_parent(EMAIL_A)
+    child = _seed_child_with_events(db, client, pa, "Bin")
+
+    csrf_p = login(client, EMAIL_A)
+    sw = client.post(
+        f"/parent/children/{child.id}/child-view-session",
+        headers={"X-CSRF-Token": csrf_p},
+    )
+    csrf_c = sw.json()["csrf_token"]
+
+    # Initially terms_accepted is False, detailed boxes default on
+    r0 = client.get("/child/privacy").json()
+    assert r0["terms_accepted"] is False
+    assert r0["share_top_apps"] is True
+
+    # Child accepts terms and turns off Top Apps ranking
+    r1 = client.put(
+        "/child/privacy",
+        json={"terms_accepted": True, "share_top_apps": False},
+        headers={"X-CSRF-Token": csrf_c},
+    )
+    assert r1.status_code == 200
+    assert r1.json()["terms_accepted"] is True
+    assert r1.json()["share_top_apps"] is False
+
+    # Guaranteed daily chart & totals stay available; Top Apps box is empty; Top Domains stays
+    rep_c = client.get("/child/report?days=7").json()
+    assert rep_c["today_min"] == 25
+    assert rep_c["period_total_min"] == 25
+    assert rep_c["share_top_apps"] is False
+    assert rep_c["top_apps"] == []
+    assert rep_c["top_domains"][0]["subject"] == "vio.edu.vn"
+
+    # Parent logs back in, sees empty Top Apps box, and sends respectful proposal
+    csrf_p2 = login(client, EMAIL_A)
+    rep_p = client.get(f"/parent/children/{child.id}/report?days=7").json()
+    assert rep_p["top_apps"] == [] and rep_p["share_top_apps"] is False
+
+    prop = client.post(
+        f"/parent/children/{child.id}/privacy-proposal",
+        json={"field": "share_top_apps"},
+        headers={"X-CSRF-Token": csrf_p2},
+    )
+    assert prop.status_code == 200
+    assert prop.json()["share_top_apps"] is False  # never forced on
+    assert prop.json()["pending_proposals"] == ["share_top_apps"]
+
+    # Child accepts proposal -> Top Apps returns and pending proposal clears
+    sw2 = client.post(
+        f"/parent/children/{child.id}/child-view-session",
+        headers={"X-CSRF-Token": csrf_p2},
+    )
+    csrf_c2 = sw2.json()["csrf_token"]
+    r2 = client.put(
+        "/child/privacy",
+        json={"share_top_apps": True},
+        headers={"X-CSRF-Token": csrf_c2},
+    )
+    assert r2.status_code == 200
+    assert r2.json()["pending_proposals"] == []
+    assert client.get("/child/report?days=7").json()["top_apps"][0]["subject"] == "scratch.exe"

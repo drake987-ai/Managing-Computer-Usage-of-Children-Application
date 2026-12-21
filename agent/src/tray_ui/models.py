@@ -85,6 +85,7 @@ class BlockNotice:
     rule_owner: str
     policy_id: int
     timestamp: str
+    event_seq: int = 0
 
 
 # D-007: predefined reasons only, no free-text box (NT2). Must match server REASON_CODES.

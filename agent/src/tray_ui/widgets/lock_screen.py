@@ -99,7 +99,10 @@ class LockScreenWindow(QWidget):
         ask_lay = QVBoxLayout(ask_card)
         ask_lay.setContentsMargins(16, 14, 16, 14)
         ask_lay.setSpacing(8)
-        ask_title = QLabel("Nếu em đang làm dở bài tập, hãy chọn lý do và xin thêm giờ:")
+        ask_title = QLabel(
+            "Nếu em có việc gấp hoặc đang làm dở bài tập, "
+            "hãy chọn lý do để gửi yêu cầu xin thêm giờ ngay tại đây:"
+        )
         ask_title.setWordWrap(True)
         ask_title.setStyleSheet("font-weight: 700;")
         ask_row = QHBoxLayout()

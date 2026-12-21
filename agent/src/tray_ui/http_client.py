@@ -120,8 +120,10 @@ class HttpServiceClient:
         self._mono = monotonic
         self._http: httpx.Client | None = None
         self._notice_seq = 0
+        self._block_seq = 0
         self._latest_block: BlockNotice | None = None
         self._lock_notice: dict[str, Any] | None = None
+        self._eye_rest_sec = EYE_REST_SEC
         self._eye_rest_started = monotonic()
         self._eye_rest_due = False
         self._study_break_ack_min = 0
@@ -220,6 +222,7 @@ class HttpServiceClient:
         self.notices.append(n)
         kind = n.get("kind")
         if kind in ("app_block", "domain_block"):
+            self._block_seq += 1
             self._latest_block = BlockNotice(
                 kind="app" if kind == "app_block" else "domain",
                 subject=str(n.get("app") or n.get("domain") or ""),
@@ -227,6 +230,7 @@ class HttpServiceClient:
                 rule_owner=str(n.get("set_by") or ""),
                 policy_id=0,
                 timestamp=datetime.now().strftime("%H:%M"),
+                event_seq=int(n.get("seq") or self._block_seq),
             )
         elif kind == "lock":
             self._lock_notice = n
@@ -262,9 +266,9 @@ class HttpServiceClient:
             )
         requests = [_request_item(r) for r in td.get("requests") or []]
         schedule = td.get("schedule") or "0" * 48
-        if not self._eye_rest_due and self._mono() - self._eye_rest_started >= EYE_REST_SEC:
+        if not self._eye_rest_due and self._mono() - self._eye_rest_started >= self._eye_rest_sec:
             self._eye_rest_due = True
-        eye_left = max(0, int(EYE_REST_SEC - (self._mono() - self._eye_rest_started)))
+        eye_left = max(0, int(self._eye_rest_sec - (self._mono() - self._eye_rest_started)))
         if study_used_min < self._study_break_ack_min:
             self._study_break_ack_min = 0
         study_break_due = (study_used_min - self._study_break_ack_min) >= STUDY_BREAK_INTERVAL_MIN
@@ -403,6 +407,10 @@ class HttpServiceClient:
             self._study_break_ack_min = study_min
         except ServiceUnavailableError:
             pass
+
+    def set_eye_rest_minutes(self, minutes: int) -> None:
+        """Update local eye-rest reminder cycle (20/30/45 min) from Tray Settings."""
+        self._eye_rest_sec = max(60, int(minutes) * 60)
 
     def dismiss_block_notice(self) -> None:
         self._latest_block = None

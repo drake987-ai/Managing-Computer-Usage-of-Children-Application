@@ -33,8 +33,10 @@ class StatsPage(QWidget):
         super().__init__(parent)
         self._days = 7
         self._compact = False
+        self._share_top_apps = True
+        self._share_top_domains = True
         self._last_snap: AgentSnapshot | None = None
-        self._last_ranks: tuple[list[UsageRankItem], list[UsageRankItem]] | None = None
+        self._last_ranks: tuple[bool, bool, list[UsageRankItem], list[UsageRankItem]] | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -59,7 +61,7 @@ class StatsPage(QWidget):
             "giúp em tự theo dõi thói quen mỗi tuần & mỗi tháng."
         )
         sub.setWordWrap(True)
-        sub.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
+        sub.setProperty("role", "secondary")
         title_col.addWidget(self._streak_lbl)
         title_col.addWidget(sub)
         left.addLayout(title_col, 1)
@@ -150,7 +152,8 @@ class StatsPage(QWidget):
         lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(4)
         lbl = QLabel(label)
-        lbl.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px; font-weight: 600;")
+        lbl.setProperty("role", "secondary")
+        lbl.setStyleSheet("font-weight: 600;")
         val_lbl = QLabel(val)
         val_lbl.setStyleSheet("font-size: 18px; font-weight: 800;")
         lay.addWidget(lbl)
@@ -212,6 +215,13 @@ class StatsPage(QWidget):
             b.style().unpolish(b)
             b.style().polish(b)
 
+    def set_privacy_prefs(self, share_top_apps: bool, share_top_domains: bool) -> None:
+        self._share_top_apps = bool(share_top_apps)
+        self._share_top_domains = bool(share_top_domains)
+        self._last_ranks = None
+        if self._last_snap is not None:
+            self.update_snapshot(self._last_snap)
+
     def update_snapshot(self, snap: AgentSnapshot) -> None:
         self._last_snap = snap
         streak = compute_streak(snap.daily_history)
@@ -227,13 +237,55 @@ class StatsPage(QWidget):
             format_minutes_vi(summary["entertainment_min"] + summary["other_min"])
         )
         self._kpi_target[1].setText(f"{summary['on_target_days']} / {summary['days']} ngày")
-        self._kpi_avg[1].setText(f"{summary['avg_min']} phút/ngày")
 
-        ranks = (snap.top_apps, snap.top_domains)
+        # Week-over-week comparison using guaranteed screen-time totals
+        prev_window = snap.daily_history[-(self._days * 2) : -self._days]
+        if prev_window:
+            prev_total = sum(d.total_min for d in prev_window)
+            diff = summary["total_min"] - prev_total
+            sign = "+" if diff > 0 else ""
+            pct = f" ({sign}{round(diff * 100 / prev_total)}%)" if prev_total > 0 else ""
+            self._kpi_avg[1].setText(f"{summary['avg_min']}p/ngày · {sign}{diff}p{pct}")
+        else:
+            self._kpi_avg[1].setText(f"{summary['avg_min']} phút/ngày")
+
+        ranks = (self._share_top_apps, self._share_top_domains, snap.top_apps, snap.top_domains)
         if ranks != self._last_ranks:
-            self._last_ranks = (list(snap.top_apps), list(snap.top_domains))
-            self._populate_rank_list(self._apps_lay, snap.top_apps)
-            self._populate_rank_list(self._domains_lay, snap.top_domains)
+            self._last_ranks = (
+                self._share_top_apps,
+                self._share_top_domains,
+                list(snap.top_apps),
+                list(snap.top_domains),
+            )
+            if self._share_top_apps:
+                self._populate_rank_list(self._apps_lay, snap.top_apps)
+            else:
+                self._populate_hidden_box(
+                    self._apps_lay,
+                    "Em đang chọn ẩn bảng xếp hạng ứng dụng. Bật lại ở tab Minh bạch nếu muốn xem.",
+                )
+            if self._share_top_domains:
+                self._populate_rank_list(self._domains_lay, snap.top_domains)
+            else:
+                self._populate_hidden_box(
+                    self._domains_lay,
+                    (
+                        "Em đang chọn ẩn bảng xếp hạng trang web. "
+                        "Bật lại ở tab Minh bạch nếu muốn xem."
+                    ),
+                )
+
+    @staticmethod
+    def _populate_hidden_box(layout: QVBoxLayout, message: str) -> None:
+        while layout.count():
+            it = layout.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        lbl = QLabel(message)
+        lbl.setWordWrap(True)
+        lbl.setProperty("role", "muted")
+        lbl.setStyleSheet("padding: 8px 4px;")
+        layout.addWidget(lbl)
 
     @staticmethod
     def _populate_rank_list(layout: QVBoxLayout, items: list[UsageRankItem]) -> None:
@@ -244,9 +296,7 @@ class StatsPage(QWidget):
 
         for idx, item in enumerate(items[:10], start=1):
             row = QFrame()
-            row.setStyleSheet(
-                f"background-color: {PALETTE['bg_canvas']}; border-radius: 12px; border: none;"
-            )
+            row.setProperty("role", "rank_row")
             r_lay = QHBoxLayout(row)
             r_lay.setContentsMargins(12, 8, 12, 8)
             r_lay.setAlignment(Qt.AlignmentFlag.AlignVCenter)
@@ -258,10 +308,7 @@ class StatsPage(QWidget):
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setStyleSheet("font-weight: 700;")
             cat = QLabel(item.category)
-            cat.setStyleSheet(
-                f"background-color: {PALETTE['bg_card']}; color: {PALETTE['text_secondary']}; "
-                "border-radius: 8px; padding: 2px 8px; font-size: 11px;"
-            )
+            cat.setProperty("role", "cat_pill")
             mins = QLabel(f"{item.minutes}p")
             mins.setStyleSheet("font-weight: 700;")
 

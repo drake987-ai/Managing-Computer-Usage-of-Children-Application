@@ -18,6 +18,28 @@
 </header>
 
 <main class="container stack">
+  <!-- Mandatory Terms & Privacy Consent Gate (must scroll to bottom before viewing) -->
+  <section id="cv-terms-gate" class="card stack hidden">
+    <h2 style="margin-bottom: 4px;">Điều khoản sử dụng &amp; Chính sách minh bạch (NT1–NT6)</h2>
+    <div class="muted">Hãy cuộn đọc hết điều khoản bên dưới để biết rõ OpenGuard Kids ghi nhận gì về em trước khi sử dụng.</div>
+    <div id="cv-terms-scroll" class="card card-cream" style="max-height: 210px; overflow-y: auto; font-size: 13px; line-height: 1.6;">
+      <p><strong>1. Mục đích đồng hành:</strong> Ứng dụng giúp em cân bằng giữa học tập, nghỉ mắt và giải trí cùng ba mẹ — không theo dõi lén.</p>
+      <p><strong>2. Dữ liệu bắt buộc luôn có:</strong> Tổng thời gian sử dụng màn hình theo ngày, phân mục (Học tập / Trò chơi / Khác) và số lần chặn để đồng hồ hoạt động.</p>
+      <p><strong>3. Dữ liệu chi tiết TÙY CHỌN:</strong> Bảng xếp hạng tên ứng dụng (.exe) dùng nhiều nhất và bảng xếp hạng tên trang web chính. Em có thể bật hoặc tắt bất cứ lúc nào.</p>
+      <p><strong>4. Cam kết KHÔNG BAO GIỜ ghi nhận (NT2):</strong> Không đọc tin nhắn, email, bài làm riêng; không ghi phím gõ; không chụp ảnh màn hình; không bật camera/micro; không lưu URL chi tiết.</p>
+      <p><strong>5. Quyền khẩn cấp &amp; xóa dữ liệu (NT5, NT6):</strong> Tổng đài 111, 113/114/115 và trang trường học không bao giờ bị chặn. Dữ liệu chỉ lưu tối đa 90 ngày và mọi thay đổi luật của ba mẹ đều hiện rõ trong Nhật ký minh bạch.</p>
+    </div>
+    <div id="cv-terms-hint" class="muted" style="color: var(--accent-orange); font-weight: 700;">⬇ Cuộn xuống cuối khung trên để mở nút Đồng ý.</div>
+    <label class="cat-pill">
+      <input type="checkbox" id="cv-terms-cb" disabled />
+      Em đã đọc hết toàn bộ điều khoản và chính sách ghi nhận ở trên
+    </label>
+    <div>
+      <button type="button" id="cv-terms-accept-btn" class="btn btn-green" disabled>Đồng ý &amp; Bắt đầu</button>
+    </div>
+  </section>
+
+  <div id="cv-main-content" class="stack">
   <div class="card card-cream row" style="gap: 18px;">
     <img src="/static/img/mascot_base.png" alt="Mèo Miu" width="84" height="84" />
     <div style="flex: 1; min-width: 220px;">
@@ -25,6 +47,16 @@
       <div class="muted" style="font-size: 13px;">
         Ứng dụng chỉ ghi tên app, tên trang web chính và thời gian dùng — <strong>không bao giờ</strong> đọc tin nhắn, ghi phím hay chụp màn hình.
       </div>
+    </div>
+  </div>
+
+  <div class="card card-blue stack">
+    <h3 style="margin-bottom: 2px;">Tùy chỉnh quyền riêng tư của em</h3>
+    <div class="muted">Biểu đồ tổng thời gian màn hình luôn hoạt động. Em có thể chọn bật hoặc ẩn bảng xếp hạng chi tiết bên dưới:</div>
+    <div id="cv-proposal-banner" class="card card-cream hidden" style="padding: 10px 12px; font-weight: 600;"></div>
+    <div class="row">
+      <label class="cat-pill"><input type="checkbox" id="cv-pref-apps" checked /> Hiển thị bảng xếp hạng ứng dụng dùng nhiều</label>
+      <label class="cat-pill"><input type="checkbox" id="cv-pref-domains" checked /> Hiển thị bảng xếp hạng trang web chính</label>
     </div>
   </div>
 
@@ -49,16 +81,17 @@
 
   <div class="card stack">
     <h3>Biểu đồ sử dụng của em</h3>
+    <div class="muted" id="cv-delta-note"></div>
     <div id="cv-chart-wrap"></div>
   </div>
 
   <div class="grid-2">
     <div class="card stack">
-      <h3>Ứng dụng em mở nhiều nhất</h3>
+      <h3>Ứng dụng em mở nhiều nhất (tùy chọn)</h3>
       <div id="cv-top-apps" class="stack"></div>
     </div>
     <div class="card stack">
-      <h3>Trang web chính em đã truy cập</h3>
+      <h3>Trang web chính em đã truy cập (tùy chọn)</h3>
       <div id="cv-top-domains" class="stack"></div>
     </div>
   </div>
@@ -67,6 +100,7 @@
     <h3>Nhật ký thay đổi luật của ba mẹ (NT5)</h3>
     <div class="muted">Mỗi lần ba mẹ chỉnh thời gian hoặc danh sách trang web đều hiện rõ tại đây.</div>
     <div id="cv-audit-list" class="stack"></div>
+  </div>
   </div>
 </main>
 

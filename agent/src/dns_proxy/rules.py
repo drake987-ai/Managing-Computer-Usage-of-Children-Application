@@ -131,11 +131,22 @@ def _domain_set(values: Iterable[Any]) -> frozenset[str]:
     return frozenset(h for v in values if isinstance(v, str) and (h := normalize_host(v)))
 
 
+def _keyword_set(values: Iterable[Any]) -> frozenset[str]:
+    out: set[str] = set()
+    for v in values:
+        if isinstance(v, str):
+            kw = v.strip().lower()
+            if len(kw) >= 3 and "/" not in kw and " " not in kw and ":" not in kw:
+                out.add(kw)
+    return frozenset(out)
+
+
 @dataclass(frozen=True)
 class DomainRules:
     set_by: str
     allow: frozenset[str] = frozenset()
     block: frozenset[str] = frozenset()
+    blocked_keywords: frozenset[str] = frozenset()
     blocked_categories: frozenset[str] = frozenset()
     safesearch: bool = False
     doh_block: bool = False
@@ -158,6 +169,7 @@ class DomainRules:
             set_by=set_by,
             allow=_domain_set(domains.get("allow") or []),
             block=_domain_set(domains.get("block") or []),
+            blocked_keywords=_keyword_set(domains.get("keywords") or []),
             blocked_categories=frozenset(c for c in cats if c in CATEGORY_NAMES),
             safesearch=body.get("safesearch") is True,
             doh_block=body.get("doh_block") is True,
@@ -213,6 +225,17 @@ class DomainRules:
                 category=category,
             )
             return Verdict(Action.BLOCK, host, domain, "category", reason)
+
+        for kw in sorted(self.blocked_keywords):
+            if kw in host:
+                reason = BlockReason(
+                    code="domain_keyword",
+                    message=(
+                        f"Trang {domain} chứa từ khóa bị chặn “{kw}” theo luật của {self.set_by}."
+                    ),
+                    set_by=self.set_by,
+                )
+                return Verdict(Action.BLOCK, host, domain, "domain_keyword", reason)
         return self._allow(host, domain, "default")
 
     def _allow(self, host: str, domain: str, rule: str) -> Verdict:

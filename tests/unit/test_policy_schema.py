@@ -126,3 +126,16 @@ def test_signature_detects_any_change_and_wrong_key() -> None:
     assert not verify_document(base64.b64encode(b"short").decode(), signed)
     with pytest.raises(ValueError):
         sign_document(key, signed)
+
+
+def test_domain_keywords_validation() -> None:
+    """NT2: từ khóa chỉ khớp hostname (3–32 ký tự chữ/số/gạch), từ chối URL/khoảng trắng."""
+    raw = _raw()
+    raw["domains"]["keywords"] = ["Casino", "bet", "bet"]
+    body = PolicyBody.model_validate(raw)
+    assert body.domains.keywords == ["bet", "casino"]
+
+    for bad in ("ab", "https://bad", "has space", "a/b"):
+        raw["domains"]["keywords"] = [bad]
+        with pytest.raises(ValidationError):
+            PolicyBody.model_validate(raw)

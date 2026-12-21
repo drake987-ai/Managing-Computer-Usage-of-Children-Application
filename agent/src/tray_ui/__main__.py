@@ -19,11 +19,22 @@ from tray_ui.http_client import HttpServiceClient, ServiceUnavailableError  # no
 from tray_ui.ipc_client import MockServiceClient  # noqa: E402
 from tray_ui.main_window import MainWindow  # noqa: E402
 from tray_ui.models import WarningStage  # noqa: E402
-from tray_ui.theme import build_app_stylesheet, build_light_palette  # noqa: E402
+from tray_ui.settings import (  # noqa: E402
+    TraySettings,
+    load_tray_settings,
+    play_alert_sound,
+    save_tray_settings,
+)
+from tray_ui.theme import (  # noqa: E402
+    build_app_stylesheet,
+    build_dark_palette,
+    build_light_palette,
+)
 from tray_ui.tray import TrayController  # noqa: E402
 from tray_ui.widgets.lock_screen import LockScreenWindow  # noqa: E402
 from tray_ui.widgets.popups import (  # noqa: E402
     BlockExplainDialog,
+    ConsentDialog,
     EyeRestDialog,
     GracePeriodDialog,
     UninstallDialog,
@@ -36,16 +47,18 @@ class TrayAppCoordinator:
     def __init__(self, app: QApplication, demo_mode: bool = False) -> None:
         self.app = app
         self.demo_mode = demo_mode
+        self.settings = load_tray_settings()
         # --demo: scripted data; otherwise the real service over local IPC (D-004)
         self.client = MockServiceClient() if demo_mode else self._real_client()
         self.tray = TrayController(demo_mode=demo_mode)
-        self.window = MainWindow(demo_mode=demo_mode)
+        self.window = MainWindow(demo_mode=demo_mode, settings=self.settings)
         self.lock_screen = LockScreenWindow(demo_mode=demo_mode)
         self.demo_panel = DemoControlPanel() if demo_mode else None
 
         self._grace_shown_for_cycle = False
         self._eye_dialog_open = False
         self._last_block_ts: str | None = None
+        self._apply_ui_settings(self.settings)
 
     @staticmethod
     def _real_client() -> HttpServiceClient:
@@ -64,6 +77,25 @@ class TrayAppCoordinator:
         QMessageBox.information(self.window, "OpenGuard Kids", str(exc))
 
     def start(self) -> int:
+        # Mandatory Terms & Privacy consent before monitoring starts (NT1/NT2)
+        if not self.demo_mode and not self.settings.terms_accepted:
+            dlg = ConsentDialog(
+                share_top_apps=self.settings.share_top_apps,
+                share_top_domains=self.settings.share_top_domains,
+            )
+            if dlg.exec() != ConsentDialog.DialogCode.Accepted:
+                return 0
+            self.settings.terms_accepted = True
+            self.settings.share_top_apps = dlg.share_top_apps
+            self.settings.share_top_domains = dlg.share_top_domains
+            save_tray_settings(self.settings)
+            self.window.privacy_page.set_privacy_prefs(
+                self.settings.share_top_apps, self.settings.share_top_domains
+            )
+            self.window.stats_page.set_privacy_prefs(
+                self.settings.share_top_apps, self.settings.share_top_domains
+            )
+
         # F5 Chống lạm dụng: if tray icon cannot be shown, agent UI must stop immediately
         if not self.tray.start():
             print(
@@ -80,6 +112,9 @@ class TrayAppCoordinator:
         self.window.wrong_block_submitted.connect(self._on_wrong_block)
         self.window.eye_rest_requested.connect(self._show_eye_rest)
         self.window.uninstall_requested.connect(self._show_uninstall)
+        self.window.settings_changed.connect(self._on_settings_changed)
+        self.window.privacy_prefs_changed.connect(self._on_privacy_prefs_changed)
+        self.window.open_terms_requested.connect(self._show_terms_dialog)
 
         self.lock_screen.ask_more_time.connect(self._on_more_time)
         self.lock_screen.demo_unlock_requested.connect(lambda: self._on_demo_action("reset_day"))
@@ -137,11 +172,15 @@ class TrayAppCoordinator:
             self._grace_shown_for_cycle = False
 
         if snap.latest_block is not None:
-            marker = f"{snap.latest_block.timestamp}:{snap.latest_block.subject}"
+            marker = (
+                f"{snap.latest_block.event_seq}:"
+                f"{snap.latest_block.timestamp}:{snap.latest_block.subject}"
+            )
             if marker != self._last_block_ts:
                 self._last_block_ts = marker
                 dlg = BlockExplainDialog(snap.latest_block, self.window)
                 dlg.report_wrong_block.connect(self.window.open_wrong_block_with_subject)
+                dlg.request_more_time.connect(lambda: self._open_tab("requests"))
                 dlg.finished.connect(self.client.dismiss_block_notice)
                 dlg.open()
 
@@ -172,6 +211,7 @@ class TrayAppCoordinator:
         if self._eye_dialog_open:
             return
         self._eye_dialog_open = True
+        play_alert_sound(self.settings.sound_enabled, self.settings.sound_kind)
         dlg = EyeRestDialog(self.window)
 
         def _done() -> None:
@@ -185,6 +225,60 @@ class TrayAppCoordinator:
     def _show_uninstall(self) -> None:
         dlg = UninstallDialog(self.client.request_uninstall, self.window)
         dlg.exec()
+
+    def _on_settings_changed(self, cfg: TraySettings) -> None:
+        cfg.terms_accepted = self.settings.terms_accepted
+        cfg.share_top_apps = self.settings.share_top_apps
+        cfg.share_top_domains = self.settings.share_top_domains
+        self.settings = cfg.normalized()
+        save_tray_settings(self.settings)
+        self._apply_ui_settings(self.settings)
+
+    def _on_privacy_prefs_changed(self, share_apps: bool, share_domains: bool) -> None:
+        self.settings.share_top_apps = share_apps
+        self.settings.share_top_domains = share_domains
+        save_tray_settings(self.settings)
+        self.window.stats_page.set_privacy_prefs(share_apps, share_domains)
+
+    def _show_terms_dialog(self) -> None:
+        dlg = ConsentDialog(
+            share_top_apps=self.settings.share_top_apps,
+            share_top_domains=self.settings.share_top_domains,
+            parent=self.window,
+        )
+        if dlg.exec() == ConsentDialog.DialogCode.Accepted:
+            self.settings.terms_accepted = True
+            self.settings.share_top_apps = dlg.share_top_apps
+            self.settings.share_top_domains = dlg.share_top_domains
+            save_tray_settings(self.settings)
+            self.window.privacy_page.set_privacy_prefs(
+                self.settings.share_top_apps, self.settings.share_top_domains
+            )
+            self.window.stats_page.set_privacy_prefs(
+                self.settings.share_top_apps, self.settings.share_top_domains
+            )
+
+    def _resolve_theme(self, mode: str) -> str:
+        if mode == "dark":
+            return "dark"
+        if mode == "system":
+            try:
+                from PySide6.QtCore import Qt
+
+                hints = self.app.styleHints()
+                if hints.colorScheme() == Qt.ColorScheme.Dark:
+                    return "dark"
+            except Exception:  # noqa: BLE001 — older Qt fallback
+                return "light"
+        return "light"
+
+    def _apply_ui_settings(self, cfg: TraySettings) -> None:
+        resolved = self._resolve_theme(cfg.theme)
+        self.app.setPalette(build_dark_palette() if resolved == "dark" else build_light_palette())
+        self.app.setStyleSheet(build_app_stylesheet(resolved, cfg.font_size))
+        setter = getattr(self.client, "set_eye_rest_minutes", None)
+        if setter is not None:
+            setter(cfg.eye_rest_min)
 
     def _on_demo_action(self, action: str) -> None:
         self._last_block_ts = None

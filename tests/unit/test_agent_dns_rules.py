@@ -224,3 +224,22 @@ def test_browser_policy_files_are_ascii() -> None:
     scripts = Path(__file__).resolve().parents[2] / "agent" / "scripts"
     for name in ("browser_policies.reg", "browser_policies_remove.reg"):
         (scripts / name).read_bytes().decode("ascii")
+
+
+def test_domain_keyword_block_respects_allow_and_emergency() -> None:
+    """NT2/NT4/NT6: từ khóa chặn theo hostname; miền luôn cho phép và NT6 luôn thắng."""
+    rules = _rules(
+        domains={
+            "keywords": ["bet", "casino", "xoso"],
+            "allow": ["alphabet.example"],
+        }
+    )
+    v = rules.decide("www.win-casino-demo.test")
+    assert v.action is Action.BLOCK and v.rule == "domain_keyword"
+    assert v.reason is not None and "casino" in v.reason.message
+    assert rules.decide("casino.freehost.test").action is Action.BLOCK
+    assert rules.decide("xoso-demo.test").action is Action.BLOCK
+    # Explicit allowlist overrides keyword match
+    assert rules.decide("alphabet.example").action is Action.ALLOW
+    # NT6 emergency allowlist always wins
+    assert rules.decide("tongdai111.vn").action is Action.ALLOW

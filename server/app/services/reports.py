@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.db.base import utcnow
 from app.db.models import ChildRequest, Event
 from app.services.policy import default_policy_body, latest_policy, policy_body
+from app.services.privacy_consent import get_privacy_consent
 
 try:
     VN_TZ: tzinfo = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -58,11 +59,18 @@ class ChildReportOut(BaseModel):
     today_min: int
     quota_today_min: int
     period_total_min: int
+    prev_period_total_min: int = 0
+    delta_min: int = 0
+    delta_pct: int | None = None
     blocked_total: int
     blocked_apps: int
     blocked_domains: int
     pending_requests: int
     streak_days: int
+    terms_accepted: bool = False
+    share_top_apps: bool = True
+    share_top_domains: bool = True
+    pending_proposals: list[str] = []
     daily: list[DailyReportPoint]
     top_apps: list[AppRankOut]
     top_domains: list[DomainRankOut]
@@ -222,17 +230,54 @@ def build_child_report(
     )
 
     today_point = daily[-1]
+    period_total_min = sum(p.minutes for p in daily)
+
+    # Previous-period screen time comparison (guaranteed screen-time data only)
+    prev_start_date = start_date - timedelta(days=days)
+    prev_start_utc = datetime(
+        prev_start_date.year, prev_start_date.month, prev_start_date.day, tzinfo=VN_TZ
+    ).astimezone(UTC)
+    prev_sec = (
+        db.scalar(
+            select(func.coalesce(func.sum(Event.duration_sec), 0)).where(
+                Event.child_id == child_id,
+                Event.ts >= prev_start_utc,
+                Event.ts < start_utc,
+                Event.type.in_(("app_stop", "app_start")),
+            )
+        )
+        or 0
+    )
+    prev_period_total_min = round(int(prev_sec) / 60)
+    delta_min = period_total_min - prev_period_total_min
+    delta_pct = (
+        round((delta_min / prev_period_total_min) * 100) if prev_period_total_min > 0 else None
+    )
+
+    privacy = get_privacy_consent(db, child_id)
+    if not privacy.share_top_apps:
+        top_apps = []
+    if not privacy.share_top_domains:
+        top_domains = []
+
     return ChildReportOut(
         child_id=child_id,
         days=days,
         today_min=today_point.minutes,
         quota_today_min=today_point.quota_min,
-        period_total_min=sum(p.minutes for p in daily),
+        period_total_min=period_total_min,
+        prev_period_total_min=prev_period_total_min,
+        delta_min=delta_min,
+        delta_pct=delta_pct,
         blocked_total=blocked_apps + blocked_domains,
         blocked_apps=blocked_apps,
         blocked_domains=blocked_domains,
         pending_requests=pending_requests,
         streak_days=streak_days,
+        terms_accepted=privacy.terms_accepted,
+        share_top_apps=privacy.share_top_apps,
+        share_top_domains=privacy.share_top_domains,
+        pending_proposals=privacy.pending_proposals,
         daily=daily,
         top_apps=top_apps,
         top_domains=top_domains,

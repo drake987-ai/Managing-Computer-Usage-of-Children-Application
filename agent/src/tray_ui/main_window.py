@@ -20,7 +20,9 @@ from tray_ui.pages.home_page import HomePage
 from tray_ui.pages.privacy_page import PrivacyPage
 from tray_ui.pages.requests_page import RequestsPage
 from tray_ui.pages.safety_page import SafetyPage
+from tray_ui.pages.settings_page import SettingsPage
 from tray_ui.pages.stats_page import StatsPage
+from tray_ui.settings import TraySettings
 from tray_ui.theme import PALETTE, TRAY_ICO_PATH, TRAY_ICON_PATH
 
 NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
@@ -29,6 +31,7 @@ NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("requests", "✎", "Yêu cầu"),
     ("privacy", "♥", "Minh bạch"),
     ("safety", "✚", "An toàn"),
+    ("settings", "⚙", "Cài đặt"),
 )
 
 
@@ -39,8 +42,16 @@ class MainWindow(QMainWindow):
     wrong_block_submitted = Signal(str, str)  # subject, reason_code
     eye_rest_requested = Signal()
     uninstall_requested = Signal()
+    settings_changed = Signal(object)  # TraySettings
+    privacy_prefs_changed = Signal(bool, bool)  # share_top_apps, share_top_domains
+    open_terms_requested = Signal()
 
-    def __init__(self, demo_mode: bool = False, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        demo_mode: bool = False,
+        settings: TraySettings | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self._demo_mode = demo_mode
         self._allow_close = False
@@ -77,9 +88,8 @@ class MainWindow(QMainWindow):
             f"color: {PALETTE['accent_orange']}; padding: 4px 8px;"
         )
         self._sub_brand = QLabel("Công cụ đồng hành")
-        self._sub_brand.setStyleSheet(
-            f"font-size: 11px; color: {PALETTE['text_muted']}; padding: 0 8px 10px 8px;"
-        )
+        self._sub_brand.setProperty("role", "muted")
+        self._sub_brand.setStyleSheet("padding: 0 8px 10px 8px;")
         s_lay.addWidget(self._brand_lbl)
         s_lay.addWidget(self._sub_brand)
 
@@ -90,6 +100,7 @@ class MainWindow(QMainWindow):
         self.requests_page = RequestsPage()
         self.privacy_page = PrivacyPage()
         self.safety_page = SafetyPage()
+        self.settings_page = SettingsPage(settings)
 
         pages = {
             "home": self.home_page,
@@ -97,6 +108,7 @@ class MainWindow(QMainWindow):
             "requests": self.requests_page,
             "privacy": self.privacy_page,
             "safety": self.safety_page,
+            "settings": self.settings_page,
         }
 
         for idx, (key, glyph, label) in enumerate(NAV_ITEMS):
@@ -121,12 +133,8 @@ class MainWindow(QMainWindow):
         s_lay.addStretch()
 
         self._sidebar_timer = QLabel("Còn lại: --:--")
+        self._sidebar_timer.setObjectName("SidebarTimer")
         self._sidebar_timer.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._sidebar_timer.setStyleSheet(
-            f"background-color: {PALETTE['bg_soft_cream']}; "
-            f"color: {PALETTE['accent_orange_hover']}; "
-            "border-radius: 12px; padding: 10px 8px; font-weight: 800; font-size: 12px;"
-        )
         s_lay.addWidget(self._sidebar_timer)
 
         outer.addWidget(self._sidebar)
@@ -139,6 +147,12 @@ class MainWindow(QMainWindow):
         self.requests_page.more_time_submitted.connect(self.more_time_submitted.emit)
         self.requests_page.wrong_block_submitted.connect(self.wrong_block_submitted.emit)
         self.safety_page.uninstall_requested.connect(self.uninstall_requested.emit)
+        self.settings_page.settings_changed.connect(self.settings_changed.emit)
+        self.privacy_page.privacy_prefs_changed.connect(self.privacy_prefs_changed.emit)
+        self.privacy_page.open_terms_requested.connect(self.open_terms_requested.emit)
+        if settings is not None:
+            self.privacy_page.set_privacy_prefs(settings.share_top_apps, settings.share_top_domains)
+            self.stats_page.set_privacy_prefs(settings.share_top_apps, settings.share_top_domains)
 
         self.select_tab("home")
 
@@ -207,6 +221,7 @@ class MainWindow(QMainWindow):
         self.requests_page.set_compact_mode(compact)
         self.privacy_page.set_compact_mode(compact)
         self.safety_page.set_compact_mode(compact)
+        self.settings_page.set_compact_mode(compact)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         if self._allow_close:

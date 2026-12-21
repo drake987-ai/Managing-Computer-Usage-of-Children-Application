@@ -39,6 +39,12 @@ from app.services.policy import (
     latest_policy,
     policy_body,
 )
+from app.services.privacy_consent import (
+    PrivacyConsentOut,
+    PrivacyField,
+    get_privacy_consent,
+    propose_privacy_open,
+)
 from app.services.reports import ChildReportOut, build_child_report, export_child_report_csv
 from app.services.requests import RequestError, answer_request
 from app.services.retention import purge_child_data
@@ -760,3 +766,41 @@ def open_child_view_session(
     db.commit()
     set_session_cookie(response, raw_id)
     return {"role": row.role, "csrf_token": row.csrf_token, "redirect": "/child-view"}
+
+
+class PrivacyProposalIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    field: PrivacyField
+
+
+@router.get("/children/{child_id}/privacy")
+def get_child_privacy_state(
+    child_id: int,
+    p: ParentPrincipal,
+    db: DbSession,
+) -> PrivacyConsentOut:
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    return get_privacy_consent(db, child.id)
+
+
+@router.post("/children/{child_id}/privacy-proposal")
+def request_child_privacy_open(
+    child_id: int,
+    body: PrivacyProposalIn,
+    request: Request,
+    p: ParentPrincipal,
+    db: DbSession,
+) -> PrivacyConsentOut:
+    """Parent respectfully asks the child to re-enable a hidden detailed ranking box."""
+    assert p.parent_id is not None
+    child = _owned_child(db, p.parent_id, child_id)
+    res = propose_privacy_open(
+        db,
+        parent_id=p.parent_id,
+        child_id=child.id,
+        field=body.field,
+        ip=client_ip(request),
+    )
+    db.commit()
+    return res

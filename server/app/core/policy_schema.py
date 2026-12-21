@@ -33,6 +33,8 @@ MINUTES_PER_DAY = 24 * 60
 _DOMAIN_RE = re.compile(
     r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$"
 )
+# Hostname-only keyword filter (NT2): letters/digits/hyphens, 3..32 chars, no URL/path/query.
+_KEYWORD_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,31}$")
 _EXE_RE = re.compile(r"^[^\\/:*?\"<>|]{1,64}\.exe$", re.IGNORECASE)
 _GROUP_ID_RE = r"^[a-z][a-z0-9_]{0,23}$"
 # PHC string of argon2id (passlib/argon2-cffi), e.g. $argon2id$v=19$m=65536,t=3,p=4$salt$hash
@@ -100,11 +102,26 @@ class AppGroup(_Strict):
 class DomainRules(_Strict):
     block: list[str] = Field(default_factory=list, max_length=1000)
     allow: list[str] = Field(default_factory=list, max_length=1000)
+    # Optional hostname-only keywords (e.g. "bet", "casino") — never URLs or page content (NT2).
+    keywords: list[str] = Field(default_factory=list, max_length=100)
 
     @field_validator("block", "allow")
     @classmethod
     def _domains(cls, v: list[str]) -> list[str]:
         return sorted({_check_domain(d) for d in v})
+
+    @field_validator("keywords")
+    @classmethod
+    def _keywords(cls, v: list[str]) -> list[str]:
+        out: set[str] = set()
+        for raw in v:
+            kw = raw.strip().lower()
+            if not _KEYWORD_RE.match(kw):
+                raise ValueError(
+                    "từ khóa tên miền chỉ gồm chữ/số/dấu gạch (3–32 ký tự), không nhận URL"
+                )
+            out.add(kw)
+        return sorted(out)
 
 
 class Offline(_Strict):
