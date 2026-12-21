@@ -200,3 +200,34 @@ def test_theme_forces_explicit_light_label_and_menu_colors() -> None:
     assert "QLabel" in qss
     assert "QComboBox QAbstractItemView" in qss
     assert "QMenu" in qss
+
+
+def test_tray_settings_and_theme_font_variants(tmp_path) -> None:
+    from tray_ui.settings import TraySettings, load_tray_settings, save_tray_settings
+    from tray_ui.theme import DARK_PALETTE
+
+    path = tmp_path / "tray_settings.json"
+    cfg = TraySettings(
+        theme="dark",
+        eye_rest_min=45,
+        sound_enabled=False,
+        sound_kind="drop",
+        font_size="large",
+    )
+    save_tray_settings(cfg, path)
+    loaded = load_tray_settings(path)
+    assert loaded == cfg
+
+    # Invalid values normalize safely
+    bad = TraySettings(theme="neon", eye_rest_min=99, sound_kind="siren", font_size="huge")
+    norm = bad.normalized()
+    assert norm.theme == "light"
+    assert norm.eye_rest_min == 20
+    assert norm.sound_kind == "chime"
+    assert norm.font_size == "medium"
+
+    dark_qss = build_app_stylesheet("dark", "large")
+    assert DARK_PALETTE["bg_canvas"] in dark_qss
+    assert "font-size: 15px;" in dark_qss
+    assert "font-size: 12px;" in build_app_stylesheet("light", "small")
+    assert "font-size: 13px;" in build_app_stylesheet("light", "medium")

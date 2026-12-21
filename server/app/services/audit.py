@@ -150,6 +150,7 @@ _LIST_FIELDS = {
     "apps.allow": ("Thêm app luôn được dùng", "Bỏ app khỏi danh sách luôn được dùng"),
     "domains.block": ("Thêm trang web bị chặn", "Bỏ chặn trang web"),
     "domains.allow": ("Thêm trang web luôn được vào", "Bỏ trang web khỏi danh sách được vào"),
+    "domains.keywords": ("Thêm từ khóa chặn tên miền", "Bỏ từ khóa chặn tên miền"),
     "categories_blocked": ("Chặn thêm nhóm", "Bỏ chặn nhóm"),
 }
 _SWITCH_FIELDS = {
@@ -254,6 +255,8 @@ def _describe(
         "request.answer": "Bố mẹ đã trả lời yêu cầu của em.",
         "child.purge": "Xóa toàn bộ dữ liệu sử dụng máy của em.",
         "child_view.open": "Mở chế độ xem minh bạch cho em.",
+        "child.privacy_consent": "Cập nhật đồng ý điều khoản và mức chia sẻ dữ liệu chi tiết.",
+        "parent.privacy_propose": "Ba mẹ đề nghị mở lại mục thống kê chi tiết để cùng xem.",
         "auth.totp_enable": "Bật xác thực 2 yếu tố (TOTP) cho tài khoản phụ huynh.",
         "auth.totp_disable": "Tắt xác thực 2 yếu tố (TOTP) cho tài khoản phụ huynh.",
         "admin.category_upsert": "Cập nhật phân loại tên miền hệ thống.",

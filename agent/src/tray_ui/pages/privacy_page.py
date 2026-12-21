@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -22,10 +24,14 @@ from tray_ui.widgets.mascot import MascotWidget
 class PrivacyPage(QWidget):
     """NT1 ('Ứng dụng này ghi nhận gì về em') & NT5 (Parent rule-change log)."""
 
+    privacy_prefs_changed = Signal(bool, bool)  # share_top_apps, share_top_domains
+    open_terms_requested = Signal()
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._compact = False
         self._last_audit: list[AuditEntry] | None = None
+        self._syncing_prefs = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -48,7 +54,7 @@ class PrivacyPage(QWidget):
             "Mọi dữ liệu chỉ được giữ tối đa 90 ngày và ba mẹ có thể xóa sạch bất cứ lúc nào."
         )
         desc.setWordWrap(True)
-        desc.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 13px;")
+        desc.setProperty("role", "secondary")
         text_col.addWidget(title)
         text_col.addWidget(desc)
         b_lay.addLayout(text_col, 1)
@@ -104,6 +110,42 @@ class PrivacyPage(QWidget):
         self._cols_grid.addWidget(self._no_card, 0, 1)
         root.addLayout(self._cols_grid)
 
+        # Child granular privacy controls (NT2/NT5)
+        prefs_card = QFrame()
+        prefs_card.setProperty("class", "SoftBlueCard")
+        p_lay = QVBoxLayout(prefs_card)
+        p_lay.setContentsMargins(20, 16, 20, 16)
+        p_lay.setSpacing(8)
+        p_head = QHBoxLayout()
+        p_title = QLabel("Tùy chỉnh mức chia sẻ thông tin chi tiết của em")
+        p_title.setStyleSheet("font-size: 15px; font-weight: 800;")
+        terms_btn = QPushButton("Xem lại Điều khoản")
+        terms_btn.setProperty("class", "SecondaryBtn")
+        terms_btn.clicked.connect(self.open_terms_requested.emit)
+        p_head.addWidget(p_title)
+        p_head.addStretch()
+        p_head.addWidget(terms_btn)
+        p_lay.addLayout(p_head)
+        p_sub = QLabel(
+            "Biểu đồ tổng thời gian màn hình và phân mục (Học tập/Trò chơi/Khác) luôn hoạt động. "
+            "Nếu em tắt 1 mục bên dưới, bảng xếp hạng chi tiết đó sẽ để trống."
+        )
+        p_sub.setWordWrap(True)
+        p_sub.setProperty("role", "secondary")
+        p_lay.addWidget(p_sub)
+
+        self._cb_share_apps = QCheckBox(
+            "Cho phép hiển thị bảng xếp hạng ứng dụng (.exe) dùng nhiều"
+        )
+        self._cb_share_apps.setChecked(True)
+        self._cb_share_domains = QCheckBox("Cho phép hiển thị bảng xếp hạng trang web chính")
+        self._cb_share_domains.setChecked(True)
+        self._cb_share_apps.toggled.connect(self._on_pref_toggled)
+        self._cb_share_domains.toggled.connect(self._on_pref_toggled)
+        p_lay.addWidget(self._cb_share_apps)
+        p_lay.addWidget(self._cb_share_domains)
+        root.addWidget(prefs_card)
+
         # Parent rule-change audit log (NT5)
         audit_card = QFrame()
         audit_card.setProperty("class", "FlatCard")
@@ -117,7 +159,7 @@ class PrivacyPage(QWidget):
             "hệ thống đều ghi rõ để em biết."
         )
         a_sub.setWordWrap(True)
-        a_sub.setStyleSheet(f"color: {PALETTE['text_secondary']}; font-size: 12px;")
+        a_sub.setProperty("role", "secondary")
         a_lay.addWidget(a_title)
         a_lay.addWidget(a_sub)
         self._audit_body = QVBoxLayout()
@@ -125,6 +167,20 @@ class PrivacyPage(QWidget):
         a_lay.addLayout(self._audit_body)
         root.addWidget(audit_card)
         root.addStretch()
+
+    def set_privacy_prefs(self, share_top_apps: bool, share_top_domains: bool) -> None:
+        self._syncing_prefs = True
+        self._cb_share_apps.setChecked(share_top_apps)
+        self._cb_share_domains.setChecked(share_top_domains)
+        self._syncing_prefs = False
+
+    def _on_pref_toggled(self) -> None:
+        if self._syncing_prefs:
+            return
+        self.privacy_prefs_changed.emit(
+            bool(self._cb_share_apps.isChecked()),
+            bool(self._cb_share_domains.isChecked()),
+        )
 
     def set_compact_mode(self, compact: bool) -> None:
         if self._compact == compact:

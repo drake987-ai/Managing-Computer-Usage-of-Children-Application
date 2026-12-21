@@ -24,6 +24,7 @@
     <button type="button" class="tab-btn" data-tab="devices">Yêu cầu &amp; Thiết bị</button>
     <button type="button" class="tab-btn" data-tab="reports">Báo cáo &amp; Biểu đồ</button>
     <button type="button" class="tab-btn" data-tab="audit">Nhật ký kiểm toán</button>
+    <button type="button" class="tab-btn" data-tab="settings">Cài đặt</button>
     <button type="button" id="admin-tab-btn" class="tab-btn hidden" data-tab="admin">Quản trị tên miền (Admin)</button>
   </nav>
 
@@ -135,20 +136,38 @@
     <div class="card stack">
       <div class="row" style="justify-content: space-between;">
         <div>
-          <h3 style="margin-bottom: 2px;">Lịch tuần cho phép sử dụng (Ma trận 7×48 ô 30 phút)</h3>
-          <div class="muted">Bấm vào từng ô (màu xanh = cho phép, xám = khóa) hoặc dùng nút mẫu nhanh cho từng ngày.</div>
+          <h3 style="margin-bottom: 2px;">Lịch tuần cho phép sử dụng (7×48 ô · mỗi ô 30 phút)</h3>
+          <div class="muted">Nhấn giữ và rê chuột để chọn/bỏ hàng loạt ô (xanh = cho phép, xám = khóa).</div>
         </div>
         <div class="row">
           <button type="button" class="btn btn-secondary btn-sm" id="sched-preset-school">Mẫu đi học (07:00–20:30)</button>
           <button type="button" class="btn btn-secondary btn-sm" id="sched-preset-open">Mở toàn tuần</button>
         </div>
       </div>
+
+      <div class="sched-toolbar">
+        <div class="row" style="gap: 8px;">
+          <label class="muted" style="font-weight: 700;">Chọn nhanh:</label>
+          <select id="sched-range-start" class="inline-select sched-mini-select" aria-label="Giờ bắt đầu"></select>
+          <span class="muted">đến</span>
+          <select id="sched-range-end" class="inline-select sched-mini-select" aria-label="Giờ kết thúc"></select>
+          <select id="sched-range-days" class="inline-select sched-mini-select" aria-label="Nhóm ngày">
+            <option value="weekdays">T2–T6</option>
+            <option value="weekend">T7–CN</option>
+            <option value="all">Cả tuần</option>
+          </select>
+          <button type="button" class="btn btn-green btn-sm" id="sched-range-allow">Cho phép</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="sched-range-block">Khóa</button>
+        </div>
+        <div id="sched-hover-info" class="sched-hover-badge">Rê chuột vào ô lịch để xem giờ cụ thể</div>
+      </div>
+
       <div class="schedule-wrap">
         <div class="sched-hours">
           <span></span>
           <span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span>
           <span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span>
-          <span>Mẫu nhanh</span>
+          <span>Nhanh</span>
         </div>
         <div id="schedule-grid" class="schedule-grid"></div>
       </div>
@@ -156,7 +175,10 @@
 
     <div class="grid-2">
       <div class="card stack">
-        <h3>Phân loại Website (6 nhóm) &amp; An toàn tìm kiếm</h3>
+        <div>
+          <h3 style="margin-bottom: 2px;">1. Chặn Trang web (qua mạng DNS)</h3>
+          <div class="muted">Áp dụng cho mọi trình duyệt — lọc theo nhóm nội dung hoặc tên miền cụ thể.</div>
+        </div>
         <div id="category-checks" class="cat-grid"></div>
         <div class="row" style="padding-top: 6px;">
           <label class="cat-pill"><input type="checkbox" id="pol-safesearch" /> Cưỡng chế SafeSearch</label>
@@ -168,23 +190,42 @@
             <textarea id="pol-domains-block" rows="4" placeholder="vd: game-demo.example"></textarea>
           </div>
           <div>
-            <label class="field-label" for="pol-domains-allow">Tên miền luôn cho phép</label>
+            <label class="field-label" for="pol-domains-allow">Tên miền luôn cho phép (ghi đè chặn)</label>
             <textarea id="pol-domains-allow" rows="4" placeholder="vd: vio.edu.vn"></textarea>
+          </div>
+        </div>
+        <div class="row" style="gap: 6px;">
+          <span class="muted" style="font-weight: 700;">Thêm nhanh gợi ý chặn:</span>
+          <button type="button" class="chip" data-domain-preset="social">+ Mạng xã hội</button>
+          <button type="button" class="chip" data-domain-preset="games">+ Web game</button>
+        </div>
+        <div>
+          <label class="field-label" for="pol-domains-keywords">Từ khóa chặn trên tên miền (tùy chọn — chỉ khớp hostname DNS, không quét nội dung hay URL đầy đủ)</label>
+          <textarea id="pol-domains-keywords" rows="2" placeholder="vd: bet&#10;casino"></textarea>
+          <div class="row" style="gap: 6px; margin-top: 6px;">
+            <span class="muted">Gợi ý từ khóa:</span>
+            <button type="button" class="chip" data-kw-preset="bet">+ bet</button>
+            <button type="button" class="chip" data-kw-preset="casino">+ casino</button>
+            <button type="button" class="chip" data-kw-preset="xoso">+ xoso</button>
           </div>
         </div>
       </div>
 
       <div class="card stack">
-        <h3>Ứng dụng chặn / cho phép &amp; Ngân sách nhóm</h3>
-        <div class="muted">Nhập tên file <code>.exe</code> (hoặc kèm mã SHA-256) và lý do hiển thị cho trẻ (NT4).</div>
+        <div>
+          <h3 style="margin-bottom: 2px;">2. Chặn Phần mềm trên máy (.exe)</h3>
+          <div class="muted">Áp dụng cho ứng dụng/game cài sẵn — kiểm tra tên file và mã SHA-256 chống đổi tên.</div>
+        </div>
         <div class="row">
-          <input id="app-rule-name" type="text" placeholder="Tên file (vd: game.exe)" style="flex: 1; min-width: 120px;" />
-          <input id="app-rule-reason" type="text" maxlength="80" placeholder="Lý do hiển thị cho trẻ" style="flex: 1; min-width: 140px;" />
+          <input id="app-rule-name" type="text" placeholder="Tên file (vd: game.exe)" style="flex: 1; min-width: 115px;" />
+          <input id="app-rule-reason" type="text" maxlength="80" placeholder="Lý do hiển thị cho trẻ" style="flex: 1; min-width: 125px;" />
+        </div>
+        <div class="row">
           <select id="app-rule-mode" class="inline-select">
             <option value="block">Chặn</option>
             <option value="allow">Cho phép</option>
           </select>
-          <button type="button" class="btn btn-secondary btn-sm" id="add-app-rule-btn">+ Thêm</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="add-app-rule-btn">+ Thêm luật ứng dụng</button>
         </div>
         <div id="app-rules-list" class="stack"></div>
 
@@ -278,7 +319,7 @@
       <div class="row" style="justify-content: space-between;">
         <div>
           <h3 style="margin-bottom: 2px;">Biểu đồ thời lượng &amp; Thống kê (F3)</h3>
-          <div class="muted">Cùng bộ số liệu mà trẻ xem được ở chế độ Minh bạch (NT5).</div>
+          <div class="muted" id="report-delta-note">Biểu đồ dựa trên dữ liệu thời gian màn hình cơ bản (luôn sẵn có).</div>
         </div>
         <div class="row no-print">
           <button type="button" class="chip active" data-report-days="7">7 ngày</button>
@@ -292,11 +333,11 @@
 
     <div class="grid-2">
       <div class="card stack">
-        <h3>Top 10 Ứng dụng sử dụng nhiều</h3>
+        <h3>Top 10 Ứng dụng sử dụng nhiều (tùy chọn theo đồng ý của trẻ)</h3>
         <div id="report-top-apps" class="stack"></div>
       </div>
       <div class="card stack">
-        <h3>Top 10 Tên miền (chỉ tên miền cấp 2)</h3>
+        <h3>Top 10 Tên miền chính (tùy chọn theo đồng ý của trẻ)</h3>
         <div id="report-top-domains" class="stack"></div>
       </div>
     </div>
@@ -329,6 +370,61 @@
           </thead>
           <tbody id="audit-tbody"></tbody>
         </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: SETTINGS (theme, font size, rest cycle, alert sound) -->
+  <section id="tab-settings" class="tab-panel stack hidden">
+    <div class="grid-2">
+      <div class="card stack">
+        <h3>Giao diện &amp; Cỡ chữ</h3>
+        <div class="muted">Lưu ngay trên trình duyệt này để dễ đọc và tránh mỏi mắt.</div>
+        <div>
+          <label class="field-label" for="set-theme">Chủ đề giao diện</label>
+          <select id="set-theme">
+            <option value="light">Sáng (mặc định)</option>
+            <option value="dark">Tối (bảo vệ mắt ban đêm)</option>
+            <option value="system">Theo hệ điều hành</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="set-font-size">Cỡ chữ (3 mức)</label>
+          <select id="set-font-size">
+            <option value="small">Nhỏ (13px — gọn nhiều thông tin)</option>
+            <option value="medium">Vừa (14px — mặc định)</option>
+            <option value="large">Lớn (16px — dễ đọc, không vỡ khung)</option>
+          </select>
+        </div>
+        <div class="card card-cream" id="set-font-preview">
+          <strong>Xem trước cỡ chữ:</strong> OpenGuard Kids — Công cụ đồng hành cùng con trên không gian mạng.
+        </div>
+      </div>
+
+      <div class="card stack">
+        <h3>Nhắc nghỉ mắt &amp; Âm báo</h3>
+        <div class="muted">Tùy chỉnh nhắc nhở và âm thanh thông báo nhẹ nhàng.</div>
+        <div>
+          <label class="field-label" for="set-eye-rest-min">Chu kỳ nhắc nghỉ mắt gợi ý</label>
+          <select id="set-eye-rest-min">
+            <option value="20">Mỗi 20 phút (quy tắc 20-20-20)</option>
+            <option value="30">Mỗi 30 phút</option>
+            <option value="45">Mỗi 45 phút (theo tiết học)</option>
+          </select>
+        </div>
+        <label class="cat-pill">
+          <input type="checkbox" id="set-sound-enabled" />
+          Bật âm báo nhẹ khi có thông báo quan trọng
+        </label>
+        <div class="row">
+          <select id="set-sound-kind" style="flex: 1;">
+            <option value="chime">Chuông nhẹ</option>
+            <option value="drop">Giọt nước</option>
+            <option value="soft_beep">Bíp ngắn êm</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="set-sound-test-btn">Nghe thử</button>
+        </div>
+        <div class="muted">Lưu ý: Chu kỳ nhắc nghỉ mắt trên máy trẻ cũng chỉnh được riêng trong mục Cài đặt của Tray UI.</div>
       </div>
     </div>
   </section>

@@ -6,12 +6,14 @@ from html import escape
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -25,6 +27,7 @@ class BlockExplainDialog(QDialog):
     """NT4: Explains why an app/website was blocked and who created the rule."""
 
     report_wrong_block = Signal(str)
+    request_more_time = Signal()
 
     def __init__(self, notice: BlockNotice, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -92,11 +95,16 @@ class BlockExplainDialog(QDialog):
         wrong_btn.setProperty("class", "SecondaryBtn")
         wrong_btn.clicked.connect(self._on_wrong_block)
 
+        more_btn = QPushButton("Xin thêm giờ")
+        more_btn.setProperty("class", "SecondaryBtn")
+        more_btn.clicked.connect(self._on_more_time)
+
         ok_btn = QPushButton("Đã hiểu")
         ok_btn.setProperty("class", "PrimaryBtn")
         ok_btn.clicked.connect(self.accept)
 
         btn_row.addWidget(wrong_btn)
+        btn_row.addWidget(more_btn)
         btn_row.addStretch()
         btn_row.addWidget(ok_btn)
         card_lay.addLayout(btn_row)
@@ -105,6 +113,10 @@ class BlockExplainDialog(QDialog):
 
     def _on_wrong_block(self) -> None:
         self.report_wrong_block.emit(self._notice.subject)
+        self.accept()
+
+    def _on_more_time(self) -> None:
+        self.request_more_time.emit()
         self.accept()
 
 
@@ -300,3 +312,136 @@ class UninstallDialog(QDialog):
         color = PALETTE["accent_green"] if ok else PALETTE["accent_rose"]
         self._status.setStyleSheet(f"color: {color}; font-weight: 600;")
         self._status.setText(msg)
+
+
+TERMS_AND_PRIVACY_TEXT = (
+    "ĐIỀU KHOẢN SỬ DỤNG & CHÍNH SÁCH MINH BẠCH (NT1–NT6)\n\n"
+    "1. Mục đích đồng hành (không theo dõi lén):\n"
+    "OpenGuard Kids giúp em cân bằng giữa học tập, nghỉ mắt và giải trí cùng ba mẹ. "
+    "Biểu tượng ứng dụng luôn hiển thị rõ trên khay hệ thống; nếu biểu tượng tắt, "
+    "dịch vụ sẽ tạm dừng kiểm soát.\n\n"
+    "2. Dữ liệu bắt buộc để đồng hồ hoạt động:\n"
+    "- Tổng thời gian sử dụng màn hình theo ngày và theo phân mục (Học tập / Trò chơi / Khác).\n"
+    "- Số lần chặn trang/ứng dụng và các yêu cầu 'Xin thêm giờ' em gửi cho ba mẹ.\n\n"
+    "3. Dữ liệu chi tiết TÙY CHỌN (em có quyền bật/tắt bất cứ lúc nào):\n"
+    "- Bảng xếp hạng tên ứng dụng (.exe) dùng nhiều nhất.\n"
+    "- Bảng xếp hạng tên miền chính (ví dụ: vio.edu.vn) đã truy cập.\n"
+    "Nếu em tắt một mục, bảng xếp hạng đó sẽ để trống trên cả màn hình của em và ba mẹ.\n\n"
+    "4. Cam kết KHÔNG BAO GIỜ ghi nhận (NT2):\n"
+    "- Không đọc tin nhắn, email, bài làm riêng hay lịch sử gõ phím (mật khẩu).\n"
+    "- Không chụp ảnh màn hình, không bật camera hay micro.\n"
+    "- Không lưu đường dẫn chi tiết bên trong trang web (chỉ tên miền chính).\n\n"
+    "5. Quyền an toàn khẩn cấp & lưu trữ (NT5, NT6):\n"
+    "- Tổng đài 111, 113/114/115 và cổng trường học không bao giờ bị chặn.\n"
+    "- Mọi dữ liệu chỉ lưu tối đa 90 ngày và ba mẹ có thể xóa toàn bộ bất cứ lúc nào.\n"
+    "- Mọi thay đổi luật của ba mẹ đều hiển thị rõ trong Nhật ký minh bạch."
+)
+
+
+class ConsentDialog(QDialog):
+    """Mandatory Terms & Privacy dialog: child must scroll to the bottom before accepting."""
+
+    def __init__(
+        self,
+        *,
+        share_top_apps: bool = True,
+        share_top_domains: bool = True,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Điều khoản & Chính sách Minh bạch — OpenGuard Kids")
+        self.setMinimumSize(520, 520)
+        self._scrolled_to_end = False
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(20, 20, 20, 20)
+        root.setSpacing(12)
+
+        card = QFrame()
+        card.setProperty("class", "FlatCard")
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(20, 18, 20, 18)
+        lay.setSpacing(10)
+
+        head = QHBoxLayout()
+        head.addWidget(MascotWidget(MascotMood.STUDY, size=76))
+        t_col = QVBoxLayout()
+        title = QLabel("Đọc kỹ trước khi bắt đầu cùng Mèo Miu!")
+        title.setStyleSheet("font-size: 16px; font-weight: 800;")
+        sub = QLabel("Hãy cuộn đọc hết điều khoản bên dưới để biết rõ ứng dụng ghi nhận gì về em.")
+        sub.setWordWrap(True)
+        sub.setStyleSheet(f"color: {PALETTE['text_secondary']};")
+        t_col.addWidget(title)
+        t_col.addWidget(sub)
+        head.addLayout(t_col, 1)
+        lay.addLayout(head)
+
+        self._terms_box = QTextEdit()
+        self._terms_box.setReadOnly(True)
+        self._terms_box.setPlainText(TERMS_AND_PRIVACY_TEXT)
+        self._terms_box.setMinimumHeight(210)
+        lay.addWidget(self._terms_box)
+
+        self._scroll_hint = QLabel("⬇ Hãy cuộn xuống cuối văn bản để mở nút Đồng ý.")
+        self._scroll_hint.setStyleSheet(f"color: {PALETTE['accent_orange']}; font-weight: 700;")
+        lay.addWidget(self._scroll_hint)
+
+        self._cb_apps = QCheckBox("Đồng ý hiển thị bảng xếp hạng ứng dụng (.exe) dùng nhiều")
+        self._cb_apps.setChecked(share_top_apps)
+        self._cb_domains = QCheckBox("Đồng ý hiển thị bảng xếp hạng tên miền chính đã truy cập")
+        self._cb_domains.setChecked(share_top_domains)
+        lay.addWidget(self._cb_apps)
+        lay.addWidget(self._cb_domains)
+
+        self._cb_agree = QCheckBox("Em đã đọc hết toàn bộ điều khoản và chính sách ở trên")
+        self._cb_agree.setEnabled(False)
+        self._cb_agree.toggled.connect(self._update_accept_state)
+        lay.addWidget(self._cb_agree)
+
+        btns = QHBoxLayout()
+        cancel_btn = QPushButton("Chưa đồng ý (Thoát)")
+        cancel_btn.setProperty("class", "SecondaryBtn")
+        cancel_btn.clicked.connect(self.reject)
+
+        self._accept_btn = QPushButton("Đồng ý & Bắt đầu")
+        self._accept_btn.setProperty("class", "GreenBtn")
+        self._accept_btn.setEnabled(False)
+        self._accept_btn.clicked.connect(self.accept)
+
+        btns.addWidget(cancel_btn)
+        btns.addStretch()
+        btns.addWidget(self._accept_btn)
+        lay.addLayout(btns)
+        root.addWidget(card)
+
+        sb = self._terms_box.verticalScrollBar()
+        sb.valueChanged.connect(self._on_scroll)
+        # If the text already fits without scrolling, unlock immediately
+        if sb.maximum() <= 0:
+            self._unlock_after_scroll()
+
+    def _on_scroll(self, value: int) -> None:
+        sb = self._terms_box.verticalScrollBar()
+        if value >= max(0, sb.maximum() - 4):
+            self._unlock_after_scroll()
+
+    def _unlock_after_scroll(self) -> None:
+        if self._scrolled_to_end:
+            return
+        self._scrolled_to_end = True
+        self._scroll_hint.setText(
+            "✓ Em đã đọc đến cuối điều khoản. Tích chọn bên dưới để tiếp tục."
+        )
+        self._scroll_hint.setStyleSheet(f"color: {PALETTE['accent_green']}; font-weight: 700;")
+        self._cb_agree.setEnabled(True)
+
+    def _update_accept_state(self) -> None:
+        self._accept_btn.setEnabled(self._scrolled_to_end and self._cb_agree.isChecked())
+
+    @property
+    def share_top_apps(self) -> bool:
+        return bool(self._cb_apps.isChecked())
+
+    @property
+    def share_top_domains(self) -> bool:
+        return bool(self._cb_domains.isChecked())

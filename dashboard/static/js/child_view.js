@@ -5,6 +5,26 @@
   const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
   let currentDays = 7;
 
+  // Apply shared theme & font-size preference from Dashboard Settings
+  try {
+    const saved = JSON.parse(localStorage.getItem("ogk_dashboard_settings") || "{}");
+    const mode = saved.theme || "light";
+    const resolved =
+      mode === "system"
+        ? window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light"
+        : mode === "dark"
+          ? "dark"
+          : "light";
+    document.documentElement.setAttribute("data-theme", resolved);
+    if (["small", "medium", "large"].includes(saved.fontSize)) {
+      document.documentElement.setAttribute("data-font-size", saved.fontSize);
+    }
+  } catch (_ex) {
+    // Ignore storage errors
+  }
+
   function clearEl(el) {
     while (el.firstChild) el.removeChild(el.firstChild);
   }
@@ -21,6 +41,11 @@
     const headers = { ...(opts.headers || {}) };
     if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
       headers["X-CSRF-Token"] = csrfToken;
+    }
+    if (opts.json !== undefined) {
+      headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(opts.json);
+      delete opts.json;
     }
     const res = await fetch(url, { credentials: "same-origin", ...opts, headers });
     if (res.status === 401) {
@@ -117,14 +142,60 @@
     ]);
 
     document.getElementById("cv-name").textContent = me.nickname || "em";
+
+    const gate = document.getElementById("cv-terms-gate");
+    const mainContent = document.getElementById("cv-main-content");
+    if (gate && mainContent) {
+      const needTerms = rep.terms_accepted === false;
+      gate.classList.toggle("hidden", !needTerms);
+      mainContent.classList.toggle("hidden", needTerms);
+      if (needTerms) setupTermsScroll();
+    }
+
+    const prefApps = document.getElementById("cv-pref-apps");
+    const prefDomains = document.getElementById("cv-pref-domains");
+    if (prefApps) prefApps.checked = rep.share_top_apps !== false;
+    if (prefDomains) prefDomains.checked = rep.share_top_domains !== false;
+
+    const propBanner = document.getElementById("cv-proposal-banner");
+    if (propBanner) {
+      const props = rep.pending_proposals || [];
+      if (props.length > 0) {
+        const names = props.map((f) => (f === "share_top_apps" ? "ứng dụng dùng nhiều" : "trang web chính"));
+        propBanner.textContent = `Ba mẹ đề nghị em mở lại bảng xếp hạng ${names.join(" và ")} để cùng xem báo cáo — em có thể tích chọn lại bên dưới nếu đồng ý.`;
+        propBanner.classList.remove("hidden");
+      } else {
+        propBanner.classList.add("hidden");
+      }
+    }
+
     document.getElementById("cv-today").textContent = `${rep.today_min} / ${rep.quota_today_min}p`;
     document.getElementById("cv-streak").textContent = `${rep.streak_days} ngày`;
     document.getElementById("cv-total").textContent = `${rep.period_total_min} phút`;
     document.getElementById("cv-blocked").textContent = String(rep.blocked_total);
 
+    const deltaNote = document.getElementById("cv-delta-note");
+    if (deltaNote) {
+      const sign = rep.delta_min > 0 ? "+" : "";
+      const pct = rep.delta_pct !== null && rep.delta_pct !== undefined ? ` (${sign}${rep.delta_pct}%)` : "";
+      deltaNote.textContent = `So với ${rep.days} ngày trước: ${sign}${rep.delta_min} phút${pct}.`;
+    }
+
     renderSvgChart(document.getElementById("cv-chart-wrap"), rep.daily);
-    renderRankList(document.getElementById("cv-top-apps"), rep.top_apps, "app");
-    renderRankList(document.getElementById("cv-top-domains"), rep.top_domains, "domain");
+    if (rep.share_top_apps === false) {
+      const c = document.getElementById("cv-top-apps");
+      clearEl(c);
+      c.appendChild(makeEl("div", "muted", "Em đang chọn ẩn mục này."));
+    } else {
+      renderRankList(document.getElementById("cv-top-apps"), rep.top_apps, "app");
+    }
+    if (rep.share_top_domains === false) {
+      const c = document.getElementById("cv-top-domains");
+      clearEl(c);
+      c.appendChild(makeEl("div", "muted", "Em đang chọn ẩn mục này."));
+    } else {
+      renderRankList(document.getElementById("cv-top-domains"), rep.top_domains, "domain");
+    }
 
     const auditWrap = document.getElementById("cv-audit-list");
     clearEl(auditWrap);
@@ -154,6 +225,50 @@
       currentDays = Number(btn.dataset.cvDays);
       document.querySelectorAll("[data-cv-days]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
+      await loadAll();
+    });
+  });
+
+  let termsWired = false;
+  function setupTermsScroll() {
+    if (termsWired) return;
+    termsWired = true;
+    const box = document.getElementById("cv-terms-scroll");
+    const cb = document.getElementById("cv-terms-cb");
+    const btn = document.getElementById("cv-terms-accept-btn");
+    const hint = document.getElementById("cv-terms-hint");
+    if (!box || !cb || !btn) return;
+    const unlock = () => {
+      cb.disabled = false;
+      if (hint) {
+        hint.textContent = "✓ Em đã đọc đến cuối điều khoản. Tích chọn bên dưới để tiếp tục.";
+        hint.style.color = "var(--accent-green)";
+      }
+    };
+    const checkScroll = () => {
+      if (box.scrollTop + box.clientHeight >= box.scrollHeight - 8) unlock();
+    };
+    box.addEventListener("scroll", checkScroll);
+    if (box.scrollHeight <= box.clientHeight + 8) unlock();
+    cb.addEventListener("change", () => {
+      btn.disabled = !cb.checked;
+    });
+    btn.addEventListener("click", async () => {
+      await api("/child/privacy", { method: "PUT", json: { terms_accepted: true } });
+      await loadAll();
+    });
+  }
+
+  ["cv-pref-apps", "cv-pref-domains"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("change", async () => {
+      const share_top_apps = document.getElementById("cv-pref-apps").checked;
+      const share_top_domains = document.getElementById("cv-pref-domains").checked;
+      await api("/child/privacy", {
+        method: "PUT",
+        json: { share_top_apps, share_top_domains },
+      });
       await loadAll();
     });
   });

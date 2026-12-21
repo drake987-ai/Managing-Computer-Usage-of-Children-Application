@@ -16,7 +16,48 @@
   --accent-blue: #1d4ed8;
   --accent-rose: #be123c;
   --charcoal: #1e293b;
+  --chip-active-bg: #1e293b;
+  --chip-active-fg: #ffffff;
+  --btn-solid-fg: #ffffff;
+  --badge-pending-fg: #b45309;
   --radius: 18px;
+  --base-font-size: 14px;
+}
+
+:root[data-theme="dark"] {
+  --bg-canvas: #0f172a;
+  --bg-card: #1e293b;
+  --bg-soft-cream: #3b2a1a;
+  --bg-soft-green: #143326;
+  --bg-soft-blue: #1a2d4a;
+  --bg-soft-amber: #3d2e12;
+  --bg-soft-rose: #3f1d28;
+  --bg-pill: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent-orange: #fb923c;
+  --accent-orange-hover: #fdba74;
+  --accent-green: #4ade80;
+  --accent-blue: #60a5fa;
+  --accent-rose: #fb7185;
+  --charcoal: #334155;
+  --chip-active-bg: #f1f5f9;
+  --chip-active-fg: #0f172a;
+  --btn-solid-fg: #0f172a;
+  --badge-pending-fg: #fde68a;
+}
+
+:root[data-font-size="small"] {
+  --base-font-size: 13px;
+}
+
+:root[data-font-size="medium"] {
+  --base-font-size: 14px;
+}
+
+:root[data-font-size="large"] {
+  --base-font-size: 16px;
 }
 
 * {
@@ -30,7 +71,7 @@ body {
   background: var(--bg-canvas);
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 14px;
+  font-size: var(--base-font-size);
   line-height: 1.5;
 }
 
@@ -200,7 +241,7 @@ a {
 
 .btn-primary {
   background: var(--accent-orange);
-  color: #ffffff;
+  color: var(--btn-solid-fg);
 }
 
 .btn-primary:hover {
@@ -209,7 +250,7 @@ a {
 
 .btn-green {
   background: var(--accent-green);
-  color: #ffffff;
+  color: var(--btn-solid-fg);
 }
 
 .btn-secondary {
@@ -240,8 +281,8 @@ a {
 }
 
 .chip.active {
-  background: var(--charcoal);
-  color: #ffffff;
+  background: var(--chip-active-bg);
+  color: var(--chip-active-fg);
 }
 
 input[type="text"],
@@ -283,7 +324,7 @@ label.field-label {
 
 .badge-pending {
   background: var(--bg-soft-amber);
-  color: #b45309;
+  color: var(--badge-pending-fg);
 }
 
 .badge-approved {
@@ -318,24 +359,57 @@ label.field-label {
   color: var(--accent-orange-hover);
 }
 
-/* 7x48 Schedule Matrix (mobile scrollable + touch-friendly) */
+/* 7x48 Schedule Matrix (fits laptop width cleanly, drag-to-paint + hover readout) */
+.sched-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-canvas);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+.sched-mini-select {
+  min-width: 82px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.sched-hover-badge {
+  background: var(--bg-soft-cream);
+  color: var(--accent-orange-hover);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 .schedule-wrap {
   overflow-x: auto;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
 }
 
 .schedule-grid {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: 680px;
+  gap: 5px;
+  min-width: 560px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .sched-day-row {
   display: grid;
-  grid-template-columns: 52px repeat(48, minmax(10px, 1fr)) 130px;
+  grid-template-columns: 34px repeat(48, minmax(0, 1fr)) 118px;
   gap: 2px;
   align-items: center;
+}
+
+.sched-day-row .row {
+  flex-wrap: nowrap;
 }
 
 .sched-day-label {
@@ -346,11 +420,18 @@ label.field-label {
 
 .sched-cell {
   height: 24px;
-  border-radius: 4px;
+  min-width: 0;
+  border-radius: 3px;
   border: none;
-  background: #e2e8f0;
+  background: var(--bg-pill);
   cursor: pointer;
   padding: 0;
+  touch-action: none;
+}
+
+.sched-cell:hover {
+  outline: 2px solid var(--accent-orange);
+  outline-offset: -1px;
 }
 
 .sched-cell.on {
@@ -359,10 +440,11 @@ label.field-label {
 
 .sched-hours {
   display: grid;
-  grid-template-columns: 52px repeat(8, 1fr) 130px;
+  grid-template-columns: 34px repeat(8, 1fr) 118px;
   font-size: 11px;
   color: var(--text-muted);
   margin-bottom: 4px;
+  min-width: 560px;
 }
 
 .cat-grid {
