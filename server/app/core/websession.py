@@ -15,7 +15,7 @@ import secrets
 from datetime import datetime, timedelta
 
 from fastapi import Response
-from sqlalchemy import select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.db.base import utcnow
@@ -80,6 +80,20 @@ def revoke_all_for_parent(db: Session, parent_id: int, now: datetime | None = No
         .where(WebSession.parent_id == parent_id, WebSession.revoked_at.is_(None))
         .values(revoked_at=now or utcnow())
     )
+
+
+def prune_expired_sessions(
+    db: Session, parent_id: int | None = None, now: datetime | None = None
+) -> int:
+    """Delete expired or already-revoked sessions so ``web_session`` stays compact."""
+    now = now or utcnow()
+    stmt = delete(WebSession).where(
+        or_(WebSession.expires_at <= now, WebSession.revoked_at.is_not(None))
+    )
+    if parent_id is not None:
+        stmt = stmt.where(WebSession.parent_id == parent_id)
+    result = db.execute(stmt)
+    return int(getattr(result, "rowcount", 0) or 0)
 
 
 def live_sessions_for_parent(db: Session, parent_id: int) -> list[WebSession]:

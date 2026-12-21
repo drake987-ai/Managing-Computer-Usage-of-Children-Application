@@ -15,6 +15,7 @@ from app.api import admin, agent_v1, auth, child_view, dashboard, parent
 from app.core.config import Settings, get_settings
 from app.core.csrf import CSRFMiddleware
 from app.core.device_tokens import TokenError
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.session import make_engine, make_session_factory
 from app.services import retention
 from app.services.commands import CommandBus
@@ -52,6 +53,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.command_bus = CommandBus()
+    # Security headers + static Cache-Control on every HTTP response.
+    app.add_middleware(SecurityHeadersMiddleware)
     # CSRF on every POST/PUT/PATCH/DELETE outside the bearer-token agent API (F5-2).
     app.add_middleware(CSRFMiddleware)
     app.include_router(auth.router)

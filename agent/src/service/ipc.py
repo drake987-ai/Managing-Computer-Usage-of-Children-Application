@@ -25,6 +25,7 @@ nothing about a request body is logged (NT2).
 from __future__ import annotations
 
 import dataclasses
+import functools
 import hmac
 import json
 import logging
@@ -64,20 +65,27 @@ MAX_TRACKED_SUBJECTS = 64
 EMERGENCY_ALLOWLIST_PATH = (
     Path(__file__).resolve().parents[1] / "dns_proxy" / "data" / "emergency_allowlist.txt"
 )
+HISTORY_CACHE_TTL_SEC = 5.0
 
 
-def load_emergency_domains(path: Path = EMERGENCY_ALLOWLIST_PATH) -> list[str]:
-    """Load NT6 always-allowed emergency/school domains from the bundled allowlist."""
+@functools.lru_cache(maxsize=4)
+def _load_emergency_domains_cached(path: Path) -> tuple[str, ...]:
+    """Read NT6 always-allowed emergency/school domains once per path."""
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
-        return []
+        return ()
     domains: list[str] = []
     for raw in lines:
         cleaned = raw.split("#", 1)[0].strip().lower().rstrip(".")
         if cleaned and cleaned not in domains:
             domains.append(cleaned)
-    return domains
+    return tuple(domains)
+
+
+def load_emergency_domains(path: Path = EMERGENCY_ALLOWLIST_PATH) -> list[str]:
+    """Load NT6 always-allowed emergency/school domains from the bundled allowlist."""
+    return list(_load_emergency_domains_cached(path))
 
 
 NOTICE_KINDS = {
@@ -317,6 +325,7 @@ class IpcViews:
 
     def __init__(self, runtime: Any, link: TrayLink) -> None:
         self.runtime, self.link = runtime, link
+        self._history_cache: tuple[float, str, int | None, list[dict[str, Any]]] | None = None
 
     def _policy(self) -> Any:
         return self.runtime.policies.current
@@ -399,12 +408,29 @@ class IpcViews:
             "slot": slot,
             "requests": self.link.requests,
             "recent_blocked": self.link.recent_blocked,
-            "history": self._build_history(body, day),
+            "history": self._cached_history(body, day, policy.version if policy else None),
             "top_apps": self._build_top_apps(body),
             "top_domains": self._build_top_domains(),
             "audit_logs": self._build_audit_logs(),
             "emergency_domains": load_emergency_domains(),
         }
+
+    def _cached_history(
+        self, body: Mapping[str, Any], today_day: str, policy_version: int | None
+    ) -> list[dict[str, Any]]:
+        """Cache the 30-day SQLite history summary for 5 s to avoid repeated full scans."""
+        now_mono = time.monotonic()
+        cached = self._history_cache
+        if (
+            cached is not None
+            and (now_mono - cached[0]) < HISTORY_CACHE_TTL_SEC
+            and cached[1] == today_day
+            and cached[2] == policy_version
+        ):
+            return list(cached[3])
+        rows = self._build_history(body, today_day)
+        self._history_cache = (now_mono, today_day, policy_version, rows)
+        return list(rows)
 
     def _build_history(self, body: Mapping[str, Any], today_day: str) -> list[dict[str, Any]]:
         raw_hist = self.runtime.store.usage_history(30)
