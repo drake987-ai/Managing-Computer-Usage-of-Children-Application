@@ -135,7 +135,8 @@
       items.forEach((entry) => {
         const row = makeEl("div", "item-row");
         const left = makeEl("div");
-        left.appendChild(makeEl("strong", "", `${entry.summary} (bởi ${entry.actor})`));
+        const actor = entry.who || "Ba mẹ";
+        left.appendChild(makeEl("strong", "", `${entry.summary} (bởi ${actor})`));
         if (entry.details && entry.details.length > 0) {
           left.appendChild(makeEl("div", "muted", entry.details.join(" · ")));
         }

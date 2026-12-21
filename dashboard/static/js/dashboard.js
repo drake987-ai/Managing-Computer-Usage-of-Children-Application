@@ -702,6 +702,12 @@
 
     document.getElementById("open-child-view-btn").addEventListener("click", async () => {
       if (!state.selectedChildId) return;
+      const ok = confirm(
+        "Chế độ Trẻ xem (NT5) sẽ chuyển phiên hiện tại sang chế độ chỉ đọc để bảo vệ cài đặt. " +
+          "Khi muốn quay lại Bảng điều khiển Phụ huynh, bạn sẽ cần đăng nhập lại.\n\n" +
+          "Bạn có muốn tiếp tục?"
+      );
+      if (!ok) return;
       try {
         const res = await api(`/parent/children/${state.selectedChildId}/child-view-session`, {
           method: "POST",
