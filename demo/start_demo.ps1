@@ -133,12 +133,13 @@ try {
     $ServerCmd = "Set-Location '$RepoRoot'; `$Host.UI.RawUI.WindowTitle = 'OGK-Server (HTTPS :8443)'; & '$ServerPy' 'server\scripts\run_server.py'"
     Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $ServerCmd
 
-    # Doi server san sang (/healthz)
+    # Doi server san sang (/healthz) - xu ly loi trong Python de PowerShell 5.1 khong dung som
     $ready = $false
+    $probePy = "import ssl, urllib.request`ntry:`n ctx = ssl.create_default_context(cafile=r'$CaCertPath')`n r = urllib.request.urlopen('$ServerUrl/healthz', context=ctx, timeout=2)`n print(r.status)`nexcept Exception:`n print(0)"
     for ($i = 0; $i -lt 30; $i++) {
         Start-Sleep -Milliseconds 700
-        $probe = & $ServerPy -c "import ssl, urllib.request; ctx = ssl.create_default_context(cafile=r'$CaCertPath'); r = urllib.request.urlopen('$ServerUrl/healthz', context=ctx, timeout=2); print(r.status)" 2>$null
-        if ($probe -and $probe.Trim() -eq "200") {
+        $probe = & $ServerPy -c $probePy
+        if ($probe -and ($probe | Select-Object -Last 1).Trim() -eq "200") {
             $ready = $true
             break
         }
