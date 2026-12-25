@@ -340,6 +340,11 @@
         cell.title = `${DAYS_VI[dayIdx]} ${rangeTxt}`;
         cell.addEventListener("pointerdown", (ev) => {
           ev.preventDefault();
+          // Touch pointers are implicitly captured by the first cell, so pointerenter would
+          // never reach the other cells: release it to let a finger drag paint the row.
+          if (cell.hasPointerCapture && cell.hasPointerCapture(ev.pointerId)) {
+            cell.releasePointerCapture(ev.pointerId);
+          }
           isDraggingSched = true;
           dragTargetVal = state.scheduleBits[dayIdx][slotIdx] ? 0 : 1;
           paint(dragTargetVal);

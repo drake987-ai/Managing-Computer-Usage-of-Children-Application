@@ -146,6 +146,26 @@ a {
   color: var(--accent-orange-hover);
 }
 
+/* Phones: wrap the tabs so every tab is visible without a sideways swipe (P4-T13, D-3). */
+@media (max-width: 600px) {
+  /* The top bar wraps to two rows here: let it scroll away instead of pinning ~1/4 screen. */
+  .topbar {
+    position: static;
+  }
+  .tab-bar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .tab-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  /* Wide tables (audit log) scroll inside .table-wrap instead of squeezing to one word a line. */
+  .table-wrap table {
+    min-width: 600px;
+  }
+}
+
 .grid-2 {
   display: grid;
   grid-template-columns: 1fr;
