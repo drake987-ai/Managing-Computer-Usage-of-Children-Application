@@ -1030,16 +1030,52 @@
       }
     });
 
+    // P-1: live 10' countdown for the pairing code. Counts from the server's ttl_seconds
+    // (not the phone clock); hides the code when the parent switches to another child.
+    let enrollTimer = null;
+    function stopEnrollCountdown() {
+      if (enrollTimer !== null) clearInterval(enrollTimer);
+      enrollTimer = null;
+    }
+    function startEnrollCountdown(childId, ttlSeconds) {
+      stopEnrollCountdown();
+      const box = document.getElementById("enroll-box");
+      const codeEl = document.getElementById("enroll-code-val");
+      const textEl = document.getElementById("enroll-expiry-text");
+      const deadline = Date.now() + Math.max(0, Number(ttlSeconds) || 0) * 1000;
+      codeEl.classList.remove("expired");
+      // Returns false once the countdown is over (expired or another child selected).
+      const tick = () => {
+        if (state.selectedChildId !== childId) {
+          box.classList.add("hidden");
+          stopEnrollCountdown();
+          return false;
+        }
+        const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+        if (left === 0) {
+          codeEl.classList.add("expired");
+          textEl.textContent = "Mã đã hết hạn. Hãy bấm tạo mã mới.";
+          stopEnrollCountdown();
+          return false;
+        }
+        const mm = String(Math.floor(left / 60)).padStart(2, "0");
+        const ss = String(left % 60).padStart(2, "0");
+        textEl.textContent = `Còn ${mm}:${ss} để nhập mã trên máy của con (chỉ dùng 1 lần).`;
+        return true;
+      };
+      if (tick()) enrollTimer = setInterval(tick, 1000);
+    }
+
     document.getElementById("gen-enroll-btn").addEventListener("click", async () => {
       if (!state.selectedChildId) return;
+      const childId = state.selectedChildId;
       try {
-        const res = await api(`/parent/children/${state.selectedChildId}/enroll-code`, {
+        const res = await api(`/parent/children/${childId}/enroll-code`, {
           method: "POST",
         });
         document.getElementById("enroll-box").classList.remove("hidden");
         document.getElementById("enroll-code-val").textContent = res.code;
-        document.getElementById("enroll-expiry-text").textContent =
-          `Có hiệu lực đến ${formatTime(res.expires_at)} (chỉ dùng 1 lần).`;
+        startEnrollCountdown(childId, res.ttl_seconds);
         showToast("Đã tạo mã ghép thiết bị mới!");
       } catch (err) {
         showToast(err.message, true);
