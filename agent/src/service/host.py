@@ -26,7 +26,7 @@ from enforcer.dns_guard import BACKUP_NAME, DnsGuard
 from enforcer.lock import LockController
 from engine.offline import LocalUnlock
 from engine.timekeeper import Timekeeper
-from service.ipc import IpcServer, IpcViews, TrayLink, request_sender
+from service.ipc import IpcServer, IpcViews, TrayLink, child_view_linker, request_sender
 from service.runtime import AgentRuntime, TrayWatch
 from service.uninstall import UninstallGuard, server_verifier
 from storage import AgentStore, prepare_data_dir, resolve_data_dir
@@ -201,6 +201,7 @@ def build_host(
             else None
         ),
         uninstall=guard.verify,
+        child_view_link=child_view_linker(api) if api is not None else None,
     )
     host = AgentHost(runtime, store, proxy=proxy, ipc=ipc, ipc_dir=data_dir.path, link=link)
     if api is None:

@@ -70,6 +70,11 @@ def test_formatting_helpers() -> None:
     assert format_minutes_vi(45) == "45 phút"
 
 
+def test_demo_mode_has_no_week_view_link() -> None:
+    """D-009: --demo không có server → không mở trang; tray giải thích bằng lời."""
+    assert MockServiceClient().week_view_url() is None
+
+
 def test_mock_service_requests_and_demo_events() -> None:
     client = MockServiceClient(initial_remaining_sec=2500)
     snap = client.get_snapshot()

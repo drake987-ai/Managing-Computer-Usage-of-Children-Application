@@ -54,6 +54,11 @@ class ServiceClient(Protocol):
 
     def trigger_demo_event(self, action: str) -> None: ...
 
+    def week_view_url(self) -> str | None:
+        """D-009 "Xem cả tuần": one-time link to the child-view web page (5 min), or None when
+        there is no server to ask (``--demo``)."""
+        ...
+
 
 UNINSTALL_MAX_FAILURES = 5  # D-015, same policy as parent login (F5-1)
 UNINSTALL_LOCKOUT_SEC = 15 * 60
@@ -349,6 +354,9 @@ class MockServiceClient:
 
     def dismiss_block_notice(self) -> None:
         self._snapshot.latest_block = None
+
+    def week_view_url(self) -> str | None:
+        return None  # --demo has no server: the tray explains instead of opening a page
 
     def trigger_demo_event(self, action: str) -> None:
         """Simulate real agent/server events immediately for UI testing & video demo."""

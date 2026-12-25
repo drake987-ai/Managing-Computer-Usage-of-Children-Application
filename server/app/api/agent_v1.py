@@ -37,6 +37,7 @@ from app.core.signing import policy_verify_key_b64
 from app.db.base import utcnow
 from app.db.models import Device
 from app.services import commands
+from app.services.child_view_link import LINK_PATH_PREFIX, create_link
 from app.services.commands import CLOSE, CommandBus
 from app.services.enrollment import authenticate_device, enroll_device, refresh_tokens
 from app.services.events import MAX_BATCH, IncomingEvent, ingest_events
@@ -52,6 +53,7 @@ enroll_limiter = RateLimiter(10, 60.0)
 refresh_limiter = RateLimiter(30, 60.0)
 uninstall_limiter = RateLimiter(10, 60.0)
 request_limiter = RateLimiter(10, 60.0)
+child_view_link_limiter = RateLimiter(10, 60.0)
 
 _STATUS = {
     "invalid_code": status.HTTP_400_BAD_REQUEST,
@@ -424,6 +426,22 @@ def post_request(
         return JSONResponse({"error": exc.code, "detail": exc.message}, status_code=429)
     db.commit()
     return {"request_id": req.id, "created": created}
+
+
+@router.post(
+    "/child-view-link",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(child_view_link_limiter))],
+)
+def post_child_view_link(dev: CurrentDevice, db: DbSession) -> dict[str, Any]:
+    """D-009: the tray's "Xem cả tuần" button → a one-time, 5-minute link to the child-view
+    page for this device's child. Only the token's hash is stored."""
+    device = db.get(Device, dev.device_id)
+    assert device is not None
+    raw, expires_at = create_link(db, device)
+    db.commit()
+    ttl = max(0, int((expires_at - utcnow()).total_seconds()))
+    return {"path": f"{LINK_PATH_PREFIX}{raw}", "ttl_seconds": ttl}
 
 
 # --- commands: ack + WebSocket (P-3, F4-2) --------------------------------------------

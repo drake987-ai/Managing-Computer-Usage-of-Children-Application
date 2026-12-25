@@ -420,5 +420,14 @@ class HttpServiceClient:
     def dismiss_block_notice(self) -> None:
         self._latest_block = None
 
+    def week_view_url(self) -> str | None:
+        """D-009: one-time child-view link from the service; only an https ``/cv/`` link is
+        handed to the browser."""
+        data = self._call("POST", "/child-view-link", {})
+        url = str(data.get("url") or "") if isinstance(data, dict) else ""
+        if not url.startswith("https://") or "/cv/" not in url:
+            raise ServiceUnavailableError("Chưa mở được trang xem cả tuần. Em thử lại sau nhé.")
+        return url
+
     def trigger_demo_event(self, action: str) -> None:
         return  # demo actions exist only in MockServiceClient (--demo)

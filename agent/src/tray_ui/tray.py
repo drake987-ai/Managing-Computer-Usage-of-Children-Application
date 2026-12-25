@@ -15,6 +15,7 @@ class TrayController(QObject):
 
     open_tab_requested = Signal(str)
     quit_requested = Signal()
+    week_view_requested = Signal()  # D-009 "Xem cả tuần"
 
     def __init__(self, demo_mode: bool = False, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -54,6 +55,8 @@ class TrayController(QObject):
         for label, tab_key in actions:
             act = menu.addAction(label)
             act.triggered.connect(lambda _=False, k=tab_key: self.open_tab_requested.emit(k))
+        week_act = menu.addAction("Xem cả tuần trên trang web")  # D-009
+        week_act.triggered.connect(self.week_view_requested.emit)
 
         # No "quit" for the child outside --demo: closing the tray would stop enforcement
         # (F5-9), so it is not offered as a one-click menu item.

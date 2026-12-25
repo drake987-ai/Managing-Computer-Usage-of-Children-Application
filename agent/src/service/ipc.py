@@ -16,6 +16,7 @@ Endpoints (PROTOCOL "IPC Tray ↔ Service"):
   (D-024). Never stored on disk.
 * ``POST /request {"kind", "subject", "reason_code"}`` — forwarded to the server (NT3, D-007).
 * ``POST /uninstall {"password"}`` — `service.uninstall.UninstallGuard` (F4-5, D-015).
+* ``POST /child-view-link {}`` — one-time link to the child-view web page (D-009, NT5).
 
 Hardening: loopback only, ``Host`` must be ``127.0.0.1:<port>`` (DNS rebinding), requests with an
 ``Origin`` header are refused (a web page cannot talk to the service), JSON bodies ≤ 4 KB,
@@ -30,6 +31,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -535,6 +537,7 @@ class IpcViews:
 
 RequestSender = Callable[[dict[str, Any]], int]  # → server request_id; raises when offline
 UninstallCheckFn = Callable[[str], Any]  # → service.uninstall.UninstallCheck
+ChildViewLinker = Callable[[], dict[str, Any]]  # → {"url", "ttl_seconds"}; raises when offline
 
 
 class IpcServer:
@@ -546,11 +549,13 @@ class IpcServer:
         port: int = 0,
         send_request: RequestSender | None = None,
         uninstall: UninstallCheckFn | None = None,
+        child_view_link: ChildViewLinker | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.views, self.link = views, views.link
         self.token = token or secrets.token_urlsafe(32)
         self.send_request, self.uninstall = send_request, uninstall
+        self.child_view_link = child_view_link
         self._clock = clock
         self._httpd = ThreadingHTTPServer((LOOPBACK, port), _make_handler(self))
         self._httpd.daemon_threads = True
@@ -598,6 +603,8 @@ class IpcServer:
             return 201, self._request(body)
         if method == "POST" and path == "/uninstall":
             return 200, self._uninstall(body)
+        if method == "POST" and path == "/child-view-link":
+            return 200, self._child_view_link(body)
         raise IpcError(404, "not_found")
 
     @staticmethod
@@ -642,6 +649,18 @@ class IpcServer:
             raise IpcError(503, "not_available")
         result = self.uninstall(data.get("password"))  # type-checked by UninstallGuard
         return {"ok": result.ok, "code": result.code, "message": result.message}
+
+    def _child_view_link(self, body: Any) -> dict[str, Any]:
+        """D-009: one-time link to the child-view web page ("Xem cả tuần")."""
+        self._object(body, set())
+        offline = "Chưa kết nối được với máy chủ. Em thử lại sau nhé."
+        if self.child_view_link is None:
+            raise IpcError(503, "offline", offline)
+        try:
+            return self.child_view_link()
+        except Exception as exc:  # noqa: BLE001 — offline / server error: the child retries
+            log.warning("xin link child-view lỗi: %s", type(exc).__name__)
+            raise IpcError(503, "offline", offline) from None
 
 
 def _make_handler(server: IpcServer) -> type[BaseHTTPRequestHandler]:
@@ -755,3 +774,23 @@ def request_sender(
         return int(reply["request_id"])
 
     return send
+
+
+_LINK_TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{16,128}")
+
+
+def child_view_linker(api: Any) -> ChildViewLinker:
+    """Ask the server for a one-time child-view link (``POST /api/v1/child-view-link``) and join
+    its path to the pinned server address. Only a ``/cv/<token>`` path is accepted, so the tray
+    can never be sent to another site (D-009)."""
+
+    def get() -> dict[str, Any]:
+        reply = api.request("POST", "/api/v1/child-view-link", json={})
+        path = str(reply.get("path") or "")
+        token = path.removeprefix("/cv/")
+        if token == path or not _LINK_TOKEN_RE.fullmatch(token):
+            raise ValueError("link child-view không hợp lệ")
+        base = str(api.credentials.server_url).rstrip("/")
+        return {"url": f"{base}/cv/{token}", "ttl_seconds": int(reply.get("ttl_seconds") or 0)}
+
+    return get

@@ -11,6 +11,13 @@
       <div class="muted">Công cụ đồng hành cùng con trên không gian mạng</div>
     </div>
 
+    {% if link_expired %}
+    <div class="card" id="cv-link-expired" style="background: var(--bg-soft-cream); text-align: center;">
+      <strong>Link này đã hết hạn hoặc đã dùng rồi.</strong><br />
+      Em quay lại máy tính, bấm nút "Xem cả tuần" một lần nữa nhé.
+    </div>
+    {% endif %}
+
     <form id="login-form" class="stack">
       <div>
         <label class="field-label" for="email">Email phụ huynh</label>
