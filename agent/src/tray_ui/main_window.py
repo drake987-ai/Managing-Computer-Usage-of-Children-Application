@@ -45,6 +45,7 @@ class MainWindow(QMainWindow):
     settings_changed = Signal(object)  # TraySettings
     privacy_prefs_changed = Signal(bool, bool)  # share_top_apps, share_top_domains
     open_terms_requested = Signal()
+    week_view_requested = Signal()  # D-009
 
     def __init__(
         self,
@@ -150,6 +151,7 @@ class MainWindow(QMainWindow):
         self.settings_page.settings_changed.connect(self.settings_changed.emit)
         self.privacy_page.privacy_prefs_changed.connect(self.privacy_prefs_changed.emit)
         self.privacy_page.open_terms_requested.connect(self.open_terms_requested.emit)
+        self.stats_page.week_view_requested.connect(self.week_view_requested.emit)
         if settings is not None:
             self.privacy_page.set_privacy_prefs(settings.share_top_apps, settings.share_top_domains)
             self.stats_page.set_privacy_prefs(settings.share_top_apps, settings.share_top_domains)

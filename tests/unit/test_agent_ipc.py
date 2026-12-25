@@ -13,7 +13,15 @@ import pytest
 
 from enforcer.apps import AppBlockNotice
 from service.host import ENV_IPC_PORT, build_host
-from service.ipc import IPC_FILE, IpcServer, IpcViews, TrayLink, clean_app_name, read_ipc_file
+from service.ipc import (
+    IPC_FILE,
+    IpcServer,
+    IpcViews,
+    TrayLink,
+    child_view_linker,
+    clean_app_name,
+    read_ipc_file,
+)
 from service.runtime import CommandNotice
 from service.uninstall import UninstallCheck
 from storage import AgentStore
@@ -61,8 +69,13 @@ class Setup:
         self.sent: list[dict[str, Any]] = []
         self.offline = False
         self.passwords: list[str] = []
+        self.links = 0
         self.server = IpcServer(
-            self.views, send_request=self.send, uninstall=self.uninstall, clock=lambda: 1.0
+            self.views,
+            send_request=self.send,
+            uninstall=self.uninstall,
+            child_view_link=self.week_link,
+            clock=lambda: 1.0,
         )
         self.server.write_file(tmp_path)
         self.server.start()
@@ -77,6 +90,12 @@ class Setup:
             raise httpx.ConnectError("down")
         self.sent.append(payload)
         return 70 + len(self.sent)
+
+    def week_link(self) -> dict[str, Any]:
+        if self.offline:
+            raise httpx.ConnectError("down")
+        self.links += 1
+        return {"url": f"https://lab.example:8443/cv/{'t' * 40}{self.links}", "ttl_seconds": 300}
 
     def uninstall(self, password: str) -> UninstallCheck:
         self.passwords.append(password)
@@ -286,6 +305,50 @@ def test_uninstall_goes_through_the_service_guard(ipc: Setup) -> None:
     assert ipc.http.post("/uninstall", json={"password": "x", "y": 1}).status_code == 422
 
 
+def test_child_view_link_route_offline_and_body(ipc: Setup) -> None:
+    """D-009: tray xin link "Xem cả tuần" qua service; mất mạng → 503 + câu cho trẻ;
+    thân lạ → 422."""
+    r = ipc.http.post("/child-view-link", json={})
+    assert r.status_code == 200 and r.json()["url"].startswith("https://lab.example:8443/cv/")
+    assert ipc.http.post("/child-view-link", json={"child_id": 2}).status_code == 422
+    ipc.offline = True
+    off = ipc.http.post("/child-view-link", json={})
+    assert off.status_code == 503 and "thử lại" in off.json()["message"]
+
+
+class FakeApi:
+    def __init__(self, reply: dict[str, Any]) -> None:
+        self.reply = reply
+        self.calls: list[tuple[str, str]] = []
+        self.credentials = type("C", (), {"server_url": "https://10.0.0.5:8443"})()
+
+    def request(self, method: str, path: str, json: Any = None) -> dict[str, Any]:
+        self.calls.append((method, path))
+        return self.reply
+
+
+def test_child_view_linker_joins_pinned_server_and_rejects_other_paths() -> None:
+    """D-009: URL = server đã ghim + `/cv/<token>`; server trả path lạ (trang khác) → từ chối."""
+    token = "Ab_-" * 11
+    api = FakeApi({"path": f"/cv/{token}", "ttl_seconds": 300})
+    assert child_view_linker(api)() == {
+        "url": f"https://10.0.0.5:8443/cv/{token}",
+        "ttl_seconds": 300,
+    }
+    assert api.calls == [("POST", "/api/v1/child-view-link")]
+    for bad in (
+        "https://evil.test/cv/" + token,
+        "//evil.test/cv/" + token,
+        "/cv/../login",
+        "/cv/" + token + "?next=https://evil.test",
+        "/child-view",
+        "/cv/short",
+        "",
+    ):
+        with pytest.raises(ValueError):
+            child_view_linker(FakeApi({"path": bad}))()
+
+
 def test_unknown_notice_is_dropped_and_app_names_are_cleaned() -> None:
     """NT2: chỉ tên tệp .exe, không đường dẫn; thông báo lạ không lọt sang tray."""
     link = TrayLink()
@@ -360,6 +423,19 @@ def test_http_client_offline_request_raises_friendly_error(ipc: Setup, tmp_path:
         client.close()
 
 
+def test_http_client_week_view_url(ipc: Setup, tmp_path: Path) -> None:
+    """D-009: nút "Xem cả tuần" → link mới mỗi lần bấm (link dùng 1 lần); mất mạng → câu dễ hiểu."""
+    client = HttpServiceClient(tmp_path)
+    try:
+        first, second = client.week_view_url(), client.week_view_url()
+        assert first and first.startswith("https://") and "/cv/" in first and first != second
+        ipc.offline = True
+        with pytest.raises(ServiceUnavailableError, match="thử lại"):
+            client.week_view_url()
+    finally:
+        client.close()
+
+
 def test_host_serves_ipc_and_cleans_up(tmp_path: Path) -> None:
     """D-004: service (chưa ghép đôi) vẫn mở IPC cho tray; yêu cầu → 503 (chưa có bố mẹ)."""
     env = {ENV_DATA_DIR: str(tmp_path), ENV_IPC_PORT: "0"}
@@ -375,6 +451,8 @@ def test_host_serves_ipc_and_cleans_up(tmp_path: Path) -> None:
             with pytest.raises(ServiceUnavailableError, match="chưa kết nối"):
                 client.submit_more_time("homework")
             assert client.request_uninstall("abc")[0] is False
+            with pytest.raises(ServiceUnavailableError, match="Chưa kết nối"):
+                client.week_view_url()  # D-009: no server yet → plain words, no page
         finally:
             client.close()
         assert host.runtime.foreground_group is not None

@@ -27,6 +27,7 @@ from app.db.models import (
     AuditLog,
     Child,
     ChildRequest,
+    ChildViewLink,
     Command,
     EnrollCode,
     Event,
@@ -62,6 +63,10 @@ def apply_retention(
         # A revoked access token is useless once expired: the revocation row has done its job.
         "token_revocation": _count(
             db.execute(delete(TokenRevocation).where(TokenRevocation.revoked_at < now - ACCESS_TTL))
+        ),
+        # A one-time child-view link is useless once expired (5 min, D-009).
+        "child_view_link": _count(
+            db.execute(delete(ChildViewLink).where(ChildViewLink.expires_at < now))
         ),
         "web_session": _count(
             db.execute(

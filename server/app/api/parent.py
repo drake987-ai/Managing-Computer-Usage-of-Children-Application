@@ -28,6 +28,7 @@ from app.core.security import (
 from app.core.signing import signing_key_from_settings
 from app.core.websession import create_web_session, set_session_cookie
 from app.db import scoping
+from app.db.base import utcnow
 from app.db.models import Child, ChildRequest, Device, Parent, Policy
 from app.services.audit import AuditEntry, parent_entries, record_audit
 from app.services.commands import active_devices, enqueue
@@ -111,6 +112,9 @@ class DeviceOut(BaseModel):
 class EnrollCodeOut(BaseModel):
     code: str
     expires_at: datetime
+    # Seconds left by the server's clock: the dashboard counts down from this, so a phone
+    # whose clock is off still shows the right time left (P-1, 10').
+    ttl_seconds: int
 
 
 class PolicyOut(BaseModel):
@@ -310,7 +314,8 @@ def new_enroll_code(
         ip=client_ip(request),
     )
     db.commit()
-    return EnrollCodeOut(code=code, expires_at=expires_at)
+    ttl = max(0, int((expires_at - utcnow()).total_seconds()))
+    return EnrollCodeOut(code=code, expires_at=expires_at, ttl_seconds=ttl)
 
 
 def _policy_out(policy: Policy) -> PolicyOut:

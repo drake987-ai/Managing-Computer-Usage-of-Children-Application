@@ -78,6 +78,8 @@ def test_enroll_code_is_hashed_one_per_child_and_audited_as_consent(
     body = r.json()
     code = body["code"]
     assert len(code) == 8
+    # Dashboard countdown starts from the server's clock (~600 s), not the phone's.
+    assert 590 <= body["ttl_seconds"] <= 600
     rows = list(db.scalars(select(EnrollCode).where(EnrollCode.child_id == child_id)))
     assert len(rows) == 1 and rows[0].code_hash != code and len(rows[0].code_hash) == 64
     ttl = rows[0].expires_at - rows[0].created_at

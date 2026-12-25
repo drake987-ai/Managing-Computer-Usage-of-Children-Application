@@ -267,6 +267,22 @@ class WebSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class ChildViewLink(Base):
+    """One-time link the tray opens for the child-view web page (D-009, NT5).
+
+    Only the SHA-256 of the random token is stored; the link lasts 5 minutes and works once.
+    """
+
+    __tablename__ = "child_view_link"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    device_id: Mapped[str] = mapped_column(ForeignKey("device.id", ondelete="CASCADE"), index=True)
+    child_id: Mapped[int] = mapped_column(ForeignKey("child.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Category(Base):
     """Domain → category lookup (F2-4). Contains no personal data."""
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -29,6 +29,8 @@ from tray_ui.widgets.mascot import MascotWidget
 
 class StatsPage(QWidget):
     """NT5 two-way transparency: child sees weekly/monthly habit tracker & top usage."""
+
+    week_view_requested = Signal()  # D-009 "Xem cả tuần" → child-view web page
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -93,10 +95,19 @@ class StatsPage(QWidget):
         self._btn_30d.setProperty("class", "ChipBtn")
         self._btn_30d.clicked.connect(lambda: self._set_period(30))
 
+        # D-009: the full week/month report + rule log live on the child-view web page.
+        self._btn_week_web = QPushButton("Xem cả tuần trên trang web")
+        self._btn_week_web.setProperty("class", "ChipBtn")
+        self._btn_week_web.setToolTip(
+            "Mở trang xem của em trên trình duyệt (cùng số liệu bố mẹ xem). Link dùng 1 lần."
+        )
+        self._btn_week_web.clicked.connect(self.week_view_requested.emit)
+
         filter_row.addWidget(filter_lbl)
         filter_row.addWidget(self._btn_7d)
         filter_row.addWidget(self._btn_30d)
         filter_row.addStretch()
+        filter_row.addWidget(self._btn_week_web)
         root.addLayout(filter_row)
 
         self._kpi_grid = QGridLayout()

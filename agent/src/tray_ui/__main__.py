@@ -107,6 +107,8 @@ class TrayAppCoordinator:
 
         self.tray.open_tab_requested.connect(self._open_tab)
         self.tray.quit_requested.connect(self.quit_all)
+        self.tray.week_view_requested.connect(self._open_week_view)
+        self.window.week_view_requested.connect(self._open_week_view)
 
         self.window.more_time_submitted.connect(self._on_more_time)
         self.window.wrong_block_submitted.connect(self._on_wrong_block)
@@ -186,6 +188,23 @@ class TrayAppCoordinator:
 
         if snap.eye_rest_due and not self._eye_dialog_open:
             self._show_eye_rest()
+
+    def _open_week_view(self) -> None:
+        """D-009: open the child-view web page (week/month + rule log) with a one-time link."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        try:
+            url = self.client.week_view_url()
+        except ServiceUnavailableError as exc:
+            self._say(exc)
+            return
+        if url is None:
+            self._say(
+                Exception("Chế độ demo chưa nối với máy chủ nên chưa mở được trang xem cả tuần.")
+            )
+            return
+        QDesktopServices.openUrl(QUrl(url))
 
     def _open_tab(self, tab_key: str) -> None:
         self.window.select_tab(tab_key)

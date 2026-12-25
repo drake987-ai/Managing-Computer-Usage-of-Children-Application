@@ -10,7 +10,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app.api.deps import DbSession
-from app.core.websession import SESSION_COOKIE, load_web_session
+from app.core.ratelimit import client_ip
+from app.core.websession import SESSION_COOKIE, load_web_session, set_session_cookie
+from app.services.child_view_link import redeem_link
 
 DASHBOARD_DIR = Path(__file__).resolve().parents[3] / "dashboard"
 TEMPLATES_DIR = DASHBOARD_DIR / "templates"
@@ -46,7 +48,26 @@ def login_page(
     if ws is not None:
         target = "/child-view" if ws.role == "child_view" else "/dashboard"
         return RedirectResponse(url=target, status_code=302)
-    return templates.TemplateResponse(request, "login.html")
+    link_expired = request.query_params.get("link") == "expired"
+    return templates.TemplateResponse(request, "login.html", {"link_expired": link_expired})
+
+
+# Never let the one-time token leak through the Referer header, a proxy cache or history reuse.
+_LINK_HEADERS = {"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+
+
+@router.get("/cv/{token}", include_in_schema=False)
+def redeem_child_view_link(token: str, request: Request, db: DbSession) -> RedirectResponse:
+    """D-009: the tray's one-time "Xem cả tuần" link → read-only child-view session (NT5).
+    A bad, expired or used link sends the child to a page that says so in plain words."""
+    redeemed = redeem_link(db, token, ip=client_ip(request))
+    if redeemed is None:
+        return RedirectResponse(url="/login?link=expired", status_code=302, headers=_LINK_HEADERS)
+    raw_session, _row = redeemed
+    db.commit()
+    response = RedirectResponse(url="/child-view", status_code=302, headers=_LINK_HEADERS)
+    set_session_cookie(response, raw_session)
+    return response
 
 
 @router.get("/dashboard", response_class=HTMLResponse, include_in_schema=False)

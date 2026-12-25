@@ -148,6 +148,18 @@
 | `web_session.expires_at` | Hết hạn 12 giờ | Như trên | Hệ thống |
 | `web_session.revoked_at` | Đăng xuất / bị hủy | Như trên | Hệ thống |
 
+### 3.11b `child_view_link` — link "Xem cả tuần" trên khay (D-009, NT5)
+Không chứa dữ liệu cá nhân mới: chỉ là vé vào trang child-view, dùng một lần.
+
+| Trường | Mục đích | Thời hạn | Ai xem |
+|---|---|---|---|
+| `child_view_link.token_hash` | Băm SHA-256 của link; không lưu link gốc | Hết hạn sau 5 phút; job dọn dẹp hằng ngày xóa link đã hết hạn | Hệ thống |
+| `child_view_link.device_id` | Máy của trẻ đã xin link (link mới thay link cũ) | Như trên | Hệ thống |
+| `child_view_link.child_id` | Link mở trang xem của trẻ nào | Như trên | Hệ thống |
+| `child_view_link.expires_at` | Hạn dùng 5 phút | Như trên | Hệ thống |
+| `child_view_link.used_at` | Đảm bảo link chỉ dùng 1 lần | Như trên | Hệ thống |
+| `child_view_link.created_at` | Lúc tạo link | Như trên | Hệ thống |
+
 Vai trò **admin** (F5-6) không lưu trong cơ sở dữ liệu: là danh sách email phụ huynh trong biến
 môi trường `OGK_ADMIN_EMAILS` trên server. Admin chỉ làm được việc hệ thống (vd bảng phân loại
 tên miền); admin **không** xem được dữ liệu của gia đình khác.
