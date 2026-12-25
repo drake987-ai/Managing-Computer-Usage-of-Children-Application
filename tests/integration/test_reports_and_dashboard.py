@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -86,6 +87,8 @@ def _seed_child_with_events(
 
 
 def test_dashboard_redirects_and_static_assets_no_cdn(client: TestClient) -> None:
+    """D-001/CAM3/D-3: chưa đăng nhập → về /login; mọi asset tự host, không tải gì từ bên ngoài
+    (không CDN, không font/analytics online)."""
     assert client.get("/", follow_redirects=False).headers["location"] == "/login"
     assert client.get("/dashboard", follow_redirects=False).headers["location"] == "/login"
     assert client.get("/child-view", follow_redirects=False).headers["location"] == "/login"
@@ -103,11 +106,19 @@ def test_dashboard_redirects_and_static_assets_no_cdn(client: TestClient) -> Non
     assert "entry.who" in cv_js.text
     assert "entry.actor" not in cv_js.text
     assert client.get("/static/img/mascot_base.png").status_code == 200
+    for asset in ("css/app.css", "js/dashboard.js", "js/child_view.js", "js/login.js"):
+        body = client.get(f"/static/{asset}").text
+        assert "https://" not in body and "//cdn" not in body, asset
+    templates_dir = Path(__file__).resolve().parents[2] / "dashboard" / "templates"
+    for tpl in templates_dir.glob("*.html"):
+        assert "https://" not in tpl.read_text(encoding="utf-8"), tpl.name
 
 
 def test_parent_report_csv_and_idor_protection(
     client: TestClient, db: Session, make_parent: Callable[[str], Parent]
 ) -> None:
+    """F3-2/F3-6/F5-6: báo cáo (phút hôm nay, số lần chặn, top app, top miền), xuất CSV UTF-8
+    chống chèn công thức; PH khác nhà → 404 (IDOR) cả báo cáo, CSV lẫn chế độ trẻ xem."""
     pa = make_parent(EMAIL_A)
     pb = make_parent(EMAIL_B)
     child_a = _seed_child_with_events(db, client, pa, "Bin")
@@ -146,6 +157,8 @@ def test_parent_report_csv_and_idor_protection(
 def test_child_view_switch_and_nt5_parity(
     client: TestClient, db: Session, make_parent: Callable[[str], Parent]
 ) -> None:
+    """F3-3/NT5/D-009: chế độ trẻ xem chỉ đọc, thấy **cùng** báo cáo với PH và nhật ký thay đổi
+    luật bằng lời dễ hiểu; không gọi được API của PH."""
     pa = make_parent(EMAIL_A)
     child_a = _seed_child_with_events(db, client, pa, "Na")
 
