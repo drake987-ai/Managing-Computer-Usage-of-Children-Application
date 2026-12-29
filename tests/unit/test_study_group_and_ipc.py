@@ -1,4 +1,4 @@
-"""Unit tests for independent study group (4B) and real Tray IPC data wiring (3A)."""
+"""Unit tests for the study group (D-017) and real Tray IPC data wiring (3A)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,10 @@ from typing import Any
 
 import httpx
 
+from app.core.policy_schema import PolicyBody
 from app.services.policy import default_policy_body
-from engine.decision import SCHEDULE, evaluate
-from engine.quota import DAILY_BUCKET, is_exempt_from_daily
+from engine.decision import DAILY_QUOTA, evaluate
+from engine.quota import DAILY_BUCKET
 from engine.usage import UsageMeter
 from service.ipc import IpcServer, IpcViews, TrayLink, load_emergency_domains
 from storage import AgentStore
@@ -34,65 +35,48 @@ def _policy_body() -> dict[str, Any]:
         {
             "id": "study",
             "budget_min": None,
-            "exempt_from_daily": True,
             "match": [{"name": "winword.exe"}],
         },
         {
             "id": "games",
             "budget_min": 45,
-            "exempt_from_daily": False,
             "match": [{"name": "game.exe"}],
         },
     ]
     return body
 
 
-def test_default_policy_has_exempt_study_group() -> None:
-    """F1-6: chính sách mặc định đánh dấu nhóm học tập là bộ đếm độc lập."""
-    body = default_policy_body().to_wire()
-    assert is_exempt_from_daily(body, "study") is True
-    assert is_exempt_from_daily(body, "games") is False
-    assert is_exempt_from_daily(body, None) is False
+def test_old_policy_with_exempt_flag_is_read_without_it() -> None:
+    """F1-1, F4-3: chính sách cũ còn cờ `exempt_from_daily` vẫn đọc được, nhưng cờ bị bỏ."""
+    old = default_policy_body().to_wire()
+    old["app_groups"][0]["exempt_from_daily"] = True
+    wire = PolicyBody.model_validate(old).to_wire()
+    assert all("exempt_from_daily" not in g for g in wire["app_groups"])
+    assert all("exempt_from_daily" not in g for g in default_policy_body().to_wire()["app_groups"])
 
 
-def test_usage_meter_keeps_exempt_study_independent(tmp_path: Path) -> None:
-    """F1-6: giờ của nhóm học tập và trò chơi đếm độc lập; nhóm được miễn không cộng vào giờ
-    ngày."""
+def test_study_time_counts_toward_the_daily_quota(tmp_path: Path) -> None:
+    """F1-1, F1-6, D-017: giờ học và giờ chơi có bộ đếm riêng, cả hai đều cộng vào giờ ngày."""
     store = AgentStore(tmp_path / "agent.db")
     meter = UsageMeter(store)
     t0 = datetime(2026, 12, 16, 10, 0, tzinfo=VN).timestamp()
-
-    meter.tick(t0, _Sample(), group="study", exempt_from_daily=True)
-    meter.tick(t0 + 10, _Sample(), group="study", exempt_from_daily=True)
-    meter.tick(t0 + 20, _Sample(), group="games", exempt_from_daily=False)
-
-    usage = store.usage("2026-12-16")
-    assert usage["study"] == 10.0
-    assert usage["games"] == 10.0
-    assert usage[DAILY_BUCKET] == 10.0  # only games counted toward daily, NOT study
+    meter.tick(t0, _Sample(), group="study")
+    meter.tick(t0 + 10, _Sample(), group="study")
+    meter.tick(t0 + 20, _Sample(), group="games")
+    assert store.usage("2026-12-16") == {"study": 10.0, "games": 10.0, DAILY_BUCKET: 20.0}
     store.close()
 
 
-def test_evaluate_does_not_lock_exempt_study_on_daily_exhaustion_but_keeps_schedule() -> None:
-    """F1-6, F1-2: hết giờ ngày không khóa nhóm được miễn, nhưng ngoài lịch thì vẫn khóa."""
+def test_daily_quota_locks_even_in_a_study_app() -> None:
+    """F1-1, D-017: hết hạn mức ngày → khóa cả khi đang mở app học tập, kể cả khi agent còn giữ
+    chính sách cũ có cờ miễn."""
     body = _policy_body()
-    # Wednesday 10:00 (open slot) with daily quota exhausted (90 min = 5400s)
-    open_ts = datetime(2026, 12, 16, 10, 0, tzinfo=VN).timestamp()
-    usage = {DAILY_BUCKET: 5400.0, "study": 1800.0}
-
-    # In exempt study app during allowed hours -> NOT locked
-    dec_study, _ = evaluate(body, "Mẹ Lan", open_ts, usage, foreground_group="study")
-    assert dec_study.lock is False
-
-    # Switch away from study -> locked because daily quota is exhausted
-    dec_other, _ = evaluate(body, "Mẹ Lan", open_ts, usage, foreground_group=None)
-    assert dec_other.lock is True
-
-    # Outside schedule (22:00 bedtime) -> locked EVEN during study
-    closed_ts = datetime(2026, 12, 16, 22, 0, tzinfo=VN).timestamp()
-    dec_night, _ = evaluate(body, "Mẹ Lan", closed_ts, usage, foreground_group="study")
-    assert dec_night.lock is True
-    assert dec_night.lock_reason is not None and dec_night.lock_reason.code == SCHEDULE
+    body["app_groups"][0]["exempt_from_daily"] = True  # signed before the rule was fixed
+    now = datetime(2026, 12, 16, 10, 0, tzinfo=VN).timestamp()  # Wednesday, open slot
+    usage = {DAILY_BUCKET: 5400.0, "study": 5400.0}  # 90 min, all of it study
+    decision, _ = evaluate(body, "Mẹ Lan", now, usage, foreground_group="study")
+    assert decision.lock is True
+    assert decision.lock_reason is not None and decision.lock_reason.code == DAILY_QUOTA
 
 
 class _FakePolicy:
@@ -165,9 +149,7 @@ def test_ipc_wires_real_history_top_items_audit_and_nt6_to_tray(tmp_path: Path) 
         assert [d.date_str for d in snap.daily_history] == ["2026-12-15", "2026-12-16"]
         assert snap.daily_history[-1].study_min == 50
 
-        # Exempt study group flagged & study rest reminder triggered (>= 45 min)
-        study_grp = next(g for g in snap.app_groups if g.group_id == "study")
-        assert study_grp.exempt_from_daily is True
+        # Study rest reminder triggered (>= 45 min)
         assert snap.study_session_min == 50
         assert snap.study_break_due is True
 

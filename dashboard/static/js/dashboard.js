@@ -629,9 +629,6 @@
       gamesGroup && gamesGroup.budget_min !== null ? String(gamesGroup.budget_min) : "";
 
     const studyGroup = (pol.body.app_groups || []).find((g) => g.id === "study");
-    document.getElementById("pol-study-exempt").checked = studyGroup
-      ? Boolean(studyGroup.exempt_from_daily)
-      : true;
     document.getElementById("pol-study-apps").value = (
       (studyGroup && studyGroup.match) ||
       []
@@ -885,13 +882,11 @@
       {
         id: "study",
         budget_min: studyPrev.budget_min ?? null,
-        exempt_from_daily: document.getElementById("pol-study-exempt").checked,
         match: [...studyNameMatches, ...studyShaMatches],
       },
       {
         id: "games",
         budget_min: gamesVal === "" ? null : Number(gamesVal),
-        exempt_from_daily: false,
         match: gamesMatch,
       },
     ];

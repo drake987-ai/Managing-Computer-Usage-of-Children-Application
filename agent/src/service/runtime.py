@@ -40,7 +40,6 @@ from enforcer.dns_guard import DnsGuard
 from enforcer.lock import LockController
 from engine.decision import Decision, EngineState, ParentLock, evaluate
 from engine.offline import LocalUnlock
-from engine.quota import is_exempt_from_daily
 from engine.timekeeper import Timekeeper
 from engine.usage import ACTIVE, UsageMeter
 from storage import AgentStore
@@ -208,8 +207,7 @@ class AgentRuntime:
                 if self.foreground_group is not None
                 else None
             )
-            exempt = is_exempt_from_daily(body, group)
-            used = self.usage.tick(now, sample, group, tz, exempt_from_daily=exempt)
+            used = self.usage.tick(now, sample, group, tz)
             self.state = used.state
             st = self.store.agent_state()
             bonus = st.bonus_sec if st.bonus_day == used.day_key else 0.0

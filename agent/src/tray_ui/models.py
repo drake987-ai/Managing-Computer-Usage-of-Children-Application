@@ -42,7 +42,6 @@ class AppGroupBudget:
     used_min: int
     budget_min: int | None  # None means unlimited (e.g. Study)
     accent_color: str
-    exempt_from_daily: bool = False
 
 
 @dataclass(slots=True)

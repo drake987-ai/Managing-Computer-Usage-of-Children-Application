@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -92,11 +92,15 @@ class AppGroup(_Strict):
     id: str = Field(pattern=_GROUP_ID_RE)
     # Sub-limit inside the daily quota (D-017); None = no extra limit for the group.
     budget_min: Minutes | None = None
-    # Optional (F1 Nên có): when True (default for "study"), usage runs on an independent
-    # counter and does not subtract from the daily general/entertainment quota; schedule &
-    # rest reminders still apply.
-    exempt_from_daily: bool = False
     match: list[AppMatch] = Field(default_factory=list, max_length=200)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_exempt_flag(cls, v: Any) -> Any:
+        """Policies stored before D-017 was enforced may carry this flag; it has no effect."""
+        if isinstance(v, dict) and "exempt_from_daily" in v:
+            return {k: x for k, x in v.items() if k != "exempt_from_daily"}
+        return v
 
 
 class DomainRules(_Strict):

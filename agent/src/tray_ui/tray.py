@@ -128,7 +128,7 @@ class TrayController(QObject):
                     5000,
                 )
 
-        # Health & study rest reminders (apply even during exempt study time!)
+        # Health & study rest reminders (study time included)
         if snap.study_break_due and not self._last_study_break_due:
             self._tray.showMessage(
                 "Nhắc nghỉ giải lao khi học tập",

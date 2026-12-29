@@ -251,19 +251,9 @@ class HttpServiceClient:
         for g in td.get("groups") or []:
             label, color = GROUP_LABELS.get(g["id"], DEFAULT_GROUP)
             used_min = int(g["used_sec"] // 60)
-            exempt = bool(g.get("exempt_from_daily"))
-            if exempt:
+            if g["id"] == "study":
                 study_used_min += used_min
-            groups.append(
-                AppGroupBudget(
-                    g["id"],
-                    label,
-                    used_min,
-                    g["budget_min"],
-                    color,
-                    exempt_from_daily=exempt,
-                )
-            )
+            groups.append(AppGroupBudget(g["id"], label, used_min, g["budget_min"], color))
         requests = [_request_item(r) for r in td.get("requests") or []]
         schedule = td.get("schedule") or "0" * 48
         if not self._eye_rest_due and self._mono() - self._eye_rest_started >= self._eye_rest_sec:
@@ -402,7 +392,7 @@ class HttpServiceClient:
             study_min = sum(
                 int(g.get("used_sec", 0) // 60)
                 for g in td.get("groups") or []
-                if g.get("exempt_from_daily")
+                if g.get("id") == "study"
             )
             self._study_break_ack_min = study_min
         except ServiceUnavailableError:
