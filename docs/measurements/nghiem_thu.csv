@@ -1,0 +1,11 @@
+﻿thoi_diem,che_do,ma,tieu_chi,ket_qua_do,ket_luan,cach_do
+2026-12-29T08:17:55+07:00,auto,F1-1,Quota 3 phút + ân hạn 60 giây → khóa ở giây 240 (trễ ≤ 5 giây),khóa ở giây 241.0,ĐẠT,"vòng lặp service thật, đồng hồ giả lập, nhịp không đều"
+2026-12-29T08:17:55+07:00,auto,F1-2,Ngoài khung giờ → ra lệnh khóa trong 5 giây,chậm nhất 0.82 giây (5 lần),ĐẠT,"vòng lặp service thật, thời gian thật; chưa gồm lúc Windows vẽ màn hình khóa"
+2026-12-29T08:17:55+07:00,auto,F1-3,Sai số ≤ ±30 giây mỗi giờ,lệch nhiều nhất +0.0 giây/giờ (5 lần),ĐẠT,"bộ đếm thật, giả lập 1 giờ với nhịp không đều"
+2026-12-29T08:17:55+07:00,auto,F1-5,"Lùi đồng hồ 3 giờ: quota không tăng, có ghi nhận",giờ còn lại 5341 → 5281 giây sau 60 giây dùng tiếp; ghi nhận lệch -10800 giây,ĐẠT,"vòng lặp service thật, đồng hồ giả lập"
+2026-12-29T08:17:55+07:00,auto,F2-1,Đổi tên thành game.exe vẫn bị nhận ra và đóng,"bị đóng sau 2.5 giây, có lời giải thích",ĐẠT,"tiến trình thật: bản sao PING.EXE đổi tên, luật chặn chỉ theo SHA-256"
+2026-12-29T08:17:55+07:00,auto,F2-3,Chặn ≥ 95% bộ 50 tên miền,50/50 = 100%,ĐẠT,"proxy DNS thật qua UDP, upstream giả lập"
+2026-12-29T08:17:55+07:00,auto,F2-3,0 chặn nhầm trên 20 miền giáo dục,"0 chặn nhầm, 0 không phân giải được",ĐẠT,"proxy DNS thật qua UDP, upstream giả lập"
+2026-12-29T08:17:55+07:00,auto,F2-5,SafeSearch bằng bản ghi DNS,4/4 dịch vụ đổi sang host nghiêm ngặt,ĐẠT,"proxy DNS thật qua UDP, upstream giả lập"
+2026-12-29T08:17:55+07:00,auto,F2-6,Canary DoH trả NXDOMAIN,NXDOMAIN,ĐẠT,"proxy DNS thật qua UDP, upstream giả lập"
+2026-12-29T08:17:55+07:00,auto,NT6,Tổng đài 111 không bị chặn,203.0.113.10,ĐẠT,"proxy DNS thật qua UDP, upstream giả lập"

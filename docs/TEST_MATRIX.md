@@ -7,7 +7,7 @@ Tài liệu này cho biết mỗi yêu cầu của đề được kiểm chứng
 | Loại test | Đề yêu cầu | Hiện có |
 |---|---|---|
 | Unit (`tests/unit/`) | ≥ 15 | 366 hàm test |
-| Tích hợp (`tests/integration/`) | ≥ 5 kịch bản | 174 hàm test |
+| Tích hợp (`tests/integration/`) | ≥ 5 kịch bản | 181 hàm test |
 
 Chạy toàn bộ: `python -m pytest -q -m "not admin"`. Pytest báo số ca lớn hơn số hàm vì một hàm có thể chạy với nhiều bộ dữ liệu.
 
@@ -17,6 +17,8 @@ Chạy toàn bộ: `python -m pytest -q -m "not admin"`. Pytest báo số ca l�
 - ⬜ Chưa có: chưa có bằng chứng.
 
 Test agent dùng đồng hồ giả và lớp Windows giả ở những chỗ cần quyền quản trị (khóa màn hình, đổi DNS, tường lửa). Vì vậy test xanh không thay cho kiểm tra trên máy ảo.
+
+Các bước kiểm tra F1 và F2 trên máy ảo, kèm bảng ghi kết quả, nằm trong `docs/NGHIEM_THU.md`. Kết quả đo của script nằm trong `docs/measurements/nghiem_thu.csv`.
 
 ## 1. Quản lý thời gian (F1)
 
@@ -33,7 +35,7 @@ Test agent dùng đồng hồ giả và lớp Windows giả ở những chỗ c�
 
 | Mã | Tiêu chí nghiệm thu | Test chính | Trạng thái | Việc còn lại / ghi chú |
 |---|---|---|---|---|
-| F2-1 | Đổi tên `notepad.exe` → `game.exe` vẫn bị nhận diện (SHA-256) | `test_agent_apps.py::test_renamed_notepad_still_blocked_by_hash`<br>`test_agent_apps.py::test_real_process_renamed_copy_is_killed` | 🟡 Còn phần thủ công | Thử với `notepad.exe` trên VM |
+| F2-1 | Đổi tên `notepad.exe` → `game.exe` vẫn bị nhận diện (SHA-256) | `test_agent_apps.py::test_renamed_notepad_still_blocked_by_hash`<br>`test_acceptance_tool.py::test_dashboard_form_can_send_a_hash_rule`<br>`test_agent_apps.py::test_real_process_renamed_copy_is_killed` | 🟡 Còn phần thủ công | Thử với `notepad.exe` trên VM |
 | F2-2 | Kết thúc tiến trình và hiện cửa sổ giải thích | `test_agent_apps.py::test_real_process_renamed_copy_is_killed`<br>`test_agent_apps.py::test_relaunch_is_killed_every_time_but_explained_once_a_minute`<br>`test_agent_ipc.py::test_state_shows_lock_reason_who_set_it_and_new_notices` | 🟡 Còn phần thủ công | Quan sát cửa sổ giải thích trong demo |
 | F2-3 | Chặn ≥ 95% bộ 50 miền, 0 dương tính giả trên 20 miền giáo dục, gồm miền con | `test_agent_dns_proxy.py::test_block_50_and_edu_20_over_real_udp`<br>`test_agent_dns_rules.py::test_full_block_50_with_doh_is_at_least_95_percent`<br>`test_agent_dns_rules.py::test_education_set_has_zero_false_positives`<br>`test_agent_dns_rules.py::test_block_covers_domain_and_every_subdomain` | 🟡 Còn phần thủ công | `nslookup` qua cổng 53 thật |
 | F2-4 | 6 nhóm, ≥ 200 mục, chính sách mặc định 6–11 tuổi | `test_categories.py::test_category_table_has_at_least_200_entries_in_all_6_groups`<br>`test_agent_dns_rules.py::test_default_policy_6_11_blocks_social_not_education`<br>`test_policy.py::test_new_child_gets_signed_default_policy_v1` | ✅ Tự động | — |

@@ -9,6 +9,7 @@
 - `/dashboard`: Giao diện web cho phụ huynh và chế độ xem minh bạch cho trẻ (`child-view`).
 - `/tests`: Bộ kiểm thử tự động (`unit/` và `integration/`) cùng dữ liệu kiểm thử sạch (`data/`).
 - `/docs`: Tài liệu báo cáo và phụ lục kỹ thuật.
+- `/tools`: Công cụ nghiệm thu và đo lường (`python -m tools.acceptance auto`, xem `docs/NGHIEM_THU.md`).
 - `/demo`: Video demo và ảnh chụp kết quả kiểm thử.
 
 ## 2. Yêu cầu môi trường
