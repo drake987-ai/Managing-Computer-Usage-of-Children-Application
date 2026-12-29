@@ -6,8 +6,8 @@ Tài liệu này cho biết mỗi yêu cầu của đề được kiểm chứng
 
 | Loại test | Đề yêu cầu | Hiện có |
 |---|---|---|
-| Unit (`tests/unit/`) | ≥ 15 | 381 hàm test |
-| Tích hợp (`tests/integration/`) | ≥ 5 kịch bản | 183 hàm test |
+| Unit (`tests/unit/`) | ≥ 15 | 387 hàm test |
+| Tích hợp (`tests/integration/`) | ≥ 5 kịch bản | 184 hàm test |
 
 Chạy toàn bộ: `python -m pytest -q -m "not admin"`. Pytest báo số ca lớn hơn số hàm vì một hàm có thể chạy với nhiều bộ dữ liệu.
 
@@ -94,7 +94,7 @@ Các bước kiểm tra F1 và F2 trên máy ảo, kèm bảng ghi kết quả, 
 
 | Mã | Tiêu chí nghiệm thu | Test chính | Trạng thái | Việc còn lại / ghi chú |
 |---|---|---|---|---|
-| NT1 | Icon khay luôn hiện; trẻ biết ứng dụng ghi nhận gì | `test_agent_service_host.py::test_tray_starts_at_logon_and_is_removed_on_uninstall`<br>`test_tray_ui.py::test_mascot_and_tray_assets_exist` | 🟡 Còn phần thủ công | Xem icon và thông báo khởi động trên VM |
+| NT1 | Icon khay luôn hiện; trẻ biết ứng dụng ghi nhận gì | `test_agent_service_host.py::test_tray_starts_at_logon_and_is_removed_on_uninstall`<br>`test_tray_ui.py::test_mascot_and_tray_assets_exist`<br>`test_tray_widgets.py::test_terms_must_be_scrolled_before_agreeing` | 🟡 Còn phần thủ công | Xem icon và thông báo khởi động trên VM |
 | NT2 | Không lưu URL đầy đủ, tiêu đề cửa sổ, nội dung gõ | `test_agent_storage.py::test_event_subject_never_url`<br>`test_agent_storage.py::test_event_extra_fields_rejected`<br>`test_agent_usage.py::test_foreground_app_name_is_only_a_file_name`<br>`test_policy_schema.py::test_domains_must_be_host_names_not_urls` | ✅ Tự động | — |
 | NT3 | Trẻ gửi yêu cầu và nhận phản hồi | `test_child_requests.py::test_child_asks_for_more_time_without_minutes_or_free_text`<br>`test_child_requests.py::test_deny_wrong_block_still_answers_the_child`<br>`test_agent_ipc.py::test_parent_answer_reaches_the_tray_as_text_and_toast` | ✅ Tự động | — |
 | NT4 | Chặn/khóa luôn kèm lý do và người đặt luật | `test_agent_engine.py::test_every_lock_and_warning_explains_itself`<br>`test_agent_dns_rules.py::test_block_reason_names_group_and_who_set_it`<br>`test_agent_dns_proxy.py::test_events_and_notices` | ✅ Tự động | Hình ảnh hiển thị: xem F2-2 |

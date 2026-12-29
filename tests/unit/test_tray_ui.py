@@ -9,6 +9,7 @@ import pytest
 from tray_ui.ipc_client import MockServiceClient
 from tray_ui.models import (
     REASON_CODES,
+    AppGroupBudget,
     ChildRequestItem,
     DailyStat,
     WarningStage,
@@ -72,6 +73,14 @@ def test_formatting_helpers() -> None:
     assert format_duration_mmss(3900) == "1g 05p"
     assert format_minutes_vi(90) == "1 giờ 30 phút"
     assert format_minutes_vi(45) == "45 phút"
+
+
+def test_unused_group_has_an_empty_bar() -> None:
+    """F1-1: nhóm chưa dùng phút nào thì thanh trống, kể cả nhóm không giới hạn riêng."""
+    assert AppGroupBudget("study", "Học tập", 0, None, "#000").bar() == (0, 100)
+    assert AppGroupBudget("study", "Học tập", 130, None, "#000").bar() == (100, 100)
+    assert AppGroupBudget("games", "Trò chơi", 50, 45, "#000").bar() == (45, 45)
+    assert AppGroupBudget("games", "Trò chơi", 0, 0, "#000").bar() == (0, 1)
 
 
 def test_demo_mode_has_no_week_view_link() -> None:

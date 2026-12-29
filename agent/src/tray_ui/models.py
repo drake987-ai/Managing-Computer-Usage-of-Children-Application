@@ -43,6 +43,11 @@ class AppGroupBudget:
     budget_min: int | None  # None means unlimited (e.g. Study)
     accent_color: str
 
+    def bar(self) -> tuple[int, int]:
+        """(value, maximum) of the progress bar; nothing used = an empty bar."""
+        maximum = 100 if self.budget_min is None else max(1, self.budget_min)
+        return min(maximum, max(0, self.used_min)), maximum
+
 
 @dataclass(slots=True)
 class DailyStat:
