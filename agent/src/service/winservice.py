@@ -34,10 +34,18 @@ DESCRIPTION = (
 log = logging.getLogger(__name__)
 
 
+def service_exe(prefix: str = sys.prefix) -> str | None:
+    """``<venv>\\Scripts\\pythonservice.exe``, put there by install_service.ps1. pywin32's default
+    (the venv root) makes Python look for site-packages one folder too high."""
+    exe = Path(prefix) / "Scripts" / "pythonservice.exe"
+    return str(exe) if exe.is_file() else None
+
+
 class OpenGuardKidsService(win32serviceutil.ServiceFramework):
     _svc_name_ = SERVICE_NAME
     _svc_display_name_ = DISPLAY_NAME
     _svc_description_ = DESCRIPTION
+    _exe_name_ = service_exe()
 
     def __init__(self, args: list[str]) -> None:
         super().__init__(args)
