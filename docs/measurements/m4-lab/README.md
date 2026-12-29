@@ -23,4 +23,4 @@ Máy đo: Windows 10.0.26300, 12 luồng CPU, RAM 8 GB, Python 3.13.14.
 
 ![Độ trễ từ dashboard đến máy trẻ](do_tre.svg)
 
-Số liệu từng mẫu: `mau_do.csv`. Cách đo: `docs/DO_HIEU_NANG.md`.
+Số liệu từng mẫu: `mau_do.csv`. Cách đo: `docs/BaoCaoKyThuatMang.md` mục M4.

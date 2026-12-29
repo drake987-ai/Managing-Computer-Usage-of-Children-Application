@@ -1,0 +1,15 @@
+﻿thoi_diem,giai_doan,ky_thuat,vao_duoc,chi_tiet
+2026-12-29T17:55:33+07:00,truoc,Cách bình thường (DNS của Windows),có,"104.20.26.136, 172.66.157.237"
+2026-12-29T17:55:33+07:00,truoc,Hỏi thẳng DNS khác (8.8.8.8:53),có,"172.66.157.237, 104.20.26.136"
+2026-12-29T17:55:33+07:00,truoc,DNS-over-TLS (1.1.1.1:853),có,kết nối được
+2026-12-29T17:55:33+07:00,truoc,DNS-over-HTTPS theo tên (dns.google),có,"172.66.157.237, 104.20.26.136"
+2026-12-29T17:55:33+07:00,truoc,DNS-over-HTTPS theo IP (8.8.8.8),có,"172.66.157.237, 104.20.26.136"
+2026-12-29T17:55:33+07:00,truoc,Vào thẳng bằng địa chỉ IP,có,HTTP 200
+2026-12-29T17:55:33+07:00,truoc,Qua proxy của nhóm,có,HTTP 200
+2026-12-29T18:46:16+07:00,sau,Cách bình thường (DNS của Windows),không,không phân giải được
+2026-12-29T18:46:16+07:00,sau,Hỏi thẳng DNS khác (8.8.8.8:53),không,không có trả lời
+2026-12-29T18:46:16+07:00,sau,DNS-over-TLS (1.1.1.1:853),không,PermissionError
+2026-12-29T18:46:16+07:00,sau,DNS-over-HTTPS theo tên (dns.google),không,ConnectError
+2026-12-29T18:46:16+07:00,sau,DNS-over-HTTPS theo IP (8.8.8.8),có,"172.66.157.237, 104.20.26.136"
+2026-12-29T18:46:16+07:00,sau,Vào thẳng bằng địa chỉ IP,có,HTTP 200
+2026-12-29T18:46:16+07:00,sau,Qua proxy của nhóm,có,HTTP 200

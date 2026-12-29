@@ -9,3 +9,8 @@
 2026-12-29T08:17:55+07:00,auto,F2-5,SafeSearch bằng bản ghi DNS,4/4 dịch vụ đổi sang host nghiêm ngặt,ĐẠT,"proxy DNS thật qua UDP, upstream giả lập"
 2026-12-29T08:17:55+07:00,auto,F2-6,Canary DoH trả NXDOMAIN,NXDOMAIN,ĐẠT,"proxy DNS thật qua UDP, upstream giả lập"
 2026-12-29T08:17:55+07:00,auto,NT6,Tổng đài 111 không bị chặn,203.0.113.10,ĐẠT,"proxy DNS thật qua UDP, upstream giả lập"
+2026-12-29T18:29:16+07:00,dns,F2-3,Chặn ≥ 95% bộ 50 tên miền,50/50 = 100%,ĐẠT,bộ lọc DNS của service trên VM
+2026-12-29T18:29:16+07:00,dns,F2-3,0 chặn nhầm trên 20 miền giáo dục,"0 chặn nhầm, 2 không phân giải được (tinhoc.truonghoc.example, thuvien.example)",CHƯA ĐỦ DỮ LIỆU,bộ lọc DNS của service trên VM
+2026-12-29T18:29:16+07:00,dns,F2-5,SafeSearch bằng bản ghi DNS,4/4 dịch vụ đổi sang host nghiêm ngặt,ĐẠT,bộ lọc DNS của service trên VM
+2026-12-29T18:29:16+07:00,dns,F2-6,Canary DoH trả NXDOMAIN,NXDOMAIN,ĐẠT,bộ lọc DNS của service trên VM
+2026-12-29T18:29:16+07:00,dns,NT6,Tổng đài 111 không bị chặn,103.194.188.32,ĐẠT,bộ lọc DNS của service trên VM
