@@ -203,7 +203,7 @@ def write_results(out: Path, data: Data, method: str) -> None:
                 *rows,
                 "",
                 *(f"![{alt}]({name})\n" for name, alt in images),
-                "Số liệu từng mẫu: `mau_do.csv`. Cách đo: `docs/BaoCaoKyThuatMang.md` mục M4.",
+                "Số liệu từng mẫu: `mau_do.csv`. Cách đo: `docs/BaoCaoKyThuatMang.pdf` mục M4.",
                 "",
             ]
         ),

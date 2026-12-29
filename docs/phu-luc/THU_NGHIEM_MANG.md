@@ -1,6 +1,6 @@
 # Hướng dẫn chạy các thử nghiệm mạng (M1, M3, M4, M5)
 
-Tài liệu này ghi **cách làm**. Kết quả và phân tích nằm trong `docs/BaoCaoKyThuatMang.md`. Chỉ chạy trên máy ảo của nhóm, trừ mục M4a.
+Tài liệu này ghi **cách làm**. Kết quả và phân tích nằm trong `docs/BaoCaoKyThuatMang.pdf`. Chỉ chạy trên máy ảo của nhóm, trừ mục M4a.
 
 ## M1. Bắt gói bằng Wireshark
 
@@ -86,7 +86,7 @@ python -m tools.bypass sau   --ip <IP của example.org> --proxy http://<IP serv
 | Tài khoản khác | Bằng `phuhuynh`, tạo thêm tài khoản Standard `tre2`; đăng nhập và kiểm tra icon khay, giờ còn lại, việc chặn web. Bằng `tre`, thử tự tạo tài khoản |
 | Boot USB | Gắn tệp ISO Linux Live vào máy ảo, đổi thứ tự khởi động, thử mở `example.org` |
 
-Ghi kết quả vào bảng M3 của `docs/BaoCaoKyThuatMang.md`. Nếu thực tế khác điều nhóm mong đợi, ghi đúng thực tế.
+Ghi kết quả vào bảng M3 của `docs/BaoCaoKyThuatMang.pdf`. Nếu thực tế khác điều nhóm mong đợi, ghi đúng thực tế.
 
 ## M4. Đo hiệu năng
 
@@ -159,4 +159,4 @@ python -m tools.resilience kill --server <IP server>:8443 --minutes 5
 2. Trong cửa sổ **quản trị**, chạy cùng lệnh đó.
 3. Chờ service chạy lại, bấm Ctrl+C. Làm 3 lần, ghi riêng từng lần.
 
-"Thời gian phục hồi" lấy từ dòng *Có kết nối lại → đồng bộ xong* (hai kịch bản đầu) hoặc *Service agent trả lời: gián đoạn* (kịch bản kill). Ghi vào bảng M5 của `docs/BaoCaoKyThuatMang.md`.
+"Thời gian phục hồi" lấy từ dòng *Có kết nối lại → đồng bộ xong* (hai kịch bản đầu) hoặc *Service agent trả lời: gián đoạn* (kịch bản kill). Ghi vào bảng M5 của `docs/BaoCaoKyThuatMang.pdf`.
