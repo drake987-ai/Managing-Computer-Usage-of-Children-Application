@@ -21,6 +21,7 @@ SAMPLES = 30
 PEAK_QPS = 50
 POLL_SEC = 0.02
 TIMEOUT_SEC = 90.0
+CACHE_SEC = 65.0  # the agent remembers an answer for at most 60 s (ProxyConfig.cache_max_ttl)
 
 
 def percentile(values: list[float], p: float) -> float:
@@ -115,9 +116,12 @@ def dns_latency(
     agent: tuple[str, int], upstream: tuple[str, int], names: list[str]
 ) -> dict[str, list[float]]:
     """Each name is asked without the agent, then through it twice (new, then remembered).
+    One question before that is not counted: upstream looks the name up on the Internet then, and
+    that time must not end up in "direct" only. The agent must not know the names yet (CACHE_SEC).
     Unanswered questions are left out, so a series can be shorter than `names`."""
     out: dict[str, list[float]] = {"direct": [], "agent_new": [], "agent_cached": [], "blocked": []}
     for name in names:
+        _query(upstream, name)
         for key, server in (("direct", upstream), ("agent_new", agent), ("agent_cached", agent)):
             ms, reply = _query(server, name)
             if reply is not None:

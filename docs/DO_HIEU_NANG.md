@@ -30,8 +30,8 @@ Phần đo chính sách lưu 30 phiên bản mới, mỗi lần tăng hoặc tr�
 |---|---|
 | CPU, RAM lúc rảnh | Mỗi giây lấy 1 mẫu trong 30 giây. Icon khay hoạt động bình thường, không có truy vấn DNS. CPU tính theo % toàn máy, như Task Manager |
 | CPU, RAM lúc cao điểm | Như trên, kèm 50 truy vấn DNS mỗi giây, trộn miền bị chặn và miền được phép |
-| DNS không qua agent | Hỏi thẳng DNS gốc |
-| DNS qua agent | Cùng tên miền, hỏi qua agent hai lần: lần đầu agent phải hỏi DNS gốc, lần sau agent đã nhớ |
+| DNS không qua agent | Hỏi thẳng DNS gốc. Trước đó hỏi nháp một lần, không tính, để DNS gốc tra xong tên miền; nhờ vậy so sánh với agent mới công bằng |
+| DNS qua agent | Cùng tên miền, hỏi qua agent hai lần: lần đầu agent phải hỏi DNS gốc, lần sau agent đã nhớ. Trên máy ảo, script chờ 65 giây sau phần cao điểm để agent quên các tên miền đã hỏi |
 | DNS miền bị chặn | Bộ 50 tên miền kiểm thử |
 | Đổi chính sách | Từ lúc gửi yêu cầu lưu trên dashboard đến khi quyết định của agent dùng hạn mức mới |
 | Lệnh khẩn | Từ lúc gửi lệnh cộng 15 phút đến khi quyết định của agent tính thêm số phút đó (chỉ đo trên máy phát triển) |

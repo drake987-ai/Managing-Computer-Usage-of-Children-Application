@@ -65,6 +65,9 @@ def _load_and_dns(target: Target, names: list[str], quiet: threading.Event | Non
         peak = measure.cpu_ram(target.pid)
     if quiet is not None:
         quiet.wait()
+    else:  # the load above asked the same names: wait until the agent has forgotten them
+        print(f"Chờ {measure.CACHE_SEC:.0f} giây để agent quên các tên miền vừa hỏi…")
+        time.sleep(measure.CACHE_SEC)
     print("Đo độ trễ DNS…")
     return {
         "cpu_idle": [cpu for cpu, _ in idle],
