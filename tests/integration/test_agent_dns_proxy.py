@@ -33,15 +33,32 @@ class FakeUpstream(BaseResolver):
         return reply
 
 
+def _bind_same_port(fake: FakeUpstream, logger: DNSLogger) -> tuple[DNSServer, DNSServer, int]:
+    """UDP + TCP on one port number. A free UDP port may be taken for TCP by another program
+    (WinError 10013/10048), so try another one instead of failing the test at random."""
+    for attempt in range(20):
+        udp = DNSServer(fake, address="127.0.0.1", port=0, logger=logger)
+        port = udp.server.server_address[1]
+        try:
+            return (
+                udp,
+                DNSServer(fake, address="127.0.0.1", port=port, tcp=True, logger=logger),
+                port,
+            )
+        except OSError:
+            udp.server.server_close()
+            if attempt == 19:
+                raise
+    raise AssertionError("unreachable")
+
+
 @pytest.fixture
 def upstream() -> Iterator[tuple[FakeUpstream, int]]:
     fake = FakeUpstream()
     quiet = DNSLogger(
         log="-request,-reply,-recv,-send,-truncated,-error,-data", logf=lambda _: None
     )
-    udp = DNSServer(fake, address="127.0.0.1", port=0, logger=quiet)
-    port = udp.server.server_address[1]
-    tcp = DNSServer(fake, address="127.0.0.1", port=port, tcp=True, logger=quiet)
+    udp, tcp, port = _bind_same_port(fake, quiet)
     for s in (udp, tcp):
         s.start_thread()
     yield fake, port
@@ -92,7 +109,7 @@ def test_block_50_and_edu_20_over_real_udp(proxy: DnsProxy) -> None:
 
 
 def test_blocked_answer_is_null_address_with_short_ttl(proxy: DnsProxy) -> None:
-    """D-006: chặn → A 0.0.0.0 / AAAA ::, TTL ngắn; loại khác trả NOERROR rỗng."""
+    """F2-3, D-006: chặn → A 0.0.0.0 / AAAA ::, TTL ngắn; loại khác trả NOERROR rỗng."""
     a = _ask(proxy, "www.tiktok.com")
     assert _ips(a) == [BLOCKED_V4] and a.rr[0].ttl == BLOCK_TTL
     assert a.header.rcode == RCODE.NOERROR
@@ -163,6 +180,7 @@ def test_events_and_notices(
 
 
 def test_config_refuses_loop_to_itself() -> None:
+    """F2-3: proxy từ chối upstream trỏ về chính nó hoặc không có upstream."""
     with pytest.raises(ValueError):
         ProxyConfig(upstreams=(("127.0.0.1", 53),), port=53)
     with pytest.raises(ValueError):
