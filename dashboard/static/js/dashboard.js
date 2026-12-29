@@ -441,6 +441,9 @@
       const left = makeEl("div");
       const modeLabel = rule.mode === "block" ? "Chặn" : "Cho phép";
       left.appendChild(makeEl("strong", "", `[${modeLabel}] ${rule.name || rule.sha256}`));
+      if (rule.name && rule.sha256) {
+        left.appendChild(makeEl("div", "muted", `SHA-256: ${rule.sha256.slice(0, 12)}…`));
+      }
       if (rule.reason) {
         left.appendChild(makeEl("div", "muted", `Lý do: ${rule.reason}`));
       }
@@ -1170,8 +1173,14 @@
         showToast("Hãy nhập tên file .exe (vd: game.exe)", true);
         return;
       }
-      state.appRules.push({ name, reason: reason || null, mode });
+      const sha256 = document.getElementById("app-rule-sha256").value.trim().toLowerCase();
+      if (sha256 && !/^[0-9a-f]{64}$/.test(sha256)) {
+        showToast("Mã SHA-256 phải gồm đúng 64 ký tự 0–9, a–f", true);
+        return;
+      }
+      state.appRules.push({ name, sha256: sha256 || null, reason: reason || null, mode });
       document.getElementById("app-rule-name").value = "";
+      document.getElementById("app-rule-sha256").value = "";
       document.getElementById("app-rule-reason").value = "";
       renderAppRules();
     });
