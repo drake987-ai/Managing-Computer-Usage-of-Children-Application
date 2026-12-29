@@ -61,6 +61,7 @@ def test_reapply_after_reboot_keeps_original_backup(guard) -> None:  # type: ign
 
 
 def test_new_adapter_is_picked_up(guard) -> None:  # type: ignore[no-untyped-def]
+    """F2-7: card mạng mới cắm (USB tethering) cũng bị trỏ về proxy và được sao lưu DNS cũ."""
     g, net, _ = guard
     g.apply()
     net.adapters[9] = AdapterDns(9, "USB tethering", ("10.0.0.1",), (), static=False)
@@ -88,6 +89,7 @@ def test_errors_are_reported_not_raised(tmp_path: Path) -> None:
 
 
 def test_points_at_proxy() -> None:
+    """F2-7: có thêm DNS ngoài proxy (vd 8.8.8.8) thì không được coi là đã bảo vệ."""
     assert points_at_proxy(AdapterDns(1, "a", ("127.0.0.1",), ("::1",), True))
     assert not points_at_proxy(AdapterDns(1, "a", ("127.0.0.1", "8.8.8.8"), (), True))
     assert not points_at_proxy(AdapterDns(1, "a", (), (), False))
@@ -97,6 +99,7 @@ def test_points_at_proxy() -> None:
 
 
 def test_set_args_validate_and_quote() -> None:
+    """F2-7: lệnh đổi DNS chỉ nhận địa chỉ IP hợp lệ (chống chèn lệnh PowerShell)."""
     argv = netdns.set_args(5, LOCAL_DNS)
     assert argv[:4] == ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]
     assert argv[4] == (
@@ -110,6 +113,7 @@ def test_set_args_validate_and_quote() -> None:
 
 
 def test_parse_list_output_single_and_many() -> None:
+    """F2-7: đọc danh sách card mạng khi PowerShell trả một đối tượng, mảng hoặc rỗng."""
     one = json.dumps({"index": 3, "alias": "Ethernet", "ipv4": ["192.168.1.1"], "ipv6": [],
                       "static": False})  # fmt: skip
     assert netdns.parse_list_output(one)[0].ipv4 == ("192.168.1.1",)
@@ -136,6 +140,7 @@ def test_complement_ranges_excludes_only_upstreams() -> None:
 
 
 def test_firewall_rule_args() -> None:
+    """F2-7: luật tường lửa chặn DNS/DoT đi ra (cổng 53, 853) tới địa chỉ chỉ định."""
     argv = firewall.add_rule_args("UDP", ["192.168.1.1"])
     assert "dir=out" in argv and "action=block" in argv and "remoteport=53,853" in argv
     assert f"name={firewall.RULE_NAME}" in argv

@@ -45,7 +45,7 @@ def _latest_doc(db: Session, child_id: int) -> dict:
 def test_set_secret_signs_new_policy_with_hash_only(
     family: tuple[TestClient, int], db: Session
 ) -> None:
-    """D-002: PH đặt mật khẩu mở khóa → policy mới đã ký chứa băm argon2id, không có bản rõ."""
+    """P-5, D-002: PH đặt mật khẩu mở khóa → policy mới đã ký chứa băm argon2id, không có bản rõ."""
     parent, child_id = family
     r = _set(parent, child_id, PARENT_PASSWORD, SECRET)
     assert r.status_code == 200, r.text
@@ -76,7 +76,7 @@ def test_audit_records_set_but_never_the_hash(family: tuple[TestClient, int], db
 def test_policy_edit_keeps_secret_and_ignores_client_hash(
     family: tuple[TestClient, int], db: Session
 ) -> None:
-    """D-002: sửa luật thường giữ nguyên băm; trình duyệt không tự đặt được băm."""
+    """P-5, D-002: sửa luật thường giữ nguyên băm; trình duyệt không tự đặt được băm."""
     parent, child_id = family
     assert _set(parent, child_id, PARENT_PASSWORD, SECRET).status_code == 200
     real = _latest_doc(db, child_id)["body"]["local_unlock_hash"]
@@ -99,7 +99,7 @@ def test_wrong_account_password_refused(family: tuple[TestClient, int]) -> None:
 
 
 def test_secret_must_differ_from_login_and_be_long_enough(family: tuple[TestClient, int]) -> None:
-    """D-025: mật khẩu mở khóa khác mật khẩu đăng nhập, tối thiểu 10 ký tự."""
+    """F5-1, D-025: mật khẩu mở khóa khác mật khẩu đăng nhập, tối thiểu 10 ký tự."""
     parent, child_id = family
     assert _set(parent, child_id, PARENT_PASSWORD, PARENT_PASSWORD).status_code == 422
     assert _set(parent, child_id, PARENT_PASSWORD, "ngan").status_code == 422
@@ -108,7 +108,7 @@ def test_secret_must_differ_from_login_and_be_long_enough(family: tuple[TestClie
 def test_other_parent_cannot_set_secret(
     family: tuple[TestClient, int], make_parent: Callable[[str], Parent], client: TestClient
 ) -> None:
-    """IDOR: phụ huynh khác không đặt được mật khẩu mở khóa cho trẻ không phải con mình."""
+    """F5-6 IDOR: phụ huynh khác không đặt được mật khẩu mở khóa cho trẻ không phải con mình."""
     _, child_id = family
     make_parent("nha.khac@lab.example")
     client.cookies.clear()

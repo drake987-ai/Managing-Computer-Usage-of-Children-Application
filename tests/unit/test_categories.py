@@ -58,6 +58,7 @@ def test_parse_categories_rejects_bad_rows(row: str, message: str) -> None:
 
 
 def test_parse_categories_skips_comments() -> None:
+    """F2-4: đọc bảng phân loại, bỏ qua ghi chú và dòng trống."""
     entries = parse_categories(HEADER + "# ghi chú\n\nhoc.test,education,simulated\n")
     assert [e.domain for e in entries] == ["hoc.test"]
 
@@ -86,6 +87,7 @@ def test_is_emergency_matches_domain_and_all_subdomains(host: str, expected: boo
 
 
 def test_suffix_match_prefers_longest() -> None:
+    """F2-3: khớp hậu tố tên miền, luật cụ thể nhất thắng."""
     assert suffix_match("a.b.hoc.test", {"hoc.test", "b.hoc.test"}) == "b.hoc.test"
     assert suffix_match("hoc.test", set()) is None
 
@@ -99,6 +101,7 @@ def test_emergency_domains_never_in_a_blockable_group() -> None:
 
 
 def test_parse_allowlist_rejects_urls() -> None:
+    """NT6, NT2: danh sách miễn chặn chỉ nhận tên miền, không nhận URL."""
     with pytest.raises(ValueError):
         parse_allowlist("https://tongdai111.vn\n")
 

@@ -116,7 +116,8 @@ def ipc(store: AgentStore, tmp_path: Path) -> Iterator[Setup]:
 
 
 def test_ipc_requires_token_loopback_host_and_no_browser_origin(ipc: Setup) -> None:
-    """D-004: thiếu/sai token → 401; Host lạ (DNS rebinding) hay có Origin (trang web) → 403."""
+    """F5-7, D-004: thiếu/sai token → 401; Host lạ (DNS rebinding) hay có Origin (trang web) →
+    403."""
     base = f"http://127.0.0.1:{ipc.server.port}"
     with httpx.Client(trust_env=False) as raw:
         assert raw.get(f"{base}/state").status_code == 401
@@ -132,7 +133,8 @@ def test_ipc_requires_token_loopback_host_and_no_browser_origin(ipc: Setup) -> N
 def test_ipc_file_holds_port_and_token_and_is_removed_on_stop(
     store: AgentStore, tmp_path: Path
 ) -> None:
-    """D-004: ipc.json = {port, token}; service dừng → xóa file (tray biết service không chạy)."""
+    """F5-7, D-004: ipc.json = {port, token}; service dừng → xóa file (tray biết service không
+    chạy)."""
     s = Setup(store, tmp_path)
     assert read_ipc_file(tmp_path) == (s.server.port, s.server.token)
     assert len(s.server.token) >= 40  # 32 random bytes, urlsafe
@@ -164,7 +166,7 @@ def test_state_reports_grace_and_offline(ipc: Setup) -> None:
 
 
 def test_today_has_usage_groups_and_schedule(store: AgentStore, tmp_path: Path) -> None:
-    """D-009: tray chỉ xem dữ liệu hôm nay — đã dùng, ngân sách nhóm, lịch 48 ô."""
+    """F3-3, D-009: tray chỉ xem dữ liệu hôm nay — đã dùng, ngân sách nhóm, lịch 48 ô."""
     policy = make_policy(
         app_groups=[{"id": "games", "budget_min": 45, "match": [{"name": "game.exe"}]}]
     )
@@ -201,7 +203,7 @@ def test_heartbeat_foreground_app_counts_toward_its_group(
 
 
 def test_heartbeat_idle_cross_check_and_staleness(ipc: Setup) -> None:
-    """D-024: tray không thể báo idle tăng nhanh hơn thời gian trôi (né đếm giờ); tray im lặng
+    """F1-3, D-024: tray không thể báo idle tăng nhanh hơn thời gian trôi (né đếm giờ); tray im lặng
     > 15 s → idle không rõ → vẫn tính giờ."""
     link, mono = ipc.link, ipc.mono
     ipc.http.post("/tray/heartbeat", json={"idle_sec": 3600, "foreground": None})
@@ -233,7 +235,7 @@ def test_heartbeat_rejects_bad_bodies(ipc: Setup, body: Any) -> None:
 
 
 def test_body_limits(ipc: Setup) -> None:
-    """D-004: thân JSON ≤ 4 KB, đúng Content-Type."""
+    """F5-7, D-004: thân JSON ≤ 4 KB, đúng Content-Type."""
     big = ipc.http.post(
         "/tray/heartbeat",
         content=b"{" + b" " * 5000 + b"}",
@@ -306,7 +308,7 @@ def test_uninstall_goes_through_the_service_guard(ipc: Setup) -> None:
 
 
 def test_child_view_link_route_offline_and_body(ipc: Setup) -> None:
-    """D-009: tray xin link "Xem cả tuần" qua service; mất mạng → 503 + câu cho trẻ;
+    """NT5, D-009: tray xin link "Xem cả tuần" qua service; mất mạng → 503 + câu cho trẻ;
     thân lạ → 422."""
     r = ipc.http.post("/child-view-link", json={})
     assert r.status_code == 200 and r.json()["url"].startswith("https://lab.example:8443/cv/")
@@ -328,7 +330,8 @@ class FakeApi:
 
 
 def test_child_view_linker_joins_pinned_server_and_rejects_other_paths() -> None:
-    """D-009: URL = server đã ghim + `/cv/<token>`; server trả path lạ (trang khác) → từ chối."""
+    """NT5, D-009: URL = server đã ghim + `/cv/<token>`; server trả path lạ (trang khác) → từ
+    chối."""
     token = "Ab_-" * 11
     api = FakeApi({"path": f"/cv/{token}", "ttl_seconds": 300})
     assert child_view_linker(api)() == {
@@ -424,7 +427,8 @@ def test_http_client_offline_request_raises_friendly_error(ipc: Setup, tmp_path:
 
 
 def test_http_client_week_view_url(ipc: Setup, tmp_path: Path) -> None:
-    """D-009: nút "Xem cả tuần" → link mới mỗi lần bấm (link dùng 1 lần); mất mạng → câu dễ hiểu."""
+    """NT5, D-009: nút "Xem cả tuần" → link mới mỗi lần bấm (link dùng 1 lần); mất mạng → câu dễ
+    hiểu."""
     client = HttpServiceClient(tmp_path)
     try:
         first, second = client.week_view_url(), client.week_view_url()
@@ -437,7 +441,7 @@ def test_http_client_week_view_url(ipc: Setup, tmp_path: Path) -> None:
 
 
 def test_host_serves_ipc_and_cleans_up(tmp_path: Path) -> None:
-    """D-004: service (chưa ghép đôi) vẫn mở IPC cho tray; yêu cầu → 503 (chưa có bố mẹ)."""
+    """NT1, D-004: service (chưa ghép đôi) vẫn mở IPC cho tray; yêu cầu → 503 (chưa có bố mẹ)."""
     env = {ENV_DATA_DIR: str(tmp_path), ENV_IPC_PORT: "0"}
     host = build_host(env, winapi=_fakes())
     host.start()
@@ -481,7 +485,7 @@ def test_tray_send_heartbeat_reports_idle_and_foreground(
 
 
 def test_reason_codes_match_tray_and_server() -> None:
-    """D-007: mã lý do của service = tray = server (một danh sách)."""
+    """NT3, D-007: mã lý do của service = tray = server (một danh sách)."""
     from app.db.models import REASON_CODES as SERVER
     from service.ipc import REASON_CODES as SERVICE
     from tray_ui.models import REASON_CODES as TRAY

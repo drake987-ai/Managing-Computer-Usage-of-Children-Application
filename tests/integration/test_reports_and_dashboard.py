@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.crypto import NICKNAME, FieldCipher
 from app.db.base import utcnow
 from app.db.models import Child, Device, Event, Parent
+from app.services.reports import build_child_report
 from tests.integration.conftest import login
 
 EMAIL_A = "ph.a@lab.example"
@@ -256,3 +257,54 @@ def test_child_privacy_consent_and_parent_proposal_flow(
     assert r2.status_code == 200
     assert r2.json()["pending_proposals"] == []
     assert client.get("/child/report?days=7").json()["top_apps"][0]["subject"] == "scratch.exe"
+
+
+def test_report_has_one_point_per_day_and_top_10(
+    db: Session, make_parent: Callable[[str], Parent]
+) -> None:
+    """F3-2: biểu đồ tuần có đủ 7 điểm theo ngày giờ Việt Nam (kể cả ngày trống); top 10 app và
+    top 10 miền xếp giảm dần; số lần chặn đúng theo ngày."""
+    parent = make_parent(EMAIL_A)
+    child = Child(parent_id=parent.id, nickname_enc=b"x", age_band="6-11")
+    db.add(child)
+    db.flush()
+    device = Device(child_id=child.id, label="Laptop", fingerprint_hash="b" * 64)
+    db.add(device)
+    db.flush()
+    now = datetime(2026, 12, 16, 5, 0, tzinfo=UTC)  # 12:00 in Vietnam
+    # 23:30 on 14/12 in Vietnam is still 14/12, although 00:30 on 15/12 is also 14/12 in UTC.
+    late, after_midnight = (
+        datetime(2026, 12, 14, 16, 30, tzinfo=UTC),
+        datetime(2026, 12, 14, 17, 30, tzinfo=UTC),
+    )
+    rows = [("app_stop", f"app{i:02}.exe", 60 * i, late) for i in range(1, 13)]
+    rows += [("app_stop", "app12.exe", 600, after_midnight)]
+    rows += [
+        ("domain_query", f"site{i:02}.example", 0, late) for i in range(1, 13) for _ in range(i)
+    ]
+    rows += [("blocked_domain", "social-demo.example", 0, late)] * 2
+    db.add_all(
+        Event(
+            ts=ts,
+            device_id=device.id,
+            child_id=child.id,
+            type=kind,
+            subject=subject,
+            duration_sec=sec,
+            idempotency_key=f"k{i}",
+        )
+        for i, (kind, subject, sec, ts) in enumerate(rows)
+    )
+    db.commit()
+
+    report = build_child_report(db, child.id, days=7, now=now)
+    assert [p.date for p in report.daily] == [f"2026-12-{d}" for d in range(10, 17)]
+    minutes = {p.date: p.minutes for p in report.daily}
+    assert minutes["2026-12-14"] == sum(range(1, 13))
+    assert minutes["2026-12-15"] == 10
+    assert minutes["2026-12-16"] == 0
+    assert {p.date: p.blocked_count for p in report.daily}["2026-12-14"] == 2
+    assert [a.subject for a in report.top_apps] == [f"app{i:02}.exe" for i in range(12, 2, -1)]
+    assert [d.subject for d in report.top_domains] == [
+        f"site{i:02}.example" for i in range(12, 2, -1)
+    ]

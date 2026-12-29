@@ -73,7 +73,7 @@ def test_private_folder_acl_has_no_users() -> None:
 
 
 def test_legacy_db_moved_into_private_folder(tmp_path: Path) -> None:
-    """D-002: agent.db của bản P2-T1 (nằm ngoài) được chuyển vào thư mục private."""
+    """F5-7, D-002: agent.db của bản P2-T1 (nằm ngoài) được chuyển vào thư mục private."""
     d = DataDir(tmp_path / "OGK", dev=True)
     d.path.mkdir()
     with AgentStore(d.path / "agent.db") as s:
@@ -141,7 +141,7 @@ def test_reopen_keeps_data(tmp_path: Path) -> None:
 
 
 def test_newer_schema_refused(tmp_path: Path) -> None:
-    """agent.db từ bản agent mới hơn → từ chối thay vì làm hỏng dữ liệu."""
+    """P-4: agent.db từ bản agent mới hơn → từ chối thay vì làm hỏng dữ liệu."""
     conn = sqlite3.connect(tmp_path / "a.db")
     conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
     conn.close()
@@ -305,7 +305,7 @@ def test_negative_usage_rejected(store: AgentStore) -> None:
 
 
 def test_concurrent_usage_updates(store: AgentStore) -> None:
-    """Bộ đếm an toàn khi nhiều luồng (tick, sync, IPC) cùng ghi."""
+    """F1-3: Bộ đếm an toàn khi nhiều luồng (tick, sync, IPC) cùng ghi."""
 
     def work() -> None:
         for _ in range(200):

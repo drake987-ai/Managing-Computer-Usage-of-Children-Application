@@ -111,6 +111,7 @@ def test_server_correction_may_move_time_back(store: AgentStore) -> None:
 
 
 def test_rejects_bad_server_time(store: AgentStore) -> None:
+    """M6: giờ server sai kiểu hoặc âm bị từ chối."""
     tk = synced(store, FakeClocks())
     with pytest.raises(TypeError):
         tk.on_server_time(True)  # type: ignore[arg-type]

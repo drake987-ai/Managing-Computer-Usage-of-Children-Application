@@ -77,6 +77,7 @@ def test_server_url_must_be_plain_https(url: str) -> None:
 
 
 def test_server_url_normalised() -> None:
+    """F5-3: địa chỉ server được chuẩn hóa và giữ https."""
     assert check_server_url(" https://10.0.0.5:8443/ ") == "https://10.0.0.5:8443"
 
 
@@ -149,6 +150,7 @@ def test_credentials_from_other_machine_rejected(tmp_path: Path) -> None:
 
 
 def test_missing_credentials_means_not_enrolled(tmp_path: Path) -> None:
+    """P-1: chưa có thông tin thiết bị → báo cần ghép đôi."""
     with pytest.raises(CredentialsError, match="ghép đôi"):
         CredentialStore(tmp_path, FakeProtector()).load()
 

@@ -16,7 +16,8 @@ def _category(host: str) -> str | None:
 
 
 def test_counts_follow_appendix() -> None:
-    """Phụ lục: 50 miền cần chặn (MXH, game, DoH, mô phỏng), 20 giáo dục, 10 giải trí."""
+    """F2-3, F2-9: Phụ lục: 50 miền cần chặn (MXH, game, DoH, mô phỏng), 20 giáo dục, 10 giải
+    trí."""
     rows = block_50()
     assert len(rows) == 50
     groups = Counter(r["group"] for r in rows)
@@ -69,7 +70,7 @@ def test_entertainment_hosts_are_entertainment() -> None:
 
 
 def test_default_policy_6_11_does_not_block_entertainment() -> None:
-    """Phụ lục: giải trí phù hợp lứa tuổi không bị chính sách mặc định 6–11 chặn."""
+    """F2-4: Phụ lục: giải trí phù hợp lứa tuổi không bị chính sách mặc định 6–11 chặn."""
     from app.services.policy import default_policy_body
 
     assert "entertainment" not in default_policy_body().categories_blocked

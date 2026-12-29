@@ -48,6 +48,7 @@ def _policy_body() -> dict[str, Any]:
 
 
 def test_default_policy_has_exempt_study_group() -> None:
+    """F1-6: chính sách mặc định đánh dấu nhóm học tập là bộ đếm độc lập."""
     body = default_policy_body().to_wire()
     assert is_exempt_from_daily(body, "study") is True
     assert is_exempt_from_daily(body, "games") is False
@@ -55,6 +56,8 @@ def test_default_policy_has_exempt_study_group() -> None:
 
 
 def test_usage_meter_keeps_exempt_study_independent(tmp_path: Path) -> None:
+    """F1-6: giờ của nhóm học tập và trò chơi đếm độc lập; nhóm được miễn không cộng vào giờ
+    ngày."""
     store = AgentStore(tmp_path / "agent.db")
     meter = UsageMeter(store)
     t0 = datetime(2026, 12, 16, 10, 0, tzinfo=VN).timestamp()
@@ -71,6 +74,7 @@ def test_usage_meter_keeps_exempt_study_independent(tmp_path: Path) -> None:
 
 
 def test_evaluate_does_not_lock_exempt_study_on_daily_exhaustion_but_keeps_schedule() -> None:
+    """F1-6, F1-2: hết giờ ngày không khóa nhóm được miễn, nhưng ngoài lịch thì vẫn khóa."""
     body = _policy_body()
     # Wednesday 10:00 (open slot) with daily quota exhausted (90 min = 5400s)
     open_ts = datetime(2026, 12, 16, 10, 0, tzinfo=VN).timestamp()
@@ -123,6 +127,8 @@ class _FakeRuntime:
 
 
 def test_ipc_wires_real_history_top_items_audit_and_nt6_to_tray(tmp_path: Path) -> None:
+    """F3-3, NT5, NT6, F3-7: tray nhận lịch sử, top app/miền, nhật ký luật, tài nguyên khẩn cấp,
+    nhắc nghỉ."""
     body = _policy_body()
     now_ts = datetime(2026, 12, 16, 10, 0, tzinfo=VN).timestamp()
     store = AgentStore(tmp_path / "agent.db")

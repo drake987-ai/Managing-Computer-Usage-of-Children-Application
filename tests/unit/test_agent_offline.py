@@ -95,7 +95,7 @@ def test_max_days_from_policy_with_safe_default() -> None:
 
 
 def test_rules_stay_the_same_while_offline() -> None:
-    """D-002: hết hạn ngoại tuyến không nới luật — máy vẫn khóa theo policy đã ký."""
+    """P-5, D-002: hết hạn ngoại tuyến không nới luật — máy vẫn khóa theo policy đã ký."""
     decision, _ = evaluate(make_policy().body, "Mẹ Lan", T0 + 30 * DAY_SEC, {"daily": 0})
     assert decision.lock is True
 
@@ -106,7 +106,8 @@ def test_rules_stay_the_same_while_offline() -> None:
 def test_correct_secret_after_expiry_lifts_rules_for_2_hours(
     store: AgentStore, policy: SignedPolicy
 ) -> None:
-    """D-002: PH nhập đúng mật khẩu tại máy sau 7 ngày mất mạng → bỏ luật 2 giờ, ghi sự kiện."""
+    """P-5, D-002: PH nhập đúng mật khẩu tại máy sau 7 ngày mất mạng → bỏ luật 2 giờ, ghi sự
+    kiện."""
     now = offline_for(store, 8)
     result = unlocker(store, policy).try_unlock(SECRET, now)
     assert result.ok and result.code == "unlocked" and result.until == now + LOCAL_UNLOCK_SEC
@@ -132,7 +133,7 @@ def test_correct_secret_after_expiry_lifts_rules_for_2_hours(
 
 
 def test_unlock_refused_while_server_reachable(store: AgentStore, policy: SignedPolicy) -> None:
-    """D-002: chưa quá 7 ngày → không mở khóa tại máy (PH dùng trang web)."""
+    """P-5, D-002: chưa quá 7 ngày → không mở khóa tại máy (PH dùng trang web)."""
     now = offline_for(store, 2)
     result = unlocker(store, policy).try_unlock(SECRET, now)
     assert not result.ok and result.code == "not_needed"
@@ -140,7 +141,7 @@ def test_unlock_refused_while_server_reachable(store: AgentStore, policy: Signed
 
 
 def test_unlock_needs_a_configured_secret(store: AgentStore) -> None:
-    """D-002: PH chưa đặt mật khẩu mở khóa → báo rõ, không có cách mở mặc định."""
+    """P-5, D-002: PH chưa đặt mật khẩu mở khóa → báo rõ, không có cách mở mặc định."""
     now = offline_for(store, 10)
     assert unlocker(store, make_policy(None)).try_unlock("bat-ky", now).code == "not_configured"
     assert unlocker(store, None).try_unlock("bat-ky", now).code == "not_configured"
@@ -163,7 +164,7 @@ def test_five_wrong_secrets_lock_for_15_minutes_even_after_restart(
 
 
 def test_oversized_or_empty_secret_is_just_wrong(store: AgentStore, policy: SignedPolicy) -> None:
-    """D-002: chuỗi rỗng / quá dài → sai (không gọi argon2 với dữ liệu lớn)."""
+    """P-5, D-002: chuỗi rỗng / quá dài → sai (không gọi argon2 với dữ liệu lớn)."""
     now = offline_for(store, 8)
     lu = unlocker(store, policy)
     assert lu.try_unlock("", now).code == "wrong_secret"
@@ -171,7 +172,8 @@ def test_oversized_or_empty_secret_is_just_wrong(store: AgentStore, policy: Sign
 
 
 def test_server_contact_ends_local_unlock(store: AgentStore, policy: SignedPolicy) -> None:
-    """D-002: có kết nối lại → hết mở khóa tại máy, luật của PH áp lại; mốc liên lạc cập nhật."""
+    """P-5, D-002: có kết nối lại → hết mở khóa tại máy, luật của PH áp lại; mốc liên lạc cập
+    nhật."""
     now = offline_for(store, 8)
     lu = unlocker(store, policy)
     assert lu.try_unlock(SECRET, now).ok

@@ -35,6 +35,7 @@ def test_admin_categories_crud_and_isolation(
     make_parent: Callable[[str], Parent],
     db: Session,
 ) -> None:
+    """F5-6, F2-4: chỉ admin sửa được bảng phân loại tên miền; phụ huynh thường → 403."""
     make_parent(ADMIN_EMAIL)
     make_parent(PARENT_EMAIL)
 
@@ -129,6 +130,7 @@ def test_optional_totp_2fa_full_lifecycle(
     make_parent: Callable[[str], Parent],
     db: Session,
 ) -> None:
+    """F5-1: TOTP 2FA tùy chọn — tắt mặc định, bật cần đúng mật khẩu + mã, rồi tắt lại."""
     make_parent(PARENT_EMAIL)
     csrf = login(client, PARENT_EMAIL)
 
@@ -211,6 +213,7 @@ def test_totp_wrong_code_triggers_lockout(
     client: TestClient,
     make_parent: Callable[[str], Parent],
 ) -> None:
+    """F5-1: sai mã TOTP 5 lần → khóa tạm như sai mật khẩu."""
     make_parent(PARENT_EMAIL)
     csrf = login(client, PARENT_EMAIL)
     secret = client.post("/auth/totp/setup", headers={"X-CSRF-Token": csrf}).json()["secret"]

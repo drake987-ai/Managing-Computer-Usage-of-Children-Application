@@ -129,11 +129,13 @@ def test_default_policy_6_11_blocks_social_not_education() -> None:
 
 
 def test_no_policy_yet_blocks_nothing() -> None:
+    """F2-3: chưa có chính sách → chưa chặn tên miền nào."""
     assert DomainRules.emergency_only().decide("www.tiktok.com").action is Action.ALLOW
     assert len(load_categories()) >= 200
 
 
 def test_unknown_category_names_in_policy_are_ignored() -> None:
+    """F2-4: nhóm lạ và URL trong chính sách bị bỏ qua, nhóm hợp lệ vẫn áp dụng."""
     rules = _rules(categories_blocked=["social", "bogus"], domains={"block": ["https://x"]})
     assert rules.blocked_categories == frozenset({"social"})
     assert rules.block == frozenset()

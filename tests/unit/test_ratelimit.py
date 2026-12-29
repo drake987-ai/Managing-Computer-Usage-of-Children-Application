@@ -70,6 +70,7 @@ def test_prune_keeps_memory_bounded() -> None:
 
 
 def test_invalid_config() -> None:
+    """F5-1: cấu hình rate limit vô nghĩa (0 lượt) bị từ chối."""
     with pytest.raises(ValueError):
         RateLimiter(0, 60)
 

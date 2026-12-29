@@ -71,7 +71,7 @@ def test_parent_child_device_roundtrip(session: Session) -> None:
 
 
 def test_datetimes_are_stored_and_returned_in_utc(session: Session) -> None:
-    """ARCH §7: thời gian lưu UTC; datetime không múi giờ bị từ chối."""
+    """M6: ARCH §7: thời gian lưu UTC; datetime không múi giờ bị từ chối."""
     _, _, device = _family(session)
     device.last_seen_at = datetime(2026, 12, 14, 15, 0, tzinfo=timezone(timedelta(hours=7)))
     session.commit()
