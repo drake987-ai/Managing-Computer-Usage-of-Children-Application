@@ -37,7 +37,7 @@ Chạy các lệnh dưới đây bằng tài khoản Windows của trẻ, không
 python -m tools.acceptance dns
 ```
 
-Script hỏi thẳng bộ lọc ở `127.0.0.1` cổng 53. Nếu có miền giáo dục "không phân giải được", hãy kiểm tra mạng của máy ảo rồi chạy lại: đó không phải là chặn nhầm. Tên mô phỏng (`.example`) không có trên Internet, nên script ghi riêng và không tính là lỗi. Phần kiểm tra bằng `nslookup` và trình duyệt nằm trong `docs/KIEM_CHUNG_DNS.md`.
+Script hỏi thẳng bộ lọc ở `127.0.0.1` cổng 53. Nếu có miền giáo dục "không phân giải được", hãy kiểm tra mạng của máy ảo rồi chạy lại: đó không phải là chặn nhầm. Tên mô phỏng (`.example`) không có trên Internet, nên script ghi riêng và không tính là lỗi. Phần kiểm tra bằng `nslookup` và trình duyệt nằm trong `docs/phu-luc/KIEM_CHUNG_DNS.md`.
 
 ## 4. Thời gian và khóa máy (F1)
 
@@ -78,16 +78,18 @@ Nếu bản sao Notepad không mở được trên máy ảo, làm lại với `
 
 ## 6. Bảng ghi kết quả trên máy ảo
 
-| Mã | Ngày | Người thử | Kết quả đo được | Đạt? | Ảnh |
-|---|---|---|---|---|---|
-| F1-1 quota 3 phút | | | | | |
-| F1-2 ngoài khung giờ | | | | | |
-| F1-2 khóa lại | | | | | |
-| F1-3 sai số mỗi giờ | | | | | |
-| F1-4 cảnh báo và ân hạn | | | | | |
-| F1-5 lùi đồng hồ | | | | | |
-| F2-1 đổi tên ứng dụng | | | | | |
-| F2-2 cửa sổ giải thích | | | | | |
-| F2-3 bộ 50 và bộ 20 | | | | | |
-| F2-5 SafeSearch | | | | | |
-| F2-6 DoH | | | | | |
+Kết quả ngày 29/12/2026. Máy A là Windows 11 (Bảng 16 của `docs/BaoCao.docx`), máy B là Windows 10 (`docs/measurements/`).
+
+| Mã | Máy | Kết quả đo được | Đạt? |
+|---|---|---|---|
+| F1-1 quota 3 phút | A | Khóa sau 61,5 giây ân hạn | Đạt |
+| F1-2 ngoài khung giờ | A | Khóa 0,4 giây sau khi agent quyết định, 14–20 giây sau khi phụ huynh lưu luật | Đạt |
+| F1-2 khóa lại | A | 2,5–3,2 giây (4 lần) | Đạt |
+| F1-3 sai số mỗi giờ | A | 149,7 trong 150,8 giây lúc rảnh; 150,0 trong 150,1 giây lúc bận | Chưa đủ: cần đo 60 phút |
+| F1-4 cảnh báo và ân hạn | A | Ân hạn 60 giây đúng; không thấy thông báo nổi ở mốc 5 và 1 phút; chưa thử mốc 10 phút | Chưa đủ |
+| F1-5 lùi đồng hồ | A | Còn 567,5 phút trước và ngay sau khi lùi; server ghi −10.801 giây | Đạt |
+| F2-1 đổi tên ứng dụng | A, B | A: `notepad.exe` đổi tên bị đóng sau 7,3 giây. B: thử với `PING.EXE`, bị đóng ở mọi lần mở | Đạt |
+| F2-2 cửa sổ giải thích | A, B | Hiện lý do và người đặt luật | Đạt |
+| F2-3 bộ 50 và bộ 20 | A, B | 50/50 bị chặn; 0 chặn nhầm; 2 miền giáo dục là tên mô phỏng nên không có địa chỉ | Đạt |
+| F2-5 SafeSearch | A, B | 4/4 dịch vụ đổi sang máy chủ nghiêm ngặt | Chưa đủ: chưa mở trình duyệt |
+| F2-6 DoH | A, B | Canary trả NXDOMAIN; Edge không bật được DoH | Chưa đủ: chưa thử Chrome |

@@ -1,4 +1,4 @@
-"""``python -m tools.acceptance auto|dns|watch`` — see docs/NGHIEM_THU.md."""
+"""``python -m tools.acceptance auto|dns|watch`` — see docs/phu-luc/NGHIEM_THU.md."""
 
 from __future__ import annotations
 

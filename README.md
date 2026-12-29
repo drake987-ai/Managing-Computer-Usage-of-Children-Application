@@ -1,6 +1,6 @@
 # OpenGuard Kids
 
-> **"Công cụ đồng hành, không phải phần mềm theo dõi lén"** — Đồ án môn học Lập trình mạng / Socket (Khoa CNTT, HCMUS).
+> **"Công cụ đồng hành, không phải phần mềm theo dõi lén"** — Đồ án môn học Mạng máy tính (Khoa CNTT, HCMUS).
 
 ## 1. Cấu trúc dự án
 
@@ -8,8 +8,8 @@
 - `/server`: Mã nguồn `OGK-Server` (FastAPI, SQLite + WAL, SQLAlchemy, Uvicorn + TLS 1.2+).
 - `/dashboard`: Giao diện web cho phụ huynh và chế độ xem minh bạch cho trẻ (`child-view`).
 - `/tests`: Bộ kiểm thử tự động (`unit/` và `integration/`) cùng dữ liệu kiểm thử sạch (`data/`).
-- `/docs`: Tài liệu báo cáo và phụ lục kỹ thuật.
-- `/tools`: Công cụ nghiệm thu và đo lường (`python -m tools.acceptance auto`, xem `docs/NGHIEM_THU.md`; thử chịu lỗi: `docs/M5_CHIU_LOI.md`; thử đường vòng: `docs/M3_DUONG_VONG.md`).
+- `/docs`: Báo cáo chính (`BaoCao.docx`), phụ lục M1–M6 (`BaoCaoKyThuatMang.pdf`, bản chữ `.md`), `PRIVACY.md`, `THREATMODEL.md`, `AI_USAGE.md`, `TEST_MATRIX.md`. Hướng dẫn cài và thử nghiệm nằm trong `docs/phu-luc/`, số liệu và ảnh trong `docs/measurements/`.
+- `/tools`: Công cụ nghiệm thu và đo lường (`python -m tools.acceptance auto`, xem `docs/phu-luc/NGHIEM_THU.md`; thử chịu lỗi: `docs/phu-luc/THU_NGHIEM_MANG.md` mục M5; thử đường vòng: `docs/phu-luc/THU_NGHIEM_MANG.md` mục M3).
 - `/demo`: Video demo và ảnh chụp kết quả kiểm thử.
 
 ## 2. Yêu cầu môi trường
@@ -87,4 +87,4 @@ Sau khi ghép đôi, trong PowerShell **Run as Administrator** ở thư mục g�
 - Chạy thử không cần service (dev/demo): `python -m service run` (dev: `$env:OGK_DNS_PORT = "15353"`, `$env:OGK_DNS_UPSTREAM = "<DNS router>"`).
 - **Gỡ** (F4-5): `.\agent\scripts\uninstall_service.ps1 -Python …` — hỏi mật khẩu phụ huynh (server kiểm; mất mạng → mật khẩu mở khóa tại máy), sai 5 lần → khóa 15 phút; đúng → dừng service, trả DNS như cũ, xóa service + dữ liệu. Mỗi lần gỡ/thử sai đều ghi nhật ký phụ huynh và trẻ xem được.
 
-Cài trên máy ảo từ đầu, thứ tự kiểm thử và cách xử lý lỗi: `docs/CAI_DAT_VM.md`. Icon khay được cài cùng service và tự chạy khi đăng nhập.
+Cài trên máy ảo từ đầu, thứ tự kiểm thử và cách xử lý lỗi: `docs/phu-luc/CAI_DAT_VM.md`. Icon khay được cài cùng service và tự chạy khi đăng nhập.

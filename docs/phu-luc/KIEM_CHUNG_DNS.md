@@ -146,16 +146,20 @@ Giới hạn (ghi vào báo cáo M3): tài khoản quản trị có thể tắt 
 Vì vậy trẻ **phải** dùng tài khoản Standard. Luật tường lửa cho phép DNS gốc của bộ lọc (vd router), nên nếu
 ai đó đặt DNS thủ công đúng bằng địa chỉ đó thì vẫn đi vòng được cho tới khi guard đặt lại.
 
-## 5. Bảng ghi kết quả (điền khi chạy trên VM)
+## 5. Kết quả ngày 29/12/2026
 
-| Ngày | Lệnh | Kết quả mong đợi | Kết quả thực tế | Ảnh |
-|---|---|---|---|---|
-| | `nslookup www.tiktok.com 127.0.0.1` | `0.0.0.0` + thông báo tray | | |
-| | `nslookup vi.wikipedia.org 127.0.0.1` | địa chỉ thật | | |
-| | `nslookup tongdai111.vn 127.0.0.1` | địa chỉ thật | | |
-| | `nslookup www.google.com 127.0.0.1` | CNAME `forcesafesearch.google.com` | | |
-| | `nslookup www.youtube.com 127.0.0.1` | CNAME `restrict.youtube.com` | | |
-| | `nslookup use-application-dns.net 127.0.0.1` | NXDOMAIN | | |
-| | `nslookup dns.google 127.0.0.1` | `0.0.0.0` | | |
-| | Chrome bật DoH (bảng ở mục 4) | ghi theo từng bước | | |
-| | Đổi DNS sang 8.8.8.8 (bảng ở mục 4b) | ghi theo từng bước | | |
+Máy B là Windows 10, máy A là Windows 11. Ảnh nằm trong `docs/measurements/m1/`.
+
+| Tên miền hoặc phép thử | Kết quả mong đợi | Kết quả thực tế | Nguồn |
+|---|---|---|---|
+| `www.tiktok.com` | `0.0.0.0` | `0.0.0.0`, TTL 30 | Máy B, ảnh `2.png` |
+| `vi.wikipedia.org` | Địa chỉ thật | Địa chỉ thật | Máy B, ảnh `4.png` |
+| `tongdai111.vn` | Địa chỉ thật | `103.194.188.32` | Máy B, `nghiem_thu.csv` |
+| `www.google.com` | CNAME `forcesafesearch.google.com` | Đúng | Máy B, ảnh `5.png` |
+| SafeSearch, 4 dịch vụ | Đổi sang máy chủ nghiêm ngặt | 4/4 | Máy B, `nghiem_thu.csv` |
+| `use-application-dns.net` | NXDOMAIN | NXDOMAIN | Máy B, `nghiem_thu.csv` |
+| DoH qua `dns.google` | Không kết nối được | Không kết nối được | Máy B, `m3/thu_nghiem.csv` |
+| Đổi DNS sang `8.8.8.8` | Vẫn bị chặn | Trẻ bị từ chối; admin đổi thì agent đặt lại sau 16 giây | Máy A, báo cáo kỹ thuật |
+| Edge bật DoH | Mục Secure DNS bị khóa | Bị khóa | Máy A, báo cáo kỹ thuật |
+| Chrome bật DoH | Ghi theo từng bước ở mục 4 | Chưa thử | |
+| SafeSearch trên trình duyệt | Không tắt được | Chưa thử | |

@@ -82,7 +82,7 @@ $py = "C:\venvs\ogk-agent\Scripts\python.exe"
 & $py -m tools.bypass truoc
 ```
 
-Lấy IP của `example.org` trong kết quả rồi chạy lại đầy đủ theo `docs/M3_DUONG_VONG.md` mục 1 và 2. Sau khi cài agent thì không lấy lại được số liệu này, trừ khi quay về snapshot.
+Lấy IP của `example.org` trong kết quả rồi chạy lại đầy đủ theo `docs/phu-luc/THU_NGHIEM_MANG.md` mục M3. Sau khi cài agent thì không lấy lại được số liệu này, trừ khi quay về snapshot.
 
 ## 5. Ghép đôi và cài service
 
@@ -117,14 +117,14 @@ Mở PowerShell bằng tài khoản `tre`, trừ khi ghi khác. Dòng `cd` và `
 
 | # | Việc | Lệnh hoặc tài liệu | Thời gian |
 |---|---|---|---|
-| 1 | Bộ lọc DNS | `& $py -m tools.acceptance dns`, rồi `docs/KIEM_CHUNG_DNS.md` | 20 phút |
-| 2 | Ảnh Wireshark | `docs/M1_GOI_TIN.md` | 30 phút |
+| 1 | Bộ lọc DNS | `& $py -m tools.acceptance dns`, rồi `docs/phu-luc/KIEM_CHUNG_DNS.md` | 20 phút |
+| 2 | Ảnh Wireshark | `docs/phu-luc/THU_NGHIEM_MANG.md` mục M1 | 30 phút |
 | 3 | Đường vòng bằng script | `& $py -m tools.bypass sau …`, cùng tham số với lần "trước" | 10 phút |
-| 4 | Hiệu năng (PowerShell **quản trị**) | `docs/DO_HIEU_NANG.md` mục 2 | 10 phút |
-| 5 | Ứng dụng đổi tên | `docs/NGHIEM_THU.md` mục 5 | 10 phút |
-| 6 | Chịu lỗi | `docs/M5_CHIU_LOI.md` | 45 phút |
-| 7 | Đếm giờ, lịch, quota | `docs/NGHIEM_THU.md` mục 4 | 80 phút |
-| 8 | Đường vòng bằng tay | `docs/M3_DUONG_VONG.md` mục 3; quay về `da-cai` sau mỗi thử nghiệm khởi động | 60 phút |
+| 4 | Hiệu năng (PowerShell **quản trị**) | `docs/phu-luc/THU_NGHIEM_MANG.md` mục M4b | 10 phút |
+| 5 | Ứng dụng đổi tên | `docs/phu-luc/NGHIEM_THU.md` mục 5 | 10 phút |
+| 6 | Chịu lỗi | `docs/phu-luc/THU_NGHIEM_MANG.md` mục M5 | 45 phút |
+| 7 | Đếm giờ, lịch, quota | `docs/phu-luc/NGHIEM_THU.md` mục 4 | 80 phút |
+| 8 | Đường vòng bằng tay | `docs/phu-luc/THU_NGHIEM_MANG.md` mục M3; quay về `da-cai` sau mỗi thử nghiệm khởi động | 60 phút |
 | 9 | Gỡ cài đặt | Mục 7 | 25 phút |
 
 Ba lưu ý:
