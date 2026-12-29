@@ -77,7 +77,7 @@ Các bước kiểm tra F1 và F2 trên máy ảo, kèm bảng ghi kết quả, 
 | F5-5 | AES-GCM; khóa từ môi trường/DPAPI; băm bí mật thiết bị | `test_parent_children_devices.py::test_create_child_encrypts_nickname_and_audits`<br>`test_crypto.py::test_tampered_blob_rejected`<br>`test_config.py::test_non_development_requires_all_secrets`<br>`test_agent_sync_tls.py::test_real_dpapi_roundtrip` | ✅ Tự động | — |
 | F5-6 | 3 vai trò; kiểm quyền sở hữu ở tầng truy vấn (IDOR) | `test_roles_idor.py::test_parent_cannot_read_other_familys_child`<br>`test_roles_idor.py::test_child_view_session_limited_to_child_routes`<br>`test_roles_idor.py::test_admin_role`<br>`test_scoping.py::test_owned_by_lookups_refuse_foreign_ids` | ✅ Tự động | — |
 | F5-7 | Trẻ không thuộc Administrators; thư mục agent giới hạn quyền ghi | `test_agent_storage.py::test_production_dir_gets_acl`<br>`test_agent_storage.py::test_private_folder_acl_has_no_users` | 🟡 Còn phần thủ công | `icacls` và đọc thử bằng tài khoản trẻ |
-| F5-8 | STRIDE ≥ 8 mối đe dọa | — | 🟡 Còn phần thủ công | Đã viết `docs/THREATMODEL.md` với 17 mối đe dọa; nhóm cần đọc duyệt |
+| F5-8 | STRIDE ≥ 8 mối đe dọa | — | 🟡 Còn phần thủ công | Đã viết `docs/THREATMODEL.md` với 18 mối đe dọa; nhóm cần đọc duyệt |
 | F5-9 | Không có chế độ ẩn; mất icon khay → tự dừng | `test_agent_tray_watch.py::test_tray_missing_stops_control_and_counting`<br>`test_agent_tray_watch.py::test_tray_back_resumes_control`<br>`test_heartbeat.py::test_no_tray_state_is_audited_once_per_window` | ✅ Đã thử trên máy ảo | Tắt khay: ngừng kiểm soát sau 30,2 giây. Phạm vi hợp pháp: `docs/THREATMODEL.md` mục 1 |
 
 ## 6. Giao thức (P)
