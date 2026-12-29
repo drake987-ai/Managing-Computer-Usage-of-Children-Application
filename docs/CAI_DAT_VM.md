@@ -135,6 +135,8 @@ Ba lưu ý:
 
 Chép `C:\OGK\docs\measurements` về máy thật **trước mỗi lần quay lại snapshot**, vì quay lại sẽ xóa kết quả mới. Sau đó điền các bảng trong tài liệu tương ứng.
 
+**Sau khi quay lại snapshot `da-cai`, phải ghép đôi lại.** Khóa kết nối của agent được đổi sau mỗi 15 phút và khóa cũ hết giá trị, nên agent trong snapshot vẫn áp dụng luật nhưng không đồng bộ được. Tạo mã ghép mới trên dashboard, rồi trong PowerShell quản trị chạy lại lệnh `enroll` ở mục 5 có thêm `--force`, sau đó `Restart-Service OpenGuardKids`.
+
 ## 7. Thử gỡ cài đặt
 
 PowerShell quản trị:
