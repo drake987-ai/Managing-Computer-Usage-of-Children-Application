@@ -4,6 +4,8 @@ giữ trạng thái qua khởi động lại, đổi luật nóng."""
 from __future__ import annotations
 
 import json
+import threading
+import time
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -234,3 +236,33 @@ def test_local_unlock_and_pause_lift_controls(store: AgentStore) -> None:
     rig = Rig(store, make_policy(paused_until="2026-12-17T05:00:00Z"))  # 12:00 local
     rig.run(250)
     assert rig.locker.calls == 0 and rig.runtime.decision.paused is not None
+
+
+def test_slow_dns_check_does_not_stop_the_time_count(store: AgentStore) -> None:
+    """F1-3/F1-2: kiểm tra DNS (powershell) kẹt lâu thì vẫn đếm đủ giờ và khóa đúng hạn;
+    lần kiểm tra trước chưa xong thì không chạy chồng thêm."""
+    rig = Rig(store)
+    release = threading.Event()
+    calls: list[int] = []
+
+    class SlowGuard:
+        def check(self) -> None:
+            calls.append(1)
+            release.wait(6)
+
+    rig.runtime.dns_guard = SlowGuard()  # type: ignore[assignment]
+    try:
+        started = time.monotonic()
+        rig.run(100)
+        assert time.monotonic() - started < 15
+        assert 99 <= store.usage("2026-12-17")["daily"] <= 100
+        assert len(calls) == 1
+    finally:
+        release.set()
+    checker = rig.runtime._dns_check
+    assert checker is not None
+    checker.join(5)
+    rig.run(31)
+    assert rig.runtime._dns_check is not None
+    rig.runtime._dns_check.join(5)
+    assert len(calls) >= 2

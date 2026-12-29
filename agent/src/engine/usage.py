@@ -81,13 +81,11 @@ class UsageMeter:
         sample: ActivitySampleLike,
         group: str | None = None,
         tz: str | None = DEFAULT_TZ,
-        *,
-        exempt_from_daily: bool = False,
     ) -> UsageTick:
         """Count the time since the previous tick if the computer was really in use.
 
-        When ``exempt_from_daily`` is True and ``group`` is set (e.g. ``study``), counted
-        seconds go only into that group's independent bucket instead of ``daily``.
+        A group (e.g. ``study``) has its own counter, and its time always counts toward the
+        daily quota too (D-017).
         """
         state = classify(sample, self.idle_limit_sec)
         last, self._last = self._last, now
@@ -99,9 +97,6 @@ class UsageMeter:
         for day_key, seconds in split_by_day(start, now, tz):
             if group and group != DAILY_BUCKET:
                 self.store.add_usage(day_key, group, seconds)
-                if not exempt_from_daily:
-                    self.store.add_usage(day_key, DAILY_BUCKET, seconds)
-            else:
-                self.store.add_usage(day_key, DAILY_BUCKET, seconds)
+            self.store.add_usage(day_key, DAILY_BUCKET, seconds)
             counted += seconds
         return UsageTick(state, counted, day)

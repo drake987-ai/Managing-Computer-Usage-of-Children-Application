@@ -6,7 +6,7 @@
   Chạy trong PowerShell "Run as Administrator" trên máy của trẻ, SAU KHI đã ghép đôi
   (`python -m service enroll ...`, xem README). Script:
     1. kiểm tra quyền Administrator và Python;
-    2. đăng ký DLL của pywin32 (pywin32_postinstall) để pythonservice.exe chạy được;
+    2. chép DLL của Python và pywin32 vào venv để pythonservice.exe chạy được;
     3. cài service "OpenGuardKids" (LocalSystem, tự khởi động) — hiện rõ trong services.msc;
     4. đặt Recovery Options: khởi động lại sau 5 s / 5 s / 30 s, đếm lại sau 1 ngày (M5);
     5. trỏ DNS các card mạng về bộ lọc cục bộ + luật tường lửa 53/853 (F2-7);
@@ -39,8 +39,18 @@ $AgentSrc = (Resolve-Path (Join-Path $PSScriptRoot '..\src')).Path
 $Scripts = $PSScriptRoot
 $env:PYTHONPATH = $AgentSrc
 
-Write-Host '1/5 Đăng ký pywin32...'
-& $Python -m pywin32_postinstall -install -quiet | Out-Null
+Write-Host '1/5 Chuẩn bị pythonservice.exe...'
+# Service chạy bằng <venv>\pythonservice.exe. Trong venv không có DLL của Python, và LocalSystem
+# không dùng PATH của người cài → chép DLL đặt cạnh nó.
+$prefixes = & $Python -c "import sys; print(sys.base_prefix); print(sys.prefix)"
+if ($LASTEXITCODE -ne 0) { Write-Error 'Không chạy được Python của venv.' }
+$PyBase, $Venv = $prefixes
+if ($PyBase -match '\\(WindowsApps|Users)\\') {
+    Write-Error "Python nằm ở $PyBase nên service và tài khoản trẻ không dùng được. Cài Python từ python.org, chọn 'Install for all users', rồi tạo lại venv."
+}
+$dlls = @(Get-ChildItem $PyBase -Filter 'python3*.dll') + @(Get-ChildItem $PyBase -Filter 'vcruntime*.dll') +
+    @(Get-ChildItem (Join-Path $Venv 'Lib\site-packages\pywin32_system32') -Filter '*.dll')
+if ($PyBase -ne $Venv) { $dlls | Copy-Item -Destination $Venv -Force }
 
 Write-Host "2/5 Cài service $ServiceName (LocalSystem, tự khởi động)..."
 & $Python (Join-Path $AgentSrc 'service\winservice.py') --startup auto install

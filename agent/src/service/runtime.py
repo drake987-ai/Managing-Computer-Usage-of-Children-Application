@@ -40,7 +40,6 @@ from enforcer.dns_guard import DnsGuard
 from enforcer.lock import LockController
 from engine.decision import Decision, EngineState, ParentLock, evaluate
 from engine.offline import LocalUnlock
-from engine.quota import is_exempt_from_daily
 from engine.timekeeper import Timekeeper
 from engine.usage import ACTIVE, UsageMeter
 from storage import AgentStore
@@ -146,6 +145,7 @@ class AgentRuntime:
         self.state = ACTIVE  # heartbeat `state` (P-2)
         self._applied: tuple[int, int] | None = None  # (policy_id, version) in the enforcers
         self._next: dict[str, float] = {}
+        self._dns_check: threading.Thread | None = None  # running dns_guard.check
         self._lock = threading.RLock()
 
     # --- helpers ------------------------------------------------------------------------
@@ -208,8 +208,7 @@ class AgentRuntime:
                 if self.foreground_group is not None
                 else None
             )
-            exempt = is_exempt_from_daily(body, group)
-            used = self.usage.tick(now, sample, group, tz, exempt_from_daily=exempt)
+            used = self.usage.tick(now, sample, group, tz)
             self.state = used.state
             st = self.store.agent_state()
             bonus = st.bonus_sec if st.bonus_day == used.day_key else 0.0
@@ -253,10 +252,21 @@ class AgentRuntime:
                     lambda: apps.scan(decision.blocked_groups, enforce=decision.paused is None),
                 )
             if self.dns_guard is not None and self._due("dns", self.dns_check_sec):
-                self._safe("dns_guard", self.dns_guard.check)
+                self._start_dns_check(self.dns_guard)
             if self._due("checkpoint", CHECKPOINT_SEC):
                 self._safe("checkpoint", self.timekeeper.checkpoint)
             return decision
+
+    def _start_dns_check(self, guard: DnsGuard) -> None:
+        """Check the adapters on another thread: it starts powershell.exe, which can take tens of
+        seconds on a busy computer. In the tick it would stop the time count (F1-3) and delay
+        the lock (F1-2). A check still running is not started twice."""
+        if self._dns_check is not None and self._dns_check.is_alive():
+            return
+        self._dns_check = threading.Thread(
+            target=lambda: self._safe("dns_guard", guard.check), name="ogk-dns-guard", daemon=True
+        )
+        self._dns_check.start()
 
     def run(self, stop: threading.Event, tick_sec: float = TICK_SEC) -> None:
         while not stop.is_set():

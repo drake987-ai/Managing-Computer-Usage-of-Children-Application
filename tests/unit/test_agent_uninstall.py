@@ -60,7 +60,7 @@ def test_online_server_decides(store: AgentStore) -> None:
 
 
 def test_offline_falls_back_to_local_unlock_hash(store: AgentStore) -> None:
-    """D-015/D-025: mất mạng → so với băm mật khẩu mở khóa tại máy trong luật đã ký."""
+    """F4-5, D-015/D-025: mất mạng → so với băm mật khẩu mở khóa tại máy trong luật đã ký."""
     guard = UninstallGuard(store, policy, down, hasher=FAST)
     check = guard.verify(LOCAL_SECRET)
     assert check.ok and check.via == "local"

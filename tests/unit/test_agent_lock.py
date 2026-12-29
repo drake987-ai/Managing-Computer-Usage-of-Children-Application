@@ -58,7 +58,7 @@ def test_lock_starts_immediately_with_explanation_and_event() -> None:
 
 
 def test_child_unlocks_during_lock_period_is_locked_again_within_5s() -> None:
-    """D-008: trẻ mở khóa Windows trong giờ khóa → giải thích lại + khóa lại trong ≤ 5 s."""
+    """F1-2, D-008: trẻ mở khóa Windows trong giờ khóa → giải thích lại + khóa lại trong ≤ 5 s."""
     clock, act = Clock(), FakeActivity()
     locker = FakeLocker(act)
     ctl, events, notices = _ctl(locker, clock)
@@ -79,7 +79,7 @@ def test_child_unlocks_during_lock_period_is_locked_again_within_5s() -> None:
 
 
 def test_failed_lock_is_retried_and_not_explained_again() -> None:
-    """D-008: Windows từ chối → thử lại mỗi 2 s; không spam cửa sổ giải thích."""
+    """F1-2, D-008: Windows từ chối → thử lại mỗi 2 s; không spam cửa sổ giải thích."""
     clock, act = Clock(), FakeActivity()
     locker = FakeLocker(act, fail=True)
     ctl, events, notices = _ctl(locker, clock)
@@ -92,7 +92,7 @@ def test_failed_lock_is_retried_and_not_explained_again() -> None:
 
 
 def test_request_accepted_but_session_still_open_is_retried_after_settle() -> None:
-    """D-008: yêu cầu khóa được nhận nhưng phiên vẫn mở sau 3 s → gửi lại."""
+    """F1-2, D-008: yêu cầu khóa được nhận nhưng phiên vẫn mở sau 3 s → gửi lại."""
     clock, act = Clock(), FakeActivity()
     locker = FakeLocker(None)  # accepts but nothing happens
     ctl, _events, notices = _ctl(locker, clock)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import socket
 import threading
 from collections.abc import Iterator
 from typing import Any
@@ -33,15 +34,32 @@ class FakeUpstream(BaseResolver):
         return reply
 
 
+def _bind_same_port(fake: FakeUpstream, logger: DNSLogger) -> tuple[DNSServer, DNSServer, int]:
+    """UDP + TCP on one port number. A free UDP port may be taken for TCP by another program
+    (WinError 10013/10048), so try another one instead of failing the test at random."""
+    for attempt in range(20):
+        udp = DNSServer(fake, address="127.0.0.1", port=0, logger=logger)
+        port = udp.server.server_address[1]
+        try:
+            return (
+                udp,
+                DNSServer(fake, address="127.0.0.1", port=port, tcp=True, logger=logger),
+                port,
+            )
+        except OSError:
+            udp.server.server_close()
+            if attempt == 19:
+                raise
+    raise AssertionError("unreachable")
+
+
 @pytest.fixture
 def upstream() -> Iterator[tuple[FakeUpstream, int]]:
     fake = FakeUpstream()
     quiet = DNSLogger(
         log="-request,-reply,-recv,-send,-truncated,-error,-data", logf=lambda _: None
     )
-    udp = DNSServer(fake, address="127.0.0.1", port=0, logger=quiet)
-    port = udp.server.server_address[1]
-    tcp = DNSServer(fake, address="127.0.0.1", port=port, tcp=True, logger=quiet)
+    udp, tcp, port = _bind_same_port(fake, quiet)
     for s in (udp, tcp):
         s.start_thread()
     yield fake, port
@@ -92,7 +110,7 @@ def test_block_50_and_edu_20_over_real_udp(proxy: DnsProxy) -> None:
 
 
 def test_blocked_answer_is_null_address_with_short_ttl(proxy: DnsProxy) -> None:
-    """D-006: chặn → A 0.0.0.0 / AAAA ::, TTL ngắn; loại khác trả NOERROR rỗng."""
+    """F2-3, D-006: chặn → A 0.0.0.0 / AAAA ::, TTL ngắn; loại khác trả NOERROR rỗng."""
     a = _ask(proxy, "www.tiktok.com")
     assert _ips(a) == [BLOCKED_V4] and a.rr[0].ttl == BLOCK_TTL
     assert a.header.rcode == RCODE.NOERROR
@@ -135,6 +153,55 @@ def test_upstream_down_gives_servfail(sinks: tuple[list[Any], list[Any]]) -> Non
         p.stop()
 
 
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _has_ipv6_loopback() -> bool:
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as s:
+            s.bind(("::1", 0))
+        return True
+    except OSError:
+        return False
+
+
+@pytest.mark.skipif(not _has_ipv6_loopback(), reason="máy không có IPv6")
+@pytest.mark.parametrize("tcp", [False, True])
+def test_blocked_name_is_answered_on_ipv6_loopback(tcp: bool) -> None:
+    """F2-7: card mạng trỏ DNS về cả 127.0.0.1 và ::1 nên proxy phải trả lời ở cả hai."""
+    rules = DomainRules.from_policy({"domains": {"block": ["chan.test"]}}, SET_BY)
+    p = DnsProxy(ProxyConfig(upstreams=(("127.0.0.1", 9),), port=_free_port()), rules)
+    p.start()
+    try:
+        q = DNSRecord.question("www.chan.test")
+        raw = q.send("::1", p.config.port, tcp=tcp, timeout=3, ipv6=True)
+        assert _ips(DNSRecord.parse(raw)) == [BLOCKED_V4]
+    finally:
+        p.stop()
+
+
+def test_no_ipv6_keeps_ipv4_filter_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    """M5: máy tắt IPv6 → bộ lọc vẫn chạy ở 127.0.0.1."""
+    real = DnsProxy._listen
+
+    def no_v6(self: DnsProxy, host: str) -> None:
+        if host == "::1":
+            raise OSError("IPv6 tắt")
+        real(self, host)
+
+    monkeypatch.setattr(DnsProxy, "_listen", no_v6)
+    rules = DomainRules.from_policy({"domains": {"block": ["chan.test"]}}, SET_BY)
+    p = DnsProxy(ProxyConfig(upstreams=(("127.0.0.1", 9),), port=_free_port()), rules)
+    p.start()
+    try:
+        assert _ips(_ask(p, "www.chan.test")) == [BLOCKED_V4]
+    finally:
+        p.stop()
+
+
 def test_rule_update_applies_without_restart(proxy: DnsProxy) -> None:
     """F2-3: policy mới áp dụng ngay cho truy vấn kế tiếp."""
     assert _ips(_ask(proxy, "www.webtoons.com")) == [UPSTREAM_IP]
@@ -163,6 +230,7 @@ def test_events_and_notices(
 
 
 def test_config_refuses_loop_to_itself() -> None:
+    """F2-3: proxy từ chối upstream trỏ về chính nó hoặc không có upstream."""
     with pytest.raises(ValueError):
         ProxyConfig(upstreams=(("127.0.0.1", 53),), port=53)
     with pytest.raises(ValueError):

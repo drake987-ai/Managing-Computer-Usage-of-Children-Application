@@ -17,6 +17,8 @@ from tests.integration.conftest import PARENT_PASSWORD, login
 
 
 def test_security_headers_on_html_api_and_static(client: TestClient) -> None:
+    """F5-2, CAM3: header bảo mật; CSP chỉ cho script từ chính server; trang HTML không lưu
+    cache."""
     html_res = client.get("/login")
     assert html_res.status_code == 200
     assert html_res.headers["x-content-type-options"] == "nosniff"
@@ -36,6 +38,7 @@ def test_security_headers_on_html_api_and_static(client: TestClient) -> None:
 def test_change_password_revokes_other_sessions_and_rotates_current(
     api_settings, api_engine, db: Session, make_parent
 ) -> None:
+    """F5-2: đổi mật khẩu → hủy phiên ở trình duyệt khác, cấp phiên mới cho phiên hiện tại."""
     parent = make_parent("pw-change@example.com")
     app = create_app(api_settings)
 
@@ -102,6 +105,7 @@ def test_change_password_revokes_other_sessions_and_rotates_current(
 
 
 def test_login_prunes_expired_sessions(client: TestClient, db: Session, make_parent) -> None:
+    """F5-2: đăng nhập dọn các phiên đã hết hạn phía server."""
     parent = make_parent("prune@example.com")
     past = utcnow() - timedelta(hours=24)
     _, expired_row = create_web_session(db, "parent", parent_id=parent.id, now=past)
@@ -114,6 +118,7 @@ def test_login_prunes_expired_sessions(client: TestClient, db: Session, make_par
 
 
 def test_sensitive_endpoint_rate_limited(client: TestClient, make_parent) -> None:
+    """F5-1: thử mật khẩu liên tục ở endpoint nhạy cảm → 429 kèm Retry-After."""
     parent = make_parent("ratelimit-pw@example.com")
     csrf = login(client, parent.email)
 

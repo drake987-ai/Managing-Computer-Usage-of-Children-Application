@@ -91,7 +91,7 @@ def test_only_the_hash_is_stored_and_new_link_cancels_old(
 def test_expired_link_and_removed_device_are_refused(
     client: TestClient, browser: TestClient, agent: tuple[dict[str, str], int], db: Session
 ) -> None:
-    """D-009: quá 5 phút, hoặc phụ huynh đã gỡ máy → link không mở được."""
+    """NT5, D-009: quá 5 phút, hoặc phụ huynh đã gỡ máy → link không mở được."""
     auth, _ = agent
     path = _link(client, auth)["path"]
     row = db.scalars(select(ChildViewLink)).one()
@@ -110,7 +110,7 @@ def test_expired_link_and_removed_device_are_refused(
 def test_link_needs_device_token_and_bad_links_explain_in_plain_words(
     client: TestClient, browser: TestClient, agent: tuple[dict[str, str], int]
 ) -> None:
-    """D-009: không có token thiết bị → 401; link sai → trang báo hết hạn bằng lời dễ hiểu."""
+    """NT5, D-009: không có token thiết bị → 401; link sai → trang báo hết hạn bằng lời dễ hiểu."""
     assert client.post("/api/v1/child-view-link").status_code == 401
     for bad in ("/cv/khong-co", "/cv/" + "x" * 300):
         assert browser.get(bad, follow_redirects=False).headers["location"] == (
@@ -124,7 +124,7 @@ def test_link_needs_device_token_and_bad_links_explain_in_plain_words(
 def test_tray_button_end_to_end_with_real_agent_client(
     make_parent: Callable[[str], Parent], client: TestClient, browser: TestClient
 ) -> None:
-    """D-009 đầu-cuối: AgentClient thật (service) xin link → URL = server đã ghim + /cv/… →
+    """NT5, D-009 đầu-cuối: AgentClient thật (service) xin link → URL = server đã ghim + /cv/… →
     trình duyệt của trẻ mở được child-view của đúng trẻ."""
     enroll_limiter.reset()
     child_view_link_limiter.reset()

@@ -121,7 +121,7 @@ class HomePage(QWidget):
         g_title = QLabel("Ngân sách theo nhóm ứng dụng")
         g_title.setStyleSheet("font-size: 15px; font-weight: 800;")
         self._groups_sub = QLabel(
-            "Nhóm miễn trừ (Học tập) chạy bộ đếm độc lập — vẫn nhắc nghỉ mắt & giải lao định kỳ."
+            "Giờ học cũng tính vào giờ dùng máy trong ngày. Nhớ nghỉ mắt em nhé!"
         )
         self._groups_sub.setWordWrap(True)
         self._groups_sub.setProperty("role", "secondary")
@@ -247,13 +247,7 @@ class HomePage(QWidget):
             top_r = QHBoxLayout()
             name_lbl = QLabel(grp.label)
             name_lbl.setStyleSheet("font-weight: 700;")
-            if grp.exempt_from_daily:
-                val_text = (
-                    f"{grp.used_min} phút · Độc lập (không trừ giờ ngày)"
-                    if grp.budget_min is None
-                    else f"{grp.used_min} / {grp.budget_min} phút · Độc lập"
-                )
-            elif grp.budget_min is None:
+            if grp.budget_min is None:
                 val_text = f"{grp.used_min} phút · Không giới hạn riêng"
             else:
                 val_text = f"{grp.used_min} / {grp.budget_min} phút"

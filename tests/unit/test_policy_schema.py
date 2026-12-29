@@ -82,7 +82,7 @@ def test_unknown_fields_are_rejected() -> None:
 
 
 def test_paused_until_is_utc_z_on_the_wire() -> None:
-    """PROTOCOL: thời gian trên dây là ISO-8601 UTC với Z."""
+    """F4-6, M6: PROTOCOL: thời gian trên dây là ISO-8601 UTC với Z."""
     raw = _raw()
     raw["paused_until"] = "2026-12-17T15:00:00+07:00"
     wire = PolicyBody.model_validate(raw).to_wire()
@@ -92,7 +92,7 @@ def test_paused_until_is_utc_z_on_the_wire() -> None:
 
 
 def test_canonical_json_is_order_independent_and_unicode() -> None:
-    """D-003: canonical JSON không phụ thuộc thứ tự khóa, giữ nguyên tiếng Việt."""
+    """F4-3, D-003: canonical JSON không phụ thuộc thứ tự khóa, giữ nguyên tiếng Việt."""
     a = canonical_json({"b": 1, "a": "Mẹ Lan"})
     b = canonical_json({"a": "Mẹ Lan", "b": 1})
     assert a == b == '{"a":"Mẹ Lan","b":1}'.encode()

@@ -150,7 +150,7 @@ def test_used_time_already_over_quota_locks_at_once() -> None:
 
 
 def test_parent_bonus_unlocks_and_rearms_warnings() -> None:
-    """D-016: phụ huynh +15 phút → mở khóa, cảnh báo 10/5/1 được bật lại."""
+    """F4-2, D-016: phụ huynh +15 phút → mở khóa, cảnh báo 10/5/1 được bật lại."""
     body = make_body(quota={"weekday_min": 1, "weekend_min": 1}, grace_sec=0)
     state = None
     used = 0.0

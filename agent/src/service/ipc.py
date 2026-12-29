@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from engine.quota import DAILY_BUCKET, is_exempt_from_daily, match_group
+from engine.quota import DAILY_BUCKET, match_group
 from engine.schedule import normalize, slot_of
 from engine.timekeeper import local_datetime
 from storage.store import new_event
@@ -391,14 +391,13 @@ class IpcViews:
             if not isinstance(g, Mapping) or not isinstance(g.get("id"), str):
                 continue
             budget = g.get("budget_min")
-            entry: dict[str, Any] = {
-                "id": g["id"],
-                "used_sec": usage.get(g["id"], 0.0),
-                "budget_min": budget if isinstance(budget, int) else None,
-            }
-            if is_exempt_from_daily(body, g["id"]):
-                entry["exempt_from_daily"] = True
-            groups.append(entry)
+            groups.append(
+                {
+                    "id": g["id"],
+                    "used_sec": usage.get(g["id"], 0.0),
+                    "budget_min": budget if isinstance(budget, int) else None,
+                }
+            )
         st = rt.store.agent_state()
         return {
             "day": day,
@@ -454,11 +453,7 @@ class IpcViews:
             daily_sec = float(buckets.get(DAILY_BUCKET, 0.0))
             study_sec = float(buckets.get("study", 0.0))
             games_sec = float(buckets.get("games", 0.0))
-            # When study is exempt, daily_sec already excludes study; otherwise subtract study.
-            if is_exempt_from_daily(body, "study"):
-                other_sec = max(0.0, daily_sec - games_sec)
-            else:
-                other_sec = max(0.0, daily_sec - study_sec - games_sec)
+            other_sec = max(0.0, daily_sec - study_sec - games_sec)  # daily includes both
             out.append(
                 {
                     "day": day_key,

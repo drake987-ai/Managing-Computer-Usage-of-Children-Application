@@ -19,13 +19,14 @@ RFC_SECRET = base64.b32encode(b"12345678901234567890").decode("ascii")
 
 
 def test_rfc6238_known_vectors() -> None:
-    """Matches RFC 6238 Appendix B (6 rightmost digits of 8-digit SHA-1 vectors)."""
+    """F5-1: Matches RFC 6238 Appendix B (6 rightmost digits of 8-digit SHA-1 vectors)."""
     assert totp_code(RFC_SECRET, for_time=59) == "287082"
     assert totp_code(RFC_SECRET, for_time=1111111109) == "081804"
     assert totp_code(RFC_SECRET, for_time=1234567890) == "005924"
 
 
 def test_generate_and_verify_with_window() -> None:
+    """F5-1: mã TOTP chấp nhận lệch ±1 bước 30 giây, lệch hơn thì từ chối."""
     secret = generate_secret()
     assert len(normalize_secret(secret)) == 20
     t0 = 1_700_000_000.0
@@ -40,6 +41,7 @@ def test_generate_and_verify_with_window() -> None:
 
 
 def test_invalid_secret_rejected() -> None:
+    """F5-1: secret TOTP sai định dạng bị từ chối."""
     with pytest.raises(ValueError):
         normalize_secret("short")
     with pytest.raises(ValueError):
@@ -48,6 +50,7 @@ def test_invalid_secret_rejected() -> None:
 
 
 def test_provisioning_uri_format() -> None:
+    """F5-1: URI otpauth đúng định dạng để ứng dụng xác thực quét được."""
     uri = provisioning_uri(RFC_SECRET, "me.lan@demo.example")
     assert uri.startswith("otpauth://totp/")
     assert f"secret={RFC_SECRET}" in uri

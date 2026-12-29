@@ -27,13 +27,11 @@
     {
       "id": "study",
       "budget_min": null,
-      "exempt_from_daily": true,
       "match": []
     },
     {
       "id": "games",
       "budget_min": 45,
-      "exempt_from_daily": false,
       "match": []
     }
   ],

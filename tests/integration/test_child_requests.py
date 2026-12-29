@@ -154,7 +154,7 @@ def test_deny_wrong_block_still_answers_the_child(
 
 
 def test_other_parent_cannot_see_or_answer(agent: tuple[TestClient, dict[str, str], int]) -> None:
-    """IDOR: PH khác không thấy, không trả lời được (404 như không tồn tại)."""
+    """F5-6 IDOR: PH khác không thấy, không trả lời được (404 như không tồn tại)."""
     client, auth, _child = agent
     rid = _ask(client, auth, kind="more_time", reason_code="other").json()["request_id"]
     client.headers["X-CSRF-Token"] = login(client, EMAIL_B)

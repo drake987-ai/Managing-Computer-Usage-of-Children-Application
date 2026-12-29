@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 310" width="760" height="310" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Từ lúc phụ huynh bấm đến lúc máy trẻ áp dụng">
+<rect width="760" height="310" fill="#ffffff"/>
+<text x="20.0" y="30.0" font-size="17" fill="#191919" font-weight="600">Từ lúc phụ huynh bấm đến lúc máy trẻ áp dụng</text>
+<text x="20.0" y="51.0" font-size="13" fill="#666666">Mỗi chấm là một lần đo. Yêu cầu: chính sách 60 giây, lệnh khẩn 5 giây</text>
+<line x1="190.0" y1="92" x2="190.0" y2="276" stroke="#e4e4e4"/>
+<text x="190.0" y="294.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<line x1="366.7" y1="92" x2="366.7" y2="276" stroke="#e4e4e4"/>
+<text x="366.7" y="294.0" font-size="12" fill="#666666" text-anchor="middle">500</text>
+<line x1="543.3" y1="92" x2="543.3" y2="276" stroke="#e4e4e4"/>
+<text x="543.3" y="294.0" font-size="12" fill="#666666" text-anchor="middle">1000</text>
+<line x1="720.0" y1="92" x2="720.0" y2="276" stroke="#e4e4e4"/>
+<text x="720.0" y="294.0" font-size="12" fill="#666666" text-anchor="middle">1500 ms</text>
+<text x="178.0" y="152.0" font-size="13" fill="#191919" text-anchor="end">Đổi chính sách</text>
+<circle cx="239.5" cy="133" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="422.5" cy="154" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="304.1" cy="142" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="316.2" cy="163" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="543.0" cy="151" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="220.8" cy="139" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="298.9" cy="160" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="322.3" cy="148" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="365.1" cy="136" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="435.6" cy="157" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="398.3" cy="145" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="225.5" cy="133" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="261.0" cy="154" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="326.2" cy="142" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="542.0" cy="163" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="486.1" cy="151" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="338.7" cy="139" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="519.7" cy="160" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="235.7" cy="148" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="351.9" cy="136" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="329.2" cy="157" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="220.9" cy="145" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="288.8" cy="133" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="489.4" cy="154" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="360.5" cy="142" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="499.2" cy="163" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="228.7" cy="151" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="430.2" cy="139" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="512.8" cy="160" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="486.0" cy="148" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="345.3" y1="122" x2="345.3" y2="172" stroke="#191919" stroke-width="1.5"/>
+<text x="345.3" y="116.0" font-size="12" fill="#191919" text-anchor="middle">p50: 439</text>
+<line x1="532.0" y1="122" x2="532.0" y2="172" stroke="#191919" stroke-width="1.5"/>
+<text x="532.0" y="116.0" font-size="12" fill="#191919" text-anchor="middle">p95: 968</text>
+<text x="178.0" y="244.0" font-size="13" fill="#191919" text-anchor="end">Lệnh cộng giờ</text>
+<circle cx="288.7" cy="225" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="330.4" cy="246" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="422.5" cy="234" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="275.4" cy="255" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="218.3" cy="243" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="465.0" cy="231" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="378.8" cy="252" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="446.2" cy="240" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="440.8" cy="228" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="446.2" cy="249" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="346.4" cy="237" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="479.0" cy="225" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="454.7" cy="246" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="508.6" cy="234" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="421.2" cy="255" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="516.8" cy="243" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="399.7" cy="231" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="409.9" cy="252" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="383.2" cy="240" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="349.2" cy="228" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="503.2" cy="249" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="381.4" cy="237" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="413.7" cy="225" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="337.1" cy="246" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="281.3" cy="234" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="407.6" cy="255" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="484.0" cy="243" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="318.6" cy="231" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="467.4" cy="252" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="534.5" cy="240" r="4.5" fill="#257de0" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="411.8" y1="214" x2="411.8" y2="264" stroke="#191919" stroke-width="1.5"/>
+<text x="411.8" y="208.0" font-size="12" fill="#191919" text-anchor="middle">p50: 628</text>
+<line x1="513.1" y1="214" x2="513.1" y2="264" stroke="#191919" stroke-width="1.5"/>
+<text x="513.1" y="208.0" font-size="12" fill="#191919" text-anchor="middle">p95: 914</text>
+</svg>

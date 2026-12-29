@@ -30,6 +30,7 @@ from tray_ui.theme import (
 
 
 def test_mascot_and_tray_assets_exist() -> None:
+    """NT1: có đủ tệp icon khay và mascot."""
     assert ASSETS_DIR.is_dir()
     assert MASCOT_BASE_PATH.is_file()
     assert TRAY_ICON_PATH.is_file()
@@ -37,6 +38,7 @@ def test_mascot_and_tray_assets_exist() -> None:
 
 
 def test_compute_warning_stage_transitions() -> None:
+    """F1-4: mốc hiển thị 10/5/1 phút → ân hạn 60 giây → khóa."""
     assert compute_warning_stage(900, 60, False) == WarningStage.NONE
     assert compute_warning_stage(600, 60, False) == WarningStage.MIN_10
     assert compute_warning_stage(300, 60, False) == WarningStage.MIN_5
@@ -47,6 +49,7 @@ def test_compute_warning_stage_transitions() -> None:
 
 
 def test_streak_and_period_summary() -> None:
+    """F3-3: chuỗi ngày đúng hạn mức và tổng kết kỳ trên màn hình của trẻ."""
     history = [
         DailyStat("2026-12-10", "T5", 40, 60, 0, 90),  # over (100 > 90)
         DailyStat("2026-12-11", "T6", 30, 50, 10, 90),  # ok (90)
@@ -64,6 +67,7 @@ def test_streak_and_period_summary() -> None:
 
 
 def test_formatting_helpers() -> None:
+    """F3-3: thời lượng hiển thị bằng tiếng Việt dễ đọc."""
     assert format_duration_mmss(305) == "05:05"
     assert format_duration_mmss(3900) == "1g 05p"
     assert format_minutes_vi(90) == "1 giờ 30 phút"
@@ -71,11 +75,12 @@ def test_formatting_helpers() -> None:
 
 
 def test_demo_mode_has_no_week_view_link() -> None:
-    """D-009: --demo không có server → không mở trang; tray giải thích bằng lời."""
+    """NT5, D-009: --demo không có server → không mở trang; tray giải thích bằng lời."""
     assert MockServiceClient().week_view_url() is None
 
 
 def test_mock_service_requests_and_demo_events() -> None:
+    """NT3, NT4, NT6: bản demo có xin thêm giờ, thông báo chặn và tài nguyên khẩn cấp (111)."""
     client = MockServiceClient(initial_remaining_sec=2500)
     snap = client.get_snapshot()
     assert len(snap.today_schedule_slots) == 48
@@ -103,6 +108,7 @@ def test_mock_service_requests_and_demo_events() -> None:
 
 
 def test_legitimate_uninstall_validation() -> None:
+    """F4-5: bản demo chỉ cho gỡ khi đúng mật khẩu phụ huynh và báo có ghi nhật ký."""
     demo_pw = "MeLan@Test2026!"
     client = MockServiceClient(uninstall_secret=demo_pw)
     ok_short, _ = client.request_uninstall("123")
@@ -124,21 +130,21 @@ def test_child_request_has_no_free_text_field() -> None:
 
 
 def test_reason_codes_match_server_enum() -> None:
-    """D-007: danh sách mã lý do của tray khớp CHECK constraint phía server."""
+    """NT3, D-007: danh sách mã lý do của tray khớp CHECK constraint phía server."""
     from app.db.models import REASON_CODES as SERVER_REASON_CODES
 
     assert REASON_CODES == SERVER_REASON_CODES
 
 
 def test_mock_rejects_unknown_reason_code() -> None:
-    """D-007: mã lý do ngoài danh sách bị từ chối."""
+    """NT3, D-007: mã lý do ngoài danh sách bị từ chối."""
     client = MockServiceClient()
     with pytest.raises(ValueError):
         client.submit_more_time("Em muốn chơi thêm")
 
 
 def test_more_time_request_has_no_minutes() -> None:
-    """D-016: trẻ chỉ xin thêm giờ; số phút do phụ huynh chọn khi duyệt."""
+    """NT3, D-016: trẻ chỉ xin thêm giờ; số phút do phụ huynh chọn khi duyệt."""
     req = MockServiceClient().submit_more_time("almost_done")
     assert req.subject is None
     assert req.reason_code == "almost_done"
@@ -177,7 +183,7 @@ def test_daily_quota_counts_study_time() -> None:
 
 
 def test_mock_today_matches_live_usage() -> None:
-    """D-017: dữ liệu demo hôm nay khớp số phút đã dùng hiển thị trên vòng quota."""
+    """F1-1, D-017: dữ liệu demo hôm nay khớp số phút đã dùng hiển thị trên vòng quota."""
     snap = MockServiceClient().get_snapshot()
     assert snap.daily_history[-1].total_min == snap.quota_used_min
     assert sum(g.used_min for g in snap.app_groups) == snap.quota_used_min
@@ -199,7 +205,7 @@ def test_uninstall_locks_after_five_failures() -> None:
 
 
 def test_theme_forces_explicit_light_label_and_menu_colors() -> None:
-    """Ensure Windows Dark Mode cannot leave labels faded on light cards."""
+    """F3-3: Ensure Windows Dark Mode cannot leave labels faded on light cards."""
     qss = build_app_stylesheet()
     assert f"color: {PALETTE['text_primary']};" in qss
     assert "QLabel" in qss
@@ -208,6 +214,8 @@ def test_theme_forces_explicit_light_label_and_menu_colors() -> None:
 
 
 def test_tray_settings_and_theme_font_variants(tmp_path) -> None:
+    """F3-3, F3-7: cài đặt tray (giao diện, cỡ chữ, nhắc nghỉ mắt) lưu/đọc được, giá trị lạ về
+    mặc định."""
     from tray_ui.settings import TraySettings, load_tray_settings, save_tray_settings
     from tray_ui.theme import DARK_PALETTE
 
@@ -239,6 +247,7 @@ def test_tray_settings_and_theme_font_variants(tmp_path) -> None:
 
 
 def test_companion_tip_streak_badges_and_all_10_mascot_assets() -> None:
+    """F3-3: huy hiệu, lời khuyên và đủ hình mascot cho mọi trạng thái."""
     from tray_ui.models import MascotMood, companion_tip, streak_badge
     from tray_ui.theme import ASSETS_DIR
 

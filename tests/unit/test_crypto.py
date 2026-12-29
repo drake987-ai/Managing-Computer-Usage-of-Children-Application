@@ -65,6 +65,7 @@ def test_malformed_blob_rejected(cipher: FieldCipher, blob: bytes) -> None:
 
 
 def test_key_must_be_32_bytes() -> None:
+    """F5-5: khóa AES-GCM phải đủ 32 byte."""
     with pytest.raises(ValueError):
         FieldCipher(b"short")
 

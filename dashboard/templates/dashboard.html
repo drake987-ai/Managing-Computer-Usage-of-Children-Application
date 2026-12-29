@@ -214,12 +214,13 @@
       <div class="card stack">
         <div>
           <h3 style="margin-bottom: 2px;">2. Chặn Phần mềm trên máy (.exe)</h3>
-          <div class="muted">Áp dụng cho ứng dụng/game cài sẵn — kiểm tra tên file và mã SHA-256 chống đổi tên.</div>
+          <div class="muted">Áp dụng cho ứng dụng/game cài sẵn — chặn theo tên file. Thêm mã SHA-256 để vẫn chặn được khi file bị đổi tên.</div>
         </div>
         <div class="row">
           <input id="app-rule-name" type="text" placeholder="Tên file (vd: game.exe)" style="flex: 1; min-width: 115px;" />
           <input id="app-rule-reason" type="text" maxlength="80" placeholder="Lý do hiển thị cho trẻ" style="flex: 1; min-width: 125px;" />
         </div>
+        <input id="app-rule-sha256" type="text" maxlength="64" spellcheck="false" autocomplete="off" placeholder="Mã SHA-256 của file (không bắt buộc)" aria-label="Mã SHA-256 của file" />
         <div class="row">
           <select id="app-rule-mode" class="inline-select">
             <option value="block">Chặn</option>
@@ -235,10 +236,7 @@
         </div>
 
         <div class="stack" style="padding-top: 6px; border-top: 1px solid #e2e8f0;">
-          <label class="cat-pill">
-            <input type="checkbox" id="pol-study-exempt" checked />
-            Nhóm Học tập chạy độc lập (không trừ vào hạn mức ngày; vẫn nhắc nghỉ mắt &amp; giải lao)
-          </label>
+          <div class="muted">Nhóm Học tập không có giới hạn riêng, nhưng vẫn tính vào hạn mức ngày và vẫn nhắc nghỉ mắt.</div>
           <div>
             <label class="field-label" for="pol-study-apps">Ứng dụng nhóm Học tập (mỗi dòng 1 tên file .exe)</label>
             <textarea id="pol-study-apps" rows="3" placeholder="vd: winword.exe&#10;scratch.exe"></textarea>

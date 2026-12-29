@@ -236,7 +236,8 @@ def test_policy_change_pushes_policy_updated(agent: Agent) -> None:
 
 
 def test_p1_exit_flow(agent: Agent) -> None:
-    """Tiêu chí thoát P1: enroll → heartbeat → policy (chữ ký hợp lệ) → events (gửi lại = 0
+    """P-1, P-2, P-3, P-4, F4-3 — Tiêu chí thoát P1: enroll → heartbeat → policy (chữ ký hợp lệ)
+    → events (gửi lại = 0
     trùng) → WS nhận lệnh < 1 s."""
     client, tokens, child_id = agent
     assert _beat(client, tokens)["latest_policy_version"] == 1

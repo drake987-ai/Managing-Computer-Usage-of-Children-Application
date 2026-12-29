@@ -9,11 +9,12 @@
 - `/dashboard`: Giao diện web cho phụ huynh và chế độ xem minh bạch cho trẻ (`child-view`).
 - `/tests`: Bộ kiểm thử tự động (`unit/` và `integration/`) cùng dữ liệu kiểm thử sạch (`data/`).
 - `/docs`: Tài liệu báo cáo và phụ lục kỹ thuật.
+- `/tools`: Công cụ nghiệm thu và đo lường (`python -m tools.acceptance auto`, xem `docs/NGHIEM_THU.md`; thử chịu lỗi: `docs/M5_CHIU_LOI.md`; thử đường vòng: `docs/M3_DUONG_VONG.md`).
 - `/demo`: Video demo và ảnh chụp kết quả kiểm thử.
 
 ## 2. Yêu cầu môi trường
 
-- Python 3.11+ (x64)
+- Python 3.13 (x64), phiên bản nhóm dùng để cài đặt và demo; mã tương thích từ 3.11
 - Windows 10/11 (x64) cho `OGK-Agent`
 
 ## 3. Khởi tạo môi trường phát triển (Dev)
@@ -86,4 +87,4 @@ Sau khi ghép đôi, trong PowerShell **Run as Administrator** ở thư mục g�
 - Chạy thử không cần service (dev/demo): `python -m service run` (dev: `$env:OGK_DNS_PORT = "15353"`, `$env:OGK_DNS_UPSTREAM = "<DNS router>"`).
 - **Gỡ** (F4-5): `.\agent\scripts\uninstall_service.ps1 -Python …` — hỏi mật khẩu phụ huynh (server kiểm; mất mạng → mật khẩu mở khóa tại máy), sai 5 lần → khóa 15 phút; đúng → dừng service, trả DNS như cũ, xóa service + dữ liệu. Mỗi lần gỡ/thử sai đều ghi nhật ký phụ huynh và trẻ xem được.
 
-*(Hướng dẫn cài tray + bấm giờ 15 phút sẽ bổ sung ở P5.)*
+Cài trên máy ảo từ đầu, thứ tự kiểm thử và cách xử lý lỗi: `docs/CAI_DAT_VM.md`. Icon khay được cài cùng service và tự chạy khi đăng nhập.
