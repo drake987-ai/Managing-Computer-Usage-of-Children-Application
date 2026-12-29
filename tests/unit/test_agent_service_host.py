@@ -86,6 +86,15 @@ def test_install_script_sets_recovery_and_visible_service() -> None:
     assert "IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)" in text
 
 
+def test_install_script_puts_the_dlls_next_to_the_service_host() -> None:
+    """D-1/M5: service chạy từ venv bằng LocalSystem → DLL của Python và pywin32 nằm cạnh
+    pythonservice.exe; Python cài riêng cho một người dùng bị từ chối với lời giải thích."""
+    text = (SCRIPTS / "install_service.ps1").read_text(encoding="utf-8-sig")
+    assert "python3*.dll" in text and "pywin32_system32" in text
+    assert text.index("Copy-Item -Destination $Venv") < text.index("--startup auto install")
+    assert "WindowsApps|Users" in text and "Install for all users" in text
+
+
 def test_tray_starts_at_logon_and_is_removed_on_uninstall() -> None:
     """NT1/F5-9: cài → icon khay tự chạy khi đăng nhập (HKLM Run); gỡ → xóa mục Run."""
     install = (SCRIPTS / "install_service.ps1").read_text(encoding="utf-8-sig")
