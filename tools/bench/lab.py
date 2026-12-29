@@ -12,7 +12,6 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -30,28 +29,10 @@ from sync.credentials import CredentialStore
 from sync.tls import pinned_ssl_context
 from tools.acceptance import ROOT
 from tools.acceptance.auto import LocalUpstream
+from tools.bench.target import Target, log_in
 from winapi.fakes import FakeProtector
 
 EMAIL = "do.luong@lab.example"
-
-
-@dataclass
-class Target:
-    """What the measurements need, whether it is the lab or the installed service."""
-
-    pid: int
-    dns: tuple[str, int]
-    upstream: tuple[str, int]
-    data_dir: Path
-    web: httpx.Client | None  # logged in as the parent
-    child_id: int | None
-
-
-def log_in(web: httpx.Client, email: str, password: str) -> None:
-    r = web.post("/auth/login", data={"email": email, "password": password})
-    if r.status_code != 200:
-        raise SystemExit(f"Không đăng nhập được dashboard (HTTP {r.status_code}).")
-    web.headers["X-CSRF-Token"] = r.json()["csrf_token"]
 
 
 def _free_port() -> int:

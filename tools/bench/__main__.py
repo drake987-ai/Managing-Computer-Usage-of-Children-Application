@@ -23,8 +23,8 @@ import psutil
 
 from tools.acceptance import ROOT
 from tools.bench import charts, measure
-from tools.bench.lab import Target, lab, log_in
 from tools.bench.measure import percentile
+from tools.bench.target import Target, log_in
 from tray_ui.http_client import HttpServiceClient
 
 SERIES = {
@@ -87,6 +87,8 @@ def _delays(target: Target, client: HttpServiceClient, *, commands: bool) -> Dat
 def run_lab() -> Data:
     """Two separate server + agent pairs at the same time: CPU is counted per process, so the
     delay test does not add to it. DNS timing starts after the delay test has ended."""
+
+    from tools.bench.lab import lab  # needs the server's packages; `service` does not
 
     delays_done = threading.Event()
 

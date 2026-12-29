@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import csv
+import subprocess
+import sys
 from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
 
+from tools.acceptance import ROOT
 from tools.bench import charts
 from tools.bench.__main__ import SERIES, write_results
 from tools.bench.agent_proc import ReadOnlyProcesses, build
@@ -62,3 +65,13 @@ def test_bench_agent_cannot_touch_the_computer(tmp_path: Path) -> None:
         assert host.proxy.resolver.config.upstreams == (("127.0.0.1", 9),)
     finally:
         host.stop()
+
+
+def test_measuring_the_service_needs_no_server_packages() -> None:
+    """M4: đo service trên máy ảo chạy được bằng venv của agent (không có uvicorn, FastAPI)."""
+    code = (
+        "import sys; sys.modules.update(uvicorn=None, fastapi=None, sqlalchemy=None); "
+        "import tools.bench.__main__"
+    )
+    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)  # noqa: S603
+    assert done.returncode == 0, done.stderr
