@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 334" width="760" height="334" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Độ trễ DNS có và không có agent">
+<rect width="760" height="334" fill="#ffffff"/>
+<text x="20.0" y="30.0" font-size="17" fill="#191919" font-weight="600">Độ trễ DNS có và không có agent</text>
+<text x="20.0" y="51.0" font-size="13" fill="#666666">Ít nhất 29 mẫu mỗi loại</text>
+<line x1="190.0" y1="92" x2="190.0" y2="300" stroke="#e4e4e4"/>
+<text x="190.0" y="318.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<line x1="296.0" y1="92" x2="296.0" y2="300" stroke="#e4e4e4"/>
+<text x="296.0" y="318.0" font-size="12" fill="#666666" text-anchor="middle">200</text>
+<line x1="402.0" y1="92" x2="402.0" y2="300" stroke="#e4e4e4"/>
+<text x="402.0" y="318.0" font-size="12" fill="#666666" text-anchor="middle">400</text>
+<line x1="508.0" y1="92" x2="508.0" y2="300" stroke="#e4e4e4"/>
+<text x="508.0" y="318.0" font-size="12" fill="#666666" text-anchor="middle">600</text>
+<line x1="614.0" y1="92" x2="614.0" y2="300" stroke="#e4e4e4"/>
+<text x="614.0" y="318.0" font-size="12" fill="#666666" text-anchor="middle">800</text>
+<line x1="720.0" y1="92" x2="720.0" y2="300" stroke="#e4e4e4"/>
+<text x="720.0" y="318.0" font-size="12" fill="#666666" text-anchor="middle">1000 ms</text>
+<rect x="190.0" y="66" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="208.0" y="76.0" font-size="13" fill="#666666">p50 (một nửa số lần)</text>
+<rect x="390.0" y="66" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="408.0" y="76.0" font-size="13" fill="#666666">p95 (95% số lần)</text>
+<text x="178.0" y="122.0" font-size="13" fill="#191919" text-anchor="end">Không qua agent</text>
+<path d="M190 101.0h0.0q2.3709549999489354 0 2.3709549999489354 2.3709549999489354v11.3q0 2.3709549999489354 -2.3709549999489354 2.3709549999489354h-0.0z" fill="#257de0"/>
+<text x="198.4" y="113.5" font-size="12" fill="#191919">4,47</text>
+<path d="M190 119.0h21.9q4.0 0 4.0 4.0v8.0q0 4.0 -4.0 4.0h-21.9z" fill="#f47230"/>
+<text x="221.9" y="131.5" font-size="12" fill="#191919">48,92</text>
+<text x="178.0" y="174.0" font-size="13" fill="#191919" text-anchor="end">Qua agent, lần đầu</text>
+<path d="M190 153.0h0.0q3.0501500000116266 0 3.0501500000116266 3.0501500000116266v9.9q0 3.0501500000116266 -3.0501500000116266 3.0501500000116266h-0.0z" fill="#257de0"/>
+<text x="199.1" y="165.5" font-size="12" fill="#191919">5,76</text>
+<path d="M190 171.0h440.3q4.0 0 4.0 4.0v8.0q0 4.0 -4.0 4.0h-440.3z" fill="#f47230"/>
+<text x="640.3" y="183.5" font-size="12" fill="#191919">838,27</text>
+<text x="178.0" y="226.0" font-size="13" fill="#191919" text-anchor="end">Qua agent, hỏi lại</text>
+<path d="M190 205.0h0.0q1.0 0 1.0 1.0v14.0q0 1.0 -1.0 1.0h-0.0z" fill="#257de0"/>
+<text x="197.0" y="217.5" font-size="12" fill="#191919">0,74</text>
+<path d="M190 223.0h0.0q1.5945050000293588 0 1.5945050000293588 1.5945050000293588v12.8q0 1.5945050000293588 -1.5945050000293588 1.5945050000293588h-0.0z" fill="#f47230"/>
+<text x="197.6" y="235.5" font-size="12" fill="#191919">3,01</text>
+<text x="178.0" y="278.0" font-size="13" fill="#191919" text-anchor="end">Miền bị chặn</text>
+<path d="M190 257.0h0.0q1.0 0 1.0 1.0v14.0q0 1.0 -1.0 1.0h-0.0z" fill="#257de0"/>
+<text x="197.0" y="269.5" font-size="12" fill="#191919">0,51</text>
+<path d="M190 275.0h0.0q1.0 0 1.0 1.0v14.0q0 1.0 -1.0 1.0h-0.0z" fill="#f47230"/>
+<text x="197.0" y="287.5" font-size="12" fill="#191919">0,67</text>
+<line x1="190" y1="92" x2="190" y2="300" stroke="#666666"/>
+</svg>

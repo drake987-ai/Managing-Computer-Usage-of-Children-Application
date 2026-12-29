@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from dnslib import RR, A, DNSRecord
+from dnslib import RCODE, RR, A, DNSRecord
 from fastapi.testclient import TestClient
 
 from tools.acceptance.auto import run_auto
@@ -40,6 +40,23 @@ def test_dns_check_fails_when_nothing_is_filtered() -> None:
         ("F2-3", False), ("F2-3", True), ("F2-5", False), ("F2-6", False), ("NT6", True),
     ]  # fmt: skip
     assert check_dns(lambda _name: None, "test")[0].passed is False
+
+
+@pytest.mark.parametrize(("rcode", "verdict"), [(RCODE.NXDOMAIN, True), (RCODE.SERVFAIL, None)])
+def test_simulated_names_are_not_missing_data(rcode: int, verdict: bool | None) -> None:
+    """F2-3: tên mô phỏng `.example` không có trên Internet là bình thường; lỗi DNS thì không."""
+
+    def real_internet(name: str) -> DNSRecord:
+        reply = DNSRecord.question(name).reply()
+        if name.endswith(".example"):
+            reply.header.rcode = rcode
+        else:
+            reply.add_answer(RR(name, rdata=A("203.0.113.10")))
+        return reply
+
+    edu = check_dns(real_internet, "test")[1]
+    assert edu.passed is verdict
+    assert ("2 tên mô phỏng" in edu.measured) is (verdict is True)
 
 
 class World:

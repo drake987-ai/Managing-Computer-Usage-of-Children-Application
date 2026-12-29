@@ -10,8 +10,9 @@ from xml.etree import ElementTree
 
 import pytest
 
+from dns_proxy.proxy import ProxyConfig
 from tools.acceptance import ROOT
-from tools.bench import charts
+from tools.bench import charts, measure
 from tools.bench.__main__ import SERIES, write_results
 from tools.bench.agent_proc import ReadOnlyProcesses, build
 from tools.bench.measure import percentile
@@ -75,3 +76,20 @@ def test_measuring_the_service_needs_no_server_packages() -> None:
     )
     done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)  # noqa: S603
     assert done.returncode == 0, done.stderr
+
+
+def test_first_question_is_not_answered_from_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """M4: DNS gốc được hỏi nháp trước; agent chỉ bị hỏi sau khi đã quên tên miền."""
+    asked: list[str] = []
+    times = iter((1600.0, 4.0, 5.0, 0.5))
+
+    def query(server: tuple[str, int], _name: str) -> tuple[float, object]:
+        asked.append(server[0])
+        return next(times), object()
+
+    monkeypatch.setattr(measure, "_query", query)
+    monkeypatch.setattr(measure, "block_50", list)
+    result = measure.dns_latency(("agent", 53), ("upstream", 53), ["olm.vn"])
+    assert asked == ["upstream", "upstream", "agent", "agent"]
+    assert result == {"direct": [4.0], "agent_new": [5.0], "agent_cached": [0.5], "blocked": []}
+    assert ProxyConfig.cache_max_ttl < measure.CACHE_SEC

@@ -1,4 +1,4 @@
-"""``python -m tools.bypass truoc|sau`` — see docs/M3_DUONG_VONG.md."""
+"""``python -m tools.bypass truoc|sau`` — see docs/phu-luc/THU_NGHIEM_MANG.md."""
 
 from __future__ import annotations
 

@@ -1,0 +1,16 @@
+﻿giay,muc,gia_tri
+0.0,Kết nối được máy chủ OpenGuard,có
+0.0,Bộ lọc chặn đúng miền cấm,có
+0.3,Service agent trả lời,có
+1.6,Phân giải được tên miền ngoài,có
+52.8,Phân giải được tên miền ngoài,không
+52.9,Bộ lọc chặn đúng miền cấm,không
+52.9,Service agent trả lời,không
+61.3,Phân giải được tên miền ngoài,có
+61.6,Bộ lọc chặn đúng miền cấm,có
+63.0,Service agent trả lời,có
+,Service agent trả lời: gián đoạn,"10,0 giây"
+,Bộ lọc chặn đúng miền cấm: gián đoạn,"8,7 giây"
+,Phân giải được tên miền ngoài: gián đoạn,"8,5 giây"
+,Giờ đã dùng trước → sau,3423 → 3423 giây
+,Phiên bản luật trước → sau,67 → 67

@@ -1,4 +1,4 @@
-"""``python -m tools.bench lab|service`` — see docs/DO_HIEU_NANG.md."""
+"""``python -m tools.bench lab|service`` — see docs/phu-luc/THU_NGHIEM_MANG.md."""
 
 from __future__ import annotations
 
@@ -65,6 +65,9 @@ def _load_and_dns(target: Target, names: list[str], quiet: threading.Event | Non
         peak = measure.cpu_ram(target.pid)
     if quiet is not None:
         quiet.wait()
+    else:  # the load above asked the same names: wait until the agent has forgotten them
+        print(f"Chờ {measure.CACHE_SEC:.0f} giây để agent quên các tên miền vừa hỏi…")
+        time.sleep(measure.CACHE_SEC)
     print("Đo độ trễ DNS…")
     return {
         "cpu_idle": [cpu for cpu, _ in idle],
@@ -200,7 +203,7 @@ def write_results(out: Path, data: Data, method: str) -> None:
                 *rows,
                 "",
                 *(f"![{alt}]({name})\n" for name, alt in images),
-                "Số liệu từng mẫu: `mau_do.csv`. Cách đo: `docs/DO_HIEU_NANG.md`.",
+                "Số liệu từng mẫu: `mau_do.csv`. Cách đo: `docs/BaoCaoKyThuatMang.md` mục M4.",
                 "",
             ]
         ),

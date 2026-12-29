@@ -1,4 +1,4 @@
-# OpenGuard Kids — Dữ liệu được lưu và lý do (bản nháp)
+# OpenGuard Kids — Dữ liệu được lưu và lý do
 
 > Áp dụng F3-5 và NT2 (tối thiểu dữ liệu). Bảng dưới liệt kê **mọi cột** trong cơ sở dữ liệu server
 > (`server/app/db/models.py`). Trường nào không giải thích được mục đích thì phải bỏ khỏi lược đồ.
@@ -246,14 +246,27 @@ Lệnh **"Xóa toàn bộ dữ liệu của con tôi"** (`purge_data`, F3-4) xó
 bộ đếm của các ngày trước. Bộ đếm **hôm nay** được giữ lại (nếu xóa, trẻ được tính lại hạn mức từ 0);
 luật đã ký và mốc giờ được giữ như trên server (D-021, D-022).
 
-## 5. Phiên bản cho em đọc (nháp)
-> **Ứng dụng này ghi nhận gì về em?**
+## 5. Phiên bản cho em đọc
+
+> ### Ứng dụng này ghi nhận gì về em?
+>
+> Chào em! OpenGuard Kids giúp em và bố mẹ cùng giữ giờ dùng máy hợp lý. Khi ứng dụng chạy, em luôn thấy biểu tượng nhỏ ở góc màn hình.
+>
+> **Ứng dụng có ghi:**
 > - Em mở **ứng dụng nào** và dùng **bao lâu**.
-> - Em vào **trang web nào** — chỉ tên trang, ví dụ `example.com`, không ghi em xem gì trong đó.
+> - Em vào **trang web nào**. Chỉ ghi tên trang, ví dụ `example.com`, không ghi em xem gì trong đó.
 > - Khi nào máy bị khóa hoặc một trang bị chặn, và **vì sao**.
 > - Những lần em xin thêm giờ và câu trả lời của bố mẹ.
 >
-> **Ứng dụng KHÔNG bao giờ:** đọc tin nhắn của em, ghi lại những gì em gõ, hay chụp màn hình của em.
+> **Ứng dụng KHÔNG bao giờ:**
+> - đọc tin nhắn của em,
+> - ghi lại những gì em gõ,
+> - chụp màn hình của em.
 >
-> Em xem được đúng những gì bố mẹ xem, và xem được cả lúc nào bố mẹ đổi luật.
-> Dữ liệu tự xóa sau 90 ngày.
+> **Ai xem được?** Em và bố mẹ xem cùng một báo cáo. Em còn xem được bố mẹ đổi luật lúc nào.
+>
+> **Giữ bao lâu?** Tối đa 90 ngày, rồi tự xóa. Bố mẹ có thể xóa sớm hơn.
+>
+> **Em thấy chưa đúng?** Bấm **Em nghĩ bị chặn nhầm** hoặc **Xin thêm giờ**. Bố mẹ sẽ trả lời em.
+>
+> **Em cần giúp đỡ?** Em gọi **111**, Tổng đài quốc gia bảo vệ trẻ em. Ứng dụng không bao giờ chặn trang của tổng đài này.

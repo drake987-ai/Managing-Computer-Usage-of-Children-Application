@@ -87,11 +87,13 @@ def test_install_script_sets_recovery_and_visible_service() -> None:
 
 
 def test_install_script_puts_the_dlls_next_to_the_service_host() -> None:
-    """D-1/M5: service chạy từ venv bằng LocalSystem → DLL của Python và pywin32 nằm cạnh
-    pythonservice.exe; Python cài riêng cho một người dùng bị từ chối với lời giải thích."""
+    """D-1/M5: service chạy từ venv bằng LocalSystem → pythonservice.exe và DLL nằm trong
+    venv\\Scripts (ở gốc venv nó không tìm thấy thư viện); Python cài riêng cho một người dùng
+    bị từ chối với lời giải thích."""
     text = (SCRIPTS / "install_service.ps1").read_text(encoding="utf-8-sig")
     assert "python3*.dll" in text and "pywin32_system32" in text
-    assert text.index("Copy-Item -Destination $Venv") < text.index("--startup auto install")
+    assert text.index("Copy-Item -Destination $SvcDir") < text.index("--startup auto install")
+    assert "$SvcDir = Join-Path $Venv 'Scripts'" in text
     assert "WindowsApps|Users" in text and "Install for all users" in text
 
 
@@ -124,3 +126,16 @@ def test_windows_service_class_is_named_and_described() -> None:
     assert cls._svc_name_ == "OpenGuardKids"
     assert "OpenGuard Kids" in cls._svc_display_name_
     assert "phụ huynh" in cls._svc_description_
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="pywin32")
+def test_service_host_exe_is_taken_from_scripts(tmp_path: Path) -> None:
+    """D-1/M5: service đăng ký với venv\\Scripts\\pythonservice.exe khi tệp đó có."""
+    pytest.importorskip("win32serviceutil")
+    from service.winservice import service_exe
+
+    assert service_exe(str(tmp_path)) is None
+    exe = tmp_path / "Scripts" / "pythonservice.exe"
+    exe.parent.mkdir()
+    exe.touch()
+    assert service_exe(str(tmp_path)) == str(exe)

@@ -3,11 +3,20 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import QToolTip, QWidget
 
 from tray_ui.models import DailyStat, WarningStage, format_duration_mmss
 from tray_ui.theme import PALETTE
+
+
+def stack_lines(rect: QRectF, first_h: float, second_h: float) -> tuple[QRectF, QRectF]:
+    """Two full-width lines, one under the other, centred together inside ``rect``."""
+    top = rect.center().y() - (first_h + second_h) / 2
+    return (
+        QRectF(rect.left(), top, rect.width(), first_h),
+        QRectF(rect.left(), top + first_h, rect.width(), second_h),
+    )
 
 
 class CircularQuotaRing(QWidget):
@@ -67,23 +76,26 @@ class CircularQuotaRing(QWidget):
             painter.setPen(fg_pen)
             painter.drawArc(rect, 90 * 16, int(-ratio * 360 * 16))
 
-        # Center text
+        # Center text: two lines stacked by their real height, so they never overlap
         painter.setPen(QColor(PALETTE["text_primary"]))
         main_font = QFont("Segoe UI", max(14, int(size * 0.16)), QFont.Weight.Bold)
+        sub_font = QFont("Segoe UI", max(9, int(size * 0.075)))
+        main_rect, sub_rect = stack_lines(
+            rect, QFontMetricsF(main_font).height(), QFontMetricsF(sub_font).height()
+        )
         painter.setFont(main_font)
         center_text = "Đã khóa" if self._is_locked else format_duration_mmss(self._remaining_sec)
         painter.drawText(
-            rect.adjusted(0, -size * 0.08, 0, 0),
+            main_rect,
             Qt.AlignmentFlag.AlignCenter,
             center_text,
         )
 
         painter.setPen(QColor(PALETTE["text_secondary"]))
-        sub_font = QFont("Segoe UI", max(9, int(size * 0.075)))
         painter.setFont(sub_font)
         sub_text = "hết giờ hôm nay" if self._is_locked else "còn lại hôm nay"
         painter.drawText(
-            rect.adjusted(0, size * 0.18, 0, 0),
+            sub_rect,
             Qt.AlignmentFlag.AlignCenter,
             sub_text,
         )

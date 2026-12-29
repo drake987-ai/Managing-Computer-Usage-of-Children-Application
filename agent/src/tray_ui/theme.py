@@ -12,6 +12,7 @@ ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 MASCOT_BASE_PATH = ASSETS_DIR / "mascot_base.png"
 TRAY_ICON_PATH = ASSETS_DIR / "tray_icon.png"
 TRAY_ICO_PATH = ASSETS_DIR / "tray_icon.ico"
+CHECK_ICON_PATH = ASSETS_DIR / "check.png"
 
 # High-contrast warm, kid-friendly lineless palette (WCAG AA compliant on light surfaces)
 PALETTE = {
@@ -118,6 +119,33 @@ def build_app_stylesheet(theme: str = "light", font_size: str = "medium") -> str
     QLabel, QCheckBox, QRadioButton {{
         color: {p["text_primary"]};
         background-color: transparent;
+    }}
+
+    QCheckBox {{
+        spacing: 8px;
+    }}
+
+    QCheckBox::indicator {{
+        width: 16px;
+        height: 16px;
+        border: 2px solid {p["text_muted"]};
+        border-radius: 5px;
+        background-color: {p["bg_card"]};
+    }}
+
+    QCheckBox::indicator:checked {{
+        border-color: #15803D;
+        background-color: #15803D;
+        image: url("{CHECK_ICON_PATH.as_posix()}");
+    }}
+
+    QCheckBox::indicator:disabled {{
+        border-color: #94A3B8;
+        background-color: {p["pill_neutral"]};
+    }}
+
+    QCheckBox:disabled {{
+        color: {p["text_muted"]};
     }}
 
     QLabel[role="secondary"] {{

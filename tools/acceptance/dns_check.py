@@ -18,6 +18,7 @@ BLOCKED = "0.0.0.0"  # noqa: S104 — the answer for a blocked name (D-006), not
 SAFESEARCH_HOSTS = ("www.google.com", "www.bing.com", "www.youtube.com", "duckduckgo.com")
 CANARY = "use-application-dns.net"
 EMERGENCY = "tongdai111.vn"
+RESERVED = (".test", ".example", ".invalid")  # RFC 2606: never exist on the real Internet
 
 Ask = Callable[[str], DNSRecord | None]
 
@@ -52,9 +53,17 @@ def check_dns(ask: Ask, method: str) -> list[Result]:
     rate = 100 * (len(block) - len(missed)) / len(block)
 
     edu = [r["host"] for r in edu_20()]
-    answers = {h: addresses(ask(h)) for h in edu}
-    wrong = [h for h, a in answers.items() if BLOCKED in a]
-    silent = [h for h, a in answers.items() if not a]  # no network ≠ blocked by mistake
+    replies = {h: ask(h) for h in edu}
+    wrong = [h for h, r in replies.items() if BLOCKED in addresses(r)]
+    empty = [h for h, r in replies.items() if not addresses(r)]
+    # A made-up name that upstream says does not exist went through the filter: not blocked.
+    simulated = [
+        h
+        for h in empty
+        if h.endswith(RESERVED) and (r := replies[h]) and r.header.rcode == RCODE.NXDOMAIN
+    ]
+    silent = [h for h in empty if h not in simulated]  # no network ≠ blocked by mistake
+    note = f", {len(simulated)} tên mô phỏng không có trên Internet" if simulated else ""
 
     strict, not_strict = 0, []
     for host in SAFESEARCH_HOSTS:
@@ -80,7 +89,7 @@ def check_dns(ask: Ask, method: str) -> list[Result]:
             "F2-3",
             "0 chặn nhầm trên 20 miền giáo dục",
             f"{len(wrong)} chặn nhầm{_names(wrong)}, {len(silent)} không phân giải được"
-            f"{_names(silent)}",
+            f"{_names(silent)}{note}",
             False if wrong else (None if silent else True),
             method,
         ),

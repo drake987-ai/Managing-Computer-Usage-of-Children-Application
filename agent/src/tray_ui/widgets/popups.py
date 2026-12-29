@@ -5,6 +5,7 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -411,7 +412,7 @@ class ConsentDialog(QDialog):
         cancel_btn.setProperty("class", "SecondaryBtn")
         cancel_btn.clicked.connect(self.reject)
 
-        self._accept_btn = QPushButton("Đồng ý & Bắt đầu")
+        self._accept_btn = QPushButton("Đồng ý && Bắt đầu")  # "&&" shows one "&"
         self._accept_btn.setProperty("class", "GreenBtn")
         self._accept_btn.setEnabled(False)
         self._accept_btn.clicked.connect(self.accept)
@@ -424,8 +425,18 @@ class ConsentDialog(QDialog):
 
         sb = self._terms_box.verticalScrollBar()
         sb.valueChanged.connect(self._on_scroll)
-        # If the text already fits without scrolling, unlock immediately
-        if sb.maximum() <= 0:
+        sb.rangeChanged.connect(self._check_fit_later)
+
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._check_fit_later()
+
+    def _check_fit_later(self, *_range: int) -> None:
+        """The scroll range is only known after layout: before that it is 0 for any text."""
+        QTimer.singleShot(0, self, self._unlock_if_text_fits)
+
+    def _unlock_if_text_fits(self) -> None:
+        if self.isVisible() and self._terms_box.verticalScrollBar().maximum() <= 0:
             self._unlock_after_scroll()
 
     def _on_scroll(self, value: int) -> None:

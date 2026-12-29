@@ -82,7 +82,7 @@ $py = "C:\venvs\ogk-agent\Scripts\python.exe"
 & $py -m tools.bypass truoc
 ```
 
-Lấy IP của `example.org` trong kết quả rồi chạy lại đầy đủ theo `docs/M3_DUONG_VONG.md` mục 1 và 2. Sau khi cài agent thì không lấy lại được số liệu này, trừ khi quay về snapshot.
+Lấy IP của `example.org` trong kết quả rồi chạy lại đầy đủ theo `docs/phu-luc/THU_NGHIEM_MANG.md` mục M3. Sau khi cài agent thì không lấy lại được số liệu này, trừ khi quay về snapshot.
 
 ## 5. Ghép đôi và cài service
 
@@ -117,14 +117,14 @@ Mở PowerShell bằng tài khoản `tre`, trừ khi ghi khác. Dòng `cd` và `
 
 | # | Việc | Lệnh hoặc tài liệu | Thời gian |
 |---|---|---|---|
-| 1 | Bộ lọc DNS | `& $py -m tools.acceptance dns`, rồi `docs/KIEM_CHUNG_DNS.md` | 20 phút |
-| 2 | Ảnh Wireshark | `docs/M1_GOI_TIN.md` | 30 phút |
+| 1 | Bộ lọc DNS | `& $py -m tools.acceptance dns`, rồi `docs/phu-luc/KIEM_CHUNG_DNS.md` | 20 phút |
+| 2 | Ảnh Wireshark | `docs/phu-luc/THU_NGHIEM_MANG.md` mục M1 | 30 phút |
 | 3 | Đường vòng bằng script | `& $py -m tools.bypass sau …`, cùng tham số với lần "trước" | 10 phút |
-| 4 | Hiệu năng (PowerShell **quản trị**) | `docs/DO_HIEU_NANG.md` mục 2 | 10 phút |
-| 5 | Ứng dụng đổi tên | `docs/NGHIEM_THU.md` mục 5 | 10 phút |
-| 6 | Chịu lỗi | `docs/M5_CHIU_LOI.md` | 45 phút |
-| 7 | Đếm giờ, lịch, quota | `docs/NGHIEM_THU.md` mục 4 | 80 phút |
-| 8 | Đường vòng bằng tay | `docs/M3_DUONG_VONG.md` mục 3; quay về `da-cai` sau mỗi thử nghiệm khởi động | 60 phút |
+| 4 | Hiệu năng (PowerShell **quản trị**) | `docs/phu-luc/THU_NGHIEM_MANG.md` mục M4b | 10 phút |
+| 5 | Ứng dụng đổi tên | `docs/phu-luc/NGHIEM_THU.md` mục 5 | 10 phút |
+| 6 | Chịu lỗi | `docs/phu-luc/THU_NGHIEM_MANG.md` mục M5 | 45 phút |
+| 7 | Đếm giờ, lịch, quota | `docs/phu-luc/NGHIEM_THU.md` mục 4 | 80 phút |
+| 8 | Đường vòng bằng tay | `docs/phu-luc/THU_NGHIEM_MANG.md` mục M3; quay về `da-cai` sau mỗi thử nghiệm khởi động | 60 phút |
 | 9 | Gỡ cài đặt | Mục 7 | 25 phút |
 
 Ba lưu ý:
@@ -134,6 +134,8 @@ Ba lưu ý:
 - **Máy ảo bị khóa liên tục:** trên dashboard, đổi lịch về cho phép cả ngày hoặc bấm tạm nghỉ, rồi mở khóa lại. Không vào được dashboard thì quay về snapshot `da-cai`.
 
 Chép `C:\OGK\docs\measurements` về máy thật **trước mỗi lần quay lại snapshot**, vì quay lại sẽ xóa kết quả mới. Sau đó điền các bảng trong tài liệu tương ứng.
+
+**Sau khi quay lại snapshot `da-cai`, phải ghép đôi lại.** Khóa kết nối của agent được đổi sau mỗi 15 phút và khóa cũ hết giá trị, nên agent trong snapshot vẫn áp dụng luật nhưng không đồng bộ được. Tạo mã ghép mới trên dashboard, rồi trong PowerShell quản trị chạy lại lệnh `enroll` ở mục 5 có thêm `--force`, sau đó `Restart-Service OpenGuardKids`.
 
 ## 7. Thử gỡ cài đặt
 

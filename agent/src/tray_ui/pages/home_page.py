@@ -261,12 +261,9 @@ class HomePage(QWidget):
             bar = QProgressBar()
             bar.setTextVisible(False)
             bar.setFixedHeight(10)
-            if grp.budget_min is None:
-                bar.setMaximum(100)
-                bar.setValue(min(100, max(20, grp.used_min)))
-            else:
-                bar.setMaximum(max(1, grp.budget_min))
-                bar.setValue(min(grp.budget_min, grp.used_min))
+            value, maximum = grp.bar()
+            bar.setMaximum(maximum)
+            bar.setValue(value)
             bar.setStyleSheet(
                 f"QProgressBar {{ background-color: {PALETTE['pill_neutral']}; "
                 "border-radius: 5px; border: none; }}"

@@ -1,4 +1,4 @@
-"""``python -m tools.resilience mang|may-chu|kill`` — see docs/M5_CHIU_LOI.md."""
+"""``python -m tools.resilience mang|may-chu|kill`` — see docs/phu-luc/THU_NGHIEM_MANG.md."""
 
 from __future__ import annotations
 
