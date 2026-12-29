@@ -8,7 +8,7 @@
 - `/server`: Mã nguồn `OGK-Server` (FastAPI, SQLite + WAL, SQLAlchemy, Uvicorn + TLS 1.2+).
 - `/dashboard`: Giao diện web cho phụ huynh và chế độ xem minh bạch cho trẻ (`child-view`).
 - `/tests`: Bộ kiểm thử tự động (`unit/` và `integration/`) cùng dữ liệu kiểm thử sạch (`data/`).
-- `/docs`: Báo cáo chính (`BaoCao.docx`), phụ lục M1–M6 (`BaoCaoKyThuatMang.pdf`, bản chữ `.md`), `PRIVACY.md`, `THREATMODEL.md`, `AI_USAGE.md`, `TEST_MATRIX.md`. Hướng dẫn cài và thử nghiệm nằm trong `docs/phu-luc/`, số liệu và ảnh trong `docs/measurements/`.
+- `/docs`: Báo cáo chính (`BaoCao.docx`), phụ lục M1–M6 (`BaoCaoKyThuatMang.pdf`), `PRIVACY.md`, `THREATMODEL.md`, `AI_USAGE.md`, `TEST_MATRIX.md`. Hướng dẫn cài và thử nghiệm nằm trong `docs/phu-luc/`, số liệu và ảnh trong `docs/measurements/`.
 - `/tools`: Công cụ nghiệm thu và đo lường (`python -m tools.acceptance auto`, xem `docs/phu-luc/NGHIEM_THU.md`; thử chịu lỗi: `docs/phu-luc/THU_NGHIEM_MANG.md` mục M5; thử đường vòng: `docs/phu-luc/THU_NGHIEM_MANG.md` mục M3).
 - `/demo`: Video demo và ảnh chụp kết quả kiểm thử.
 
