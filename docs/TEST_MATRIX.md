@@ -6,7 +6,7 @@ Tài liệu này cho biết mỗi yêu cầu của đề được kiểm chứng
 
 | Loại test | Đề yêu cầu | Hiện có |
 |---|---|---|
-| Unit (`tests/unit/`) | ≥ 15 | 370 hàm test |
+| Unit (`tests/unit/`) | ≥ 15 | 376 hàm test |
 | Tích hợp (`tests/integration/`) | ≥ 5 kịch bản | 181 hàm test |
 
 Chạy toàn bộ: `python -m pytest -q -m "not admin"`. Pytest báo số ca lớn hơn số hàm vì một hàm có thể chạy với nhiều bộ dữ liệu.
@@ -41,7 +41,7 @@ Các bước kiểm tra F1 và F2 trên máy ảo, kèm bảng ghi kết quả, 
 | F2-4 | 6 nhóm, ≥ 200 mục, chính sách mặc định 6–11 tuổi | `test_categories.py::test_category_table_has_at_least_200_entries_in_all_6_groups`<br>`test_agent_dns_rules.py::test_default_policy_6_11_blocks_social_not_education`<br>`test_policy.py::test_new_child_gets_signed_default_policy_v1` | ✅ Tự động | — |
 | F2-5 | SafeSearch bằng bản ghi DNS | `test_agent_dns_proxy.py::test_safesearch_answers_cname_then_strict_address`<br>`test_agent_dns_proxy.py::test_safesearch_youtube_and_plain_google_services` | 🟡 Còn phần thủ công | Kiểm bằng `nslookup` và trình duyệt |
 | F2-6 | Chặn DoH, NXDOMAIN cho canary domain | `test_agent_dns_proxy.py::test_doh_canary_nxdomain_over_udp`<br>`test_agent_dns_rules.py::test_doh_endpoints_blocked_only_when_switch_on`<br>`test_agent_dns_rules.py::test_browser_policy_files_disable_doh` | 🟡 Còn phần thủ công | Bật DoH trong Chrome, ghi kết quả |
-| F2-7 | Đổi DNS sang 8.8.8.8 vẫn bị chặn hoặc nêu rõ giới hạn | `test_agent_dns_guard.py::test_manual_change_to_8888_is_detected_and_reset`<br>`test_agent_dns_guard.py::test_restore_puts_back_static_and_dhcp` | 🟡 Còn phần thủ công | Đổi DNS thật bằng tài khoản trẻ và admin |
+| F2-7 | Đổi DNS sang 8.8.8.8 vẫn bị chặn hoặc nêu rõ giới hạn | `test_agent_dns_guard.py::test_manual_change_to_8888_is_detected_and_reset`<br>`test_agent_dns_guard.py::test_restore_puts_back_static_and_dhcp` | 🟡 Còn phần thủ công | Đổi DNS thật bằng tài khoản trẻ và admin (`docs/M3_DUONG_VONG.md`) |
 | F2-9 | Bộ miền kiểm thử an toàn, không có nội dung người lớn | `test_domain_datasets.py::test_simulated_hosts_use_only_reserved_test_names`<br>`test_categories.py::test_age_inappropriate_uses_only_simulated_domains` | ✅ Tự động | — |
 
 ## 3. Ghi nhận và báo cáo minh bạch (F3)
@@ -87,7 +87,7 @@ Các bước kiểm tra F1 và F2 trên máy ảo, kèm bảng ghi kết quả, 
 | P-1 | Mã ghép 8 ký tự, hạn 10 phút, dùng một lần | `test_device_tokens.py::test_enroll_code_shape`<br>`test_enrollment.py::test_enroll_returns_device_and_tokens_once`<br>`test_enrollment.py::test_expired_or_unknown_code_is_rejected`<br>`test_agent_sync_client.py::test_cli_enroll_over_real_tls` | ✅ Tự động | — |
 | P-2 | Heartbeat 60 giây trả phiên bản luật và lệnh chờ | `test_heartbeat.py::test_heartbeat_returns_server_time_and_policy_version`<br>`test_agent_sync_loop.py::test_run_uses_backoff_when_offline_then_interval` | ✅ Tự động | — |
 | P-3 | Lệnh khẩn qua WebSocket < 5 giây | `test_agent_ws.py::test_pending_command_delivered_over_wss_and_acked`<br>`test_commands_ws.py::test_lock_now_reaches_open_socket_under_one_second` | ✅ Tự động | Đo trên hai máy: xem F4-2 |
-| P-4 | Mất mạng vẫn áp luật; đồng bộ lại không trùng | `test_agent_sync_loop.py::test_outage_then_resync_without_duplicates`<br>`test_agent_sync_loop.py::test_lost_reply_resend_is_deduplicated`<br>`test_agent_policy_verify.py::test_cache_survives_restart` | 🟡 Còn phần thủ công | Rút mạng thật (M5) |
+| P-4 | Mất mạng vẫn áp luật; đồng bộ lại không trùng | `test_agent_sync_loop.py::test_outage_then_resync_without_duplicates`<br>`test_agent_sync_loop.py::test_lost_reply_resend_is_deduplicated`<br>`test_agent_policy_verify.py::test_cache_survives_restart` | 🟡 Còn phần thủ công | Rút mạng thật (`docs/M5_CHIU_LOI.md`) |
 | P-5 | Hành vi khi mất kết nối quá N ngày | `test_agent_offline.py::test_rules_stay_the_same_while_offline`<br>`test_agent_offline.py::test_expired_after_max_days_tells_child_to_ask_parent`<br>`test_agent_offline.py::test_correct_secret_after_expiry_lifts_rules_for_2_hours` | ✅ Tự động | — |
 
 ## 7. Nguyên tắc minh bạch với trẻ (NT)
