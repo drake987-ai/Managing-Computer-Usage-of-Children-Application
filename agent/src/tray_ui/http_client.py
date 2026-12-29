@@ -175,7 +175,7 @@ class HttpServiceClient:
         data = self._call("GET", f"/state?after={self._notice_seq}")
         self._notice_seq = int(data.get("notice_seq") or self._notice_seq)
         for n in data.get("notices") or []:
-            self._take_notice(n)
+            self._take_notice(n, int(data.get("policy_version") or 0))
         return data
 
     def take_answers(self) -> list[tuple[str, str]]:
@@ -218,7 +218,7 @@ class HttpServiceClient:
         """F5-9 + D-024: the icon is visible; idle seconds and foreground app *file name*."""
         self._call("POST", "/tray/heartbeat", {"idle_sec": idle_sec, "foreground": foreground})
 
-    def _take_notice(self, n: dict[str, Any]) -> None:
+    def _take_notice(self, n: dict[str, Any], policy_version: int = 0) -> None:
         self.notices.append(n)
         kind = n.get("kind")
         if kind in ("app_block", "domain_block"):
@@ -228,7 +228,7 @@ class HttpServiceClient:
                 subject=str(n.get("app") or n.get("domain") or ""),
                 reason=str(n.get("message") or ""),
                 rule_owner=str(n.get("set_by") or ""),
-                policy_id=0,
+                policy_id=policy_version,
                 timestamp=datetime.now().strftime("%H:%M"),
                 event_seq=int(n.get("seq") or self._block_seq),
             )

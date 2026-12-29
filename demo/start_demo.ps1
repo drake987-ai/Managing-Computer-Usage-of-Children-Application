@@ -12,6 +12,7 @@ param(
     [string]$ServerPython = "",
     [string]$AgentPython = "",
     [string]$DemoPassword = "",
+    [string]$DnsUpstream = "8.8.8.8",
     [switch]$NoBrowser,
     [switch]$DryRun
 )
@@ -105,13 +106,9 @@ try {
 
     # 3. Migration DB + Seed du lieu demo & lay ma ghep doi 8 ky tu
     Write-Host "[3/6] Cap nhat CSDL (alembic) va seed du lieu demo..." -ForegroundColor Yellow
-    Push-Location $ServerDir
-    try {
-        & $ServerPy -m alembic upgrade head
-        if ($LASTEXITCODE -ne 0) { throw "alembic upgrade head that bai" }
-    } finally {
-        Pop-Location
-    }
+    # Chay o goc repo de OGK_DB_URL tuong doi tro toi cung mot file CSDL voi seed.py va server
+    & $ServerPy -m alembic -c (Join-Path $ServerDir "alembic.ini") upgrade head
+    if ($LASTEXITCODE -ne 0) { throw "alembic upgrade head that bai" }
 
     $SeedOut = & $ServerPy (Join-Path $RepoRoot "server\scripts\seed.py") --password $DemoPassword 2>&1
     if ($LASTEXITCODE -ne 0) {
@@ -166,7 +163,7 @@ try {
 
     # 6. Khoi chay Agent Service (dev/demo, DNS port 15353) + Tray UI
     Write-Host "[6/6] Khoi chay Agent Service va Tray UI..." -ForegroundColor Yellow
-    $AgentCmd = "Set-Location '$RepoRoot'; `$Host.UI.RawUI.WindowTitle = 'OGK-Agent Service (Demo)'; `$env:OGK_AGENT_DATA_DIR = '$AgentDataDir'; `$env:OGK_DNS_PORT = '15353'; `$env:PYTHONPATH = '$AgentSrc'; & '$AgentPy' -m service run"
+    $AgentCmd = "Set-Location '$RepoRoot'; `$Host.UI.RawUI.WindowTitle = 'OGK-Agent Service (Demo)'; `$env:OGK_AGENT_DATA_DIR = '$AgentDataDir'; `$env:OGK_DNS_PORT = '15353'; `$env:OGK_DNS_UPSTREAM = '$DnsUpstream'; `$env:PYTHONPATH = '$AgentSrc'; & '$AgentPy' -m service run"
     Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $AgentCmd
 
     Start-Sleep -Seconds 2

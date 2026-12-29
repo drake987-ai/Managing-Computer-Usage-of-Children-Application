@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import socket
 import threading
 from collections.abc import Iterator
 from typing import Any
@@ -148,6 +149,55 @@ def test_upstream_down_gives_servfail(sinks: tuple[list[Any], list[Any]]) -> Non
     p.start()
     try:
         assert _ask(p, "hoc.test").header.rcode == RCODE.SERVFAIL
+    finally:
+        p.stop()
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _has_ipv6_loopback() -> bool:
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as s:
+            s.bind(("::1", 0))
+        return True
+    except OSError:
+        return False
+
+
+@pytest.mark.skipif(not _has_ipv6_loopback(), reason="máy không có IPv6")
+@pytest.mark.parametrize("tcp", [False, True])
+def test_blocked_name_is_answered_on_ipv6_loopback(tcp: bool) -> None:
+    """F2-7: card mạng trỏ DNS về cả 127.0.0.1 và ::1 nên proxy phải trả lời ở cả hai."""
+    rules = DomainRules.from_policy({"domains": {"block": ["chan.test"]}}, SET_BY)
+    p = DnsProxy(ProxyConfig(upstreams=(("127.0.0.1", 9),), port=_free_port()), rules)
+    p.start()
+    try:
+        q = DNSRecord.question("www.chan.test")
+        raw = q.send("::1", p.config.port, tcp=tcp, timeout=3, ipv6=True)
+        assert _ips(DNSRecord.parse(raw)) == [BLOCKED_V4]
+    finally:
+        p.stop()
+
+
+def test_no_ipv6_keeps_ipv4_filter_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    """M5: máy tắt IPv6 → bộ lọc vẫn chạy ở 127.0.0.1."""
+    real = DnsProxy._listen
+
+    def no_v6(self: DnsProxy, host: str) -> None:
+        if host == "::1":
+            raise OSError("IPv6 tắt")
+        real(self, host)
+
+    monkeypatch.setattr(DnsProxy, "_listen", no_v6)
+    rules = DomainRules.from_policy({"domains": {"block": ["chan.test"]}}, SET_BY)
+    p = DnsProxy(ProxyConfig(upstreams=(("127.0.0.1", 9),), port=_free_port()), rules)
+    p.start()
+    try:
+        assert _ips(_ask(p, "www.chan.test")) == [BLOCKED_V4]
     finally:
         p.stop()
 
