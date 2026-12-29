@@ -14,7 +14,7 @@
 
 ## 2. Yêu cầu môi trường
 
-- Python 3.11+ (x64)
+- Python 3.13 (x64), phiên bản nhóm dùng để cài đặt và demo; mã tương thích từ 3.11
 - Windows 10/11 (x64) cho `OGK-Agent`
 
 ## 3. Khởi tạo môi trường phát triển (Dev)
