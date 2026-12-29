@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 346" width="760" height="346" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="CPU của agent lúc rảnh và lúc cao điểm">
+<rect width="760" height="346" fill="#ffffff"/>
+<text x="20.0" y="30.0" font-size="17" fill="#191919" font-weight="600">CPU của agent lúc rảnh và lúc cao điểm</text>
+<text x="20.0" y="51.0" font-size="13" fill="#666666">% CPU toàn máy, mỗi giây một mẫu; cao điểm = 50 truy vấn DNS mỗi giây</text>
+<rect x="190.0" y="66" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="208.0" y="76.0" font-size="13" fill="#666666">Rảnh</text>
+<rect x="262.0" y="66" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="280.0" y="76.0" font-size="13" fill="#666666">Cao điểm</text>
+<line x1="60" y1="312.0" x2="650" y2="312.0" stroke="#e4e4e4"/>
+<text x="52.0" y="316.0" font-size="12" fill="#666666" text-anchor="end">0%</text>
+<line x1="60" y1="238.7" x2="650" y2="238.7" stroke="#e4e4e4"/>
+<text x="52.0" y="242.7" font-size="12" fill="#666666" text-anchor="end">1%</text>
+<line x1="60" y1="165.3" x2="650" y2="165.3" stroke="#e4e4e4"/>
+<text x="52.0" y="169.3" font-size="12" fill="#666666" text-anchor="end">2%</text>
+<line x1="60" y1="92.0" x2="650" y2="92.0" stroke="#e4e4e4"/>
+<text x="52.0" y="96.0" font-size="12" fill="#666666" text-anchor="end">3%</text>
+<text x="60.0" y="330.0" font-size="12" fill="#666666" text-anchor="middle">1</text>
+<text x="161.7" y="330.0" font-size="12" fill="#666666" text-anchor="middle">6</text>
+<text x="263.4" y="330.0" font-size="12" fill="#666666" text-anchor="middle">11</text>
+<text x="365.2" y="330.0" font-size="12" fill="#666666" text-anchor="middle">16</text>
+<text x="466.9" y="330.0" font-size="12" fill="#666666" text-anchor="middle">21</text>
+<text x="568.6" y="330.0" font-size="12" fill="#666666" text-anchor="middle">26</text>
+<text x="662.0" y="330.0" font-size="12" fill="#666666">giây</text>
+<polyline points="60.0,312.0 80.3,302.2 100.7,312.0 121.0,302.2 141.4,312.0 161.7,293.1 182.1,312.0 202.4,312.0 222.8,312.0 243.1,302.2 263.4,312.0 283.8,312.0 304.1,312.0 324.5,312.0 344.8,312.0 365.2,312.0 385.5,312.0 405.9,302.2 426.2,312.0 446.6,302.2 466.9,312.0 487.2,302.2 507.6,293.1 527.9,312.0 548.3,312.0 568.6,312.0 589.0,312.0 609.3,302.2 629.7,312.0 650.0,302.2" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="650.0" cy="302.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="60.0,274.1 80.3,235.6 100.7,254.6 121.0,264.3 141.4,302.2 161.7,293.1 182.1,274.1 202.4,245.4 222.8,235.6 243.1,312.0 263.4,293.1 283.8,312.0 304.1,312.0 324.5,312.0 344.8,225.8 365.2,312.0 385.5,216.7 405.9,312.0 426.2,254.6 446.6,245.4 466.9,274.1 487.2,283.3 507.6,302.2 527.9,254.6 548.3,312.0 568.6,283.3 589.0,312.0 609.3,150.1 629.7,245.4 650.0,274.1" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="650.0" cy="274.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+</svg>

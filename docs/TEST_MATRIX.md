@@ -6,7 +6,7 @@ Tài liệu này cho biết mỗi yêu cầu của đề được kiểm chứng
 
 | Loại test | Đề yêu cầu | Hiện có |
 |---|---|---|
-| Unit (`tests/unit/`) | ≥ 15 | 366 hàm test |
+| Unit (`tests/unit/`) | ≥ 15 | 370 hàm test |
 | Tích hợp (`tests/integration/`) | ≥ 5 kịch bản | 181 hàm test |
 
 Chạy toàn bộ: `python -m pytest -q -m "not admin"`. Pytest báo số ca lớn hơn số hàm vì một hàm có thể chạy với nhiều bộ dữ liệu.
@@ -60,7 +60,7 @@ Các bước kiểm tra F1 và F2 trên máy ảo, kèm bảng ghi kết quả, 
 | Mã | Tiêu chí nghiệm thu | Test chính | Trạng thái | Việc còn lại / ghi chú |
 |---|---|---|---|---|
 | F4-1 | 1 phụ huynh : n trẻ : m thiết bị | `test_parent_children_devices.py::test_one_parent_many_children_many_devices` | ✅ Tự động | — |
-| F4-2 | Chính sách có hiệu lực trong 60 giây, lệnh khẩn trong 5 giây | `test_agent_ws.py::test_dashboard_click_reaches_agent_in_under_5_seconds`<br>`test_commands_ws.py::test_policy_change_pushes_policy_updated`<br>`test_agent_sync_loop.py::test_first_sync_fetches_policy_anchors_time_and_uploads` | 🟡 Còn phần thủ công | Đo ≥ 30 mẫu giữa hai máy (M4) |
+| F4-2 | Chính sách có hiệu lực trong 60 giây, lệnh khẩn trong 5 giây | `test_agent_ws.py::test_dashboard_click_reaches_agent_in_under_5_seconds`<br>`test_commands_ws.py::test_policy_change_pushes_policy_updated`<br>`test_agent_sync_loop.py::test_first_sync_fetches_policy_anchors_time_and_uploads` | 🟡 Còn phần thủ công | Đã đo 30 mẫu trên một máy (`docs/measurements/m4-lab/`); còn đo giữa hai máy |
 | F4-3 | Chính sách có phiên bản và chữ ký; agent từ chối bản bị sửa | `test_agent_sync_loop.py::test_tampered_policy_refused_last_good_kept`<br>`test_policy.py::test_edit_creates_new_version_old_one_unchanged`<br>`test_policy_schema.py::test_signature_detects_any_change_and_wrong_key` | ✅ Tự động | — |
 | F4-4 | Audit: ai, lúc nào, IP, giá trị cũ/mới; trẻ xem được | `test_audit.py::test_parent_reads_who_when_ip_old_new`<br>`test_audit.py::test_child_view_sees_own_log_in_plain_words` | ✅ Tự động | — |
 | F4-5 | Gỡ bằng mật khẩu phụ huynh, có ghi nhật ký | `test_uninstall_api.py::test_correct_password_is_accepted_and_audited`<br>`test_agent_service_host.py::test_uninstall_script_checks_password_before_touching_anything` | 🟡 Còn phần thủ công | Chạy `uninstall_service.ps1` trên VM |

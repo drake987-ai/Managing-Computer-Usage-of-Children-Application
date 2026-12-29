@@ -1,0 +1,831 @@
+﻿phep_do,don_vi,lan_do,gia_tri
+CPU lúc rảnh,% toàn máy,1,0.000
+CPU lúc rảnh,% toàn máy,2,0.133
+CPU lúc rảnh,% toàn máy,3,0.000
+CPU lúc rảnh,% toàn máy,4,0.133
+CPU lúc rảnh,% toàn máy,5,0.000
+CPU lúc rảnh,% toàn máy,6,0.258
+CPU lúc rảnh,% toàn máy,7,0.000
+CPU lúc rảnh,% toàn máy,8,0.000
+CPU lúc rảnh,% toàn máy,9,0.000
+CPU lúc rảnh,% toàn máy,10,0.133
+CPU lúc rảnh,% toàn máy,11,0.000
+CPU lúc rảnh,% toàn máy,12,0.000
+CPU lúc rảnh,% toàn máy,13,0.000
+CPU lúc rảnh,% toàn máy,14,0.000
+CPU lúc rảnh,% toàn máy,15,0.000
+CPU lúc rảnh,% toàn máy,16,0.000
+CPU lúc rảnh,% toàn máy,17,0.000
+CPU lúc rảnh,% toàn máy,18,0.133
+CPU lúc rảnh,% toàn máy,19,0.000
+CPU lúc rảnh,% toàn máy,20,0.133
+CPU lúc rảnh,% toàn máy,21,0.000
+CPU lúc rảnh,% toàn máy,22,0.133
+CPU lúc rảnh,% toàn máy,23,0.258
+CPU lúc rảnh,% toàn máy,24,0.000
+CPU lúc rảnh,% toàn máy,25,0.000
+CPU lúc rảnh,% toàn máy,26,0.000
+CPU lúc rảnh,% toàn máy,27,0.000
+CPU lúc rảnh,% toàn máy,28,0.133
+CPU lúc rảnh,% toàn máy,29,0.000
+CPU lúc rảnh,% toàn máy,30,0.133
+CPU lúc cao điểm,% toàn máy,1,0.517
+CPU lúc cao điểm,% toàn máy,2,1.042
+CPU lúc cao điểm,% toàn máy,3,0.783
+CPU lúc cao điểm,% toàn máy,4,0.650
+CPU lúc cao điểm,% toàn máy,5,0.133
+CPU lúc cao điểm,% toàn máy,6,0.258
+CPU lúc cao điểm,% toàn máy,7,0.517
+CPU lúc cao điểm,% toàn máy,8,0.908
+CPU lúc cao điểm,% toàn máy,9,1.042
+CPU lúc cao điểm,% toàn máy,10,0.000
+CPU lúc cao điểm,% toàn máy,11,0.258
+CPU lúc cao điểm,% toàn máy,12,0.000
+CPU lúc cao điểm,% toàn máy,13,0.000
+CPU lúc cao điểm,% toàn máy,14,0.000
+CPU lúc cao điểm,% toàn máy,15,1.175
+CPU lúc cao điểm,% toàn máy,16,0.000
+CPU lúc cao điểm,% toàn máy,17,1.300
+CPU lúc cao điểm,% toàn máy,18,0.000
+CPU lúc cao điểm,% toàn máy,19,0.783
+CPU lúc cao điểm,% toàn máy,20,0.908
+CPU lúc cao điểm,% toàn máy,21,0.517
+CPU lúc cao điểm,% toàn máy,22,0.392
+CPU lúc cao điểm,% toàn máy,23,0.133
+CPU lúc cao điểm,% toàn máy,24,0.783
+CPU lúc cao điểm,% toàn máy,25,0.000
+CPU lúc cao điểm,% toàn máy,26,0.392
+CPU lúc cao điểm,% toàn máy,27,0.000
+CPU lúc cao điểm,% toàn máy,28,2.208
+CPU lúc cao điểm,% toàn máy,29,0.908
+CPU lúc cao điểm,% toàn máy,30,0.517
+RAM lúc rảnh,MB,1,53.098
+RAM lúc rảnh,MB,2,53.211
+RAM lúc rảnh,MB,3,53.117
+RAM lúc rảnh,MB,4,53.207
+RAM lúc rảnh,MB,5,53.117
+RAM lúc rảnh,MB,6,53.207
+RAM lúc rảnh,MB,7,53.148
+RAM lúc rảnh,MB,8,53.219
+RAM lúc rảnh,MB,9,53.113
+RAM lúc rảnh,MB,10,53.102
+RAM lúc rảnh,MB,11,53.086
+RAM lúc rảnh,MB,12,53.109
+RAM lúc rảnh,MB,13,53.113
+RAM lúc rảnh,MB,14,53.113
+RAM lúc rảnh,MB,15,53.109
+RAM lúc rảnh,MB,16,53.105
+RAM lúc rảnh,MB,17,53.109
+RAM lúc rảnh,MB,18,53.109
+RAM lúc rảnh,MB,19,53.109
+RAM lúc rảnh,MB,20,53.027
+RAM lúc rảnh,MB,21,53.016
+RAM lúc rảnh,MB,22,53.031
+RAM lúc rảnh,MB,23,53.004
+RAM lúc rảnh,MB,24,53.023
+RAM lúc rảnh,MB,25,53.004
+RAM lúc rảnh,MB,26,53.031
+RAM lúc rảnh,MB,27,53.047
+RAM lúc rảnh,MB,28,53.031
+RAM lúc rảnh,MB,29,52.977
+RAM lúc rảnh,MB,30,53.129
+RAM lúc cao điểm,MB,1,53.332
+RAM lúc cao điểm,MB,2,53.566
+RAM lúc cao điểm,MB,3,53.383
+RAM lúc cao điểm,MB,4,53.480
+RAM lúc cao điểm,MB,5,53.383
+RAM lúc cao điểm,MB,6,53.488
+RAM lúc cao điểm,MB,7,53.391
+RAM lúc cao điểm,MB,8,53.492
+RAM lúc cao điểm,MB,9,53.402
+RAM lúc cao điểm,MB,10,53.492
+RAM lúc cao điểm,MB,11,53.402
+RAM lúc cao điểm,MB,12,53.500
+RAM lúc cao điểm,MB,13,53.418
+RAM lúc cao điểm,MB,14,53.508
+RAM lúc cao điểm,MB,15,53.426
+RAM lúc cao điểm,MB,16,53.500
+RAM lúc cao điểm,MB,17,53.418
+RAM lúc cao điểm,MB,18,53.512
+RAM lúc cao điểm,MB,19,53.430
+RAM lúc cao điểm,MB,20,54.242
+RAM lúc cao điểm,MB,21,54.324
+RAM lúc cao điểm,MB,22,54.152
+RAM lúc cao điểm,MB,23,54.074
+RAM lúc cao điểm,MB,24,54.160
+RAM lúc cao điểm,MB,25,54.051
+RAM lúc cao điểm,MB,26,54.156
+RAM lúc cao điểm,MB,27,54.062
+RAM lúc cao điểm,MB,28,54.156
+RAM lúc cao điểm,MB,29,54.055
+RAM lúc cao điểm,MB,30,54.152
+DNS không qua agent,ms,1,2.032
+DNS không qua agent,ms,2,1.090
+DNS không qua agent,ms,3,0.952
+DNS không qua agent,ms,4,0.609
+DNS không qua agent,ms,5,0.469
+DNS không qua agent,ms,6,0.454
+DNS không qua agent,ms,7,0.377
+DNS không qua agent,ms,8,0.397
+DNS không qua agent,ms,9,0.379
+DNS không qua agent,ms,10,0.371
+DNS không qua agent,ms,11,0.364
+DNS không qua agent,ms,12,0.379
+DNS không qua agent,ms,13,0.378
+DNS không qua agent,ms,14,0.398
+DNS không qua agent,ms,15,0.390
+DNS không qua agent,ms,16,0.375
+DNS không qua agent,ms,17,0.377
+DNS không qua agent,ms,18,0.385
+DNS không qua agent,ms,19,0.373
+DNS không qua agent,ms,20,0.416
+DNS không qua agent,ms,21,0.420
+DNS không qua agent,ms,22,0.408
+DNS không qua agent,ms,23,0.380
+DNS không qua agent,ms,24,0.397
+DNS không qua agent,ms,25,0.503
+DNS không qua agent,ms,26,0.387
+DNS không qua agent,ms,27,0.579
+DNS không qua agent,ms,28,0.375
+DNS không qua agent,ms,29,0.390
+DNS không qua agent,ms,30,0.394
+DNS không qua agent,ms,31,0.424
+DNS không qua agent,ms,32,0.372
+DNS không qua agent,ms,33,0.397
+DNS không qua agent,ms,34,0.391
+DNS không qua agent,ms,35,0.387
+DNS không qua agent,ms,36,0.386
+DNS không qua agent,ms,37,0.376
+DNS không qua agent,ms,38,0.365
+DNS không qua agent,ms,39,0.395
+DNS không qua agent,ms,40,0.374
+DNS không qua agent,ms,41,0.379
+DNS không qua agent,ms,42,0.355
+DNS không qua agent,ms,43,0.410
+DNS không qua agent,ms,44,0.494
+DNS không qua agent,ms,45,0.412
+DNS không qua agent,ms,46,0.407
+DNS không qua agent,ms,47,0.351
+DNS không qua agent,ms,48,0.345
+DNS không qua agent,ms,49,0.366
+DNS không qua agent,ms,50,0.340
+DNS không qua agent,ms,51,0.495
+DNS không qua agent,ms,52,0.379
+DNS không qua agent,ms,53,0.365
+DNS không qua agent,ms,54,0.393
+DNS không qua agent,ms,55,0.364
+DNS không qua agent,ms,56,0.349
+DNS không qua agent,ms,57,0.346
+DNS không qua agent,ms,58,0.366
+DNS không qua agent,ms,59,1.782
+DNS không qua agent,ms,60,0.849
+DNS không qua agent,ms,61,0.830
+DNS không qua agent,ms,62,0.878
+DNS không qua agent,ms,63,1.149
+DNS không qua agent,ms,64,0.886
+DNS không qua agent,ms,65,1.053
+DNS không qua agent,ms,66,0.846
+DNS không qua agent,ms,67,0.588
+DNS không qua agent,ms,68,1.986
+DNS không qua agent,ms,69,1.339
+DNS không qua agent,ms,70,0.494
+DNS không qua agent,ms,71,0.416
+DNS không qua agent,ms,72,0.392
+DNS không qua agent,ms,73,0.411
+DNS không qua agent,ms,74,0.415
+DNS không qua agent,ms,75,0.399
+DNS không qua agent,ms,76,0.380
+DNS không qua agent,ms,77,0.410
+DNS không qua agent,ms,78,0.391
+DNS không qua agent,ms,79,0.389
+DNS không qua agent,ms,80,0.586
+DNS không qua agent,ms,81,0.455
+DNS không qua agent,ms,82,0.406
+DNS không qua agent,ms,83,0.424
+DNS không qua agent,ms,84,0.375
+DNS không qua agent,ms,85,0.376
+DNS không qua agent,ms,86,0.392
+DNS không qua agent,ms,87,0.413
+DNS không qua agent,ms,88,0.411
+DNS không qua agent,ms,89,0.404
+DNS không qua agent,ms,90,0.385
+DNS không qua agent,ms,91,0.437
+DNS không qua agent,ms,92,0.390
+DNS không qua agent,ms,93,0.385
+DNS không qua agent,ms,94,0.385
+DNS không qua agent,ms,95,0.508
+DNS không qua agent,ms,96,0.381
+DNS không qua agent,ms,97,0.396
+DNS không qua agent,ms,98,0.384
+DNS không qua agent,ms,99,0.379
+DNS không qua agent,ms,100,0.414
+DNS không qua agent,ms,101,0.390
+DNS không qua agent,ms,102,0.373
+DNS không qua agent,ms,103,0.383
+DNS không qua agent,ms,104,0.351
+DNS không qua agent,ms,105,0.390
+DNS không qua agent,ms,106,0.376
+DNS không qua agent,ms,107,0.342
+DNS không qua agent,ms,108,0.412
+DNS không qua agent,ms,109,0.374
+DNS không qua agent,ms,110,0.398
+DNS không qua agent,ms,111,0.385
+DNS không qua agent,ms,112,0.374
+DNS không qua agent,ms,113,0.361
+DNS không qua agent,ms,114,0.366
+DNS không qua agent,ms,115,0.373
+DNS không qua agent,ms,116,0.366
+DNS không qua agent,ms,117,0.375
+DNS không qua agent,ms,118,0.378
+DNS không qua agent,ms,119,0.377
+DNS không qua agent,ms,120,0.384
+DNS không qua agent,ms,121,0.390
+DNS không qua agent,ms,122,0.387
+DNS không qua agent,ms,123,0.366
+DNS không qua agent,ms,124,0.382
+DNS không qua agent,ms,125,0.405
+DNS không qua agent,ms,126,0.397
+DNS không qua agent,ms,127,0.367
+DNS không qua agent,ms,128,0.402
+DNS không qua agent,ms,129,0.362
+DNS không qua agent,ms,130,0.392
+DNS không qua agent,ms,131,0.372
+DNS không qua agent,ms,132,0.399
+DNS không qua agent,ms,133,0.394
+DNS không qua agent,ms,134,0.388
+DNS không qua agent,ms,135,0.370
+DNS không qua agent,ms,136,0.375
+DNS không qua agent,ms,137,0.389
+DNS không qua agent,ms,138,0.374
+DNS không qua agent,ms,139,0.373
+DNS không qua agent,ms,140,0.358
+DNS không qua agent,ms,141,0.368
+DNS không qua agent,ms,142,0.355
+DNS không qua agent,ms,143,0.371
+DNS không qua agent,ms,144,0.371
+DNS không qua agent,ms,145,0.380
+DNS không qua agent,ms,146,0.371
+DNS không qua agent,ms,147,0.375
+DNS không qua agent,ms,148,0.385
+DNS không qua agent,ms,149,0.356
+DNS không qua agent,ms,150,0.354
+DNS không qua agent,ms,151,0.383
+DNS không qua agent,ms,152,0.387
+DNS không qua agent,ms,153,0.390
+DNS không qua agent,ms,154,0.506
+DNS không qua agent,ms,155,0.486
+DNS không qua agent,ms,156,0.443
+DNS không qua agent,ms,157,0.402
+DNS không qua agent,ms,158,0.383
+DNS không qua agent,ms,159,0.388
+DNS không qua agent,ms,160,0.388
+DNS không qua agent,ms,161,0.414
+DNS không qua agent,ms,162,0.408
+DNS không qua agent,ms,163,0.440
+DNS không qua agent,ms,164,0.469
+DNS không qua agent,ms,165,0.361
+DNS không qua agent,ms,166,0.370
+DNS không qua agent,ms,167,0.387
+DNS không qua agent,ms,168,0.390
+DNS không qua agent,ms,169,0.394
+DNS không qua agent,ms,170,0.678
+DNS không qua agent,ms,171,0.407
+DNS không qua agent,ms,172,0.383
+DNS không qua agent,ms,173,0.381
+DNS không qua agent,ms,174,0.382
+DNS không qua agent,ms,175,0.428
+DNS không qua agent,ms,176,0.388
+DNS không qua agent,ms,177,0.434
+DNS không qua agent,ms,178,0.450
+DNS không qua agent,ms,179,0.359
+DNS không qua agent,ms,180,0.391
+DNS không qua agent,ms,181,0.382
+DNS không qua agent,ms,182,0.385
+DNS không qua agent,ms,183,0.378
+DNS không qua agent,ms,184,0.395
+DNS không qua agent,ms,185,0.415
+DNS không qua agent,ms,186,0.632
+DNS không qua agent,ms,187,0.433
+DNS không qua agent,ms,188,0.405
+DNS không qua agent,ms,189,0.410
+DNS không qua agent,ms,190,0.456
+DNS không qua agent,ms,191,0.391
+DNS không qua agent,ms,192,0.384
+DNS không qua agent,ms,193,0.473
+DNS không qua agent,ms,194,0.395
+DNS không qua agent,ms,195,0.391
+DNS không qua agent,ms,196,0.394
+DNS không qua agent,ms,197,0.389
+DNS không qua agent,ms,198,0.453
+DNS không qua agent,ms,199,0.413
+DNS không qua agent,ms,200,0.414
+"DNS qua agent, hỏi lần đầu",ms,1,3.176
+"DNS qua agent, hỏi lần đầu",ms,2,2.574
+"DNS qua agent, hỏi lần đầu",ms,3,1.688
+"DNS qua agent, hỏi lần đầu",ms,4,1.248
+"DNS qua agent, hỏi lần đầu",ms,5,1.074
+"DNS qua agent, hỏi lần đầu",ms,6,1.056
+"DNS qua agent, hỏi lần đầu",ms,7,0.938
+"DNS qua agent, hỏi lần đầu",ms,8,1.097
+"DNS qua agent, hỏi lần đầu",ms,9,0.875
+"DNS qua agent, hỏi lần đầu",ms,10,0.930
+"DNS qua agent, hỏi lần đầu",ms,11,0.928
+"DNS qua agent, hỏi lần đầu",ms,12,0.965
+"DNS qua agent, hỏi lần đầu",ms,13,0.930
+"DNS qua agent, hỏi lần đầu",ms,14,1.108
+"DNS qua agent, hỏi lần đầu",ms,15,0.906
+"DNS qua agent, hỏi lần đầu",ms,16,0.951
+"DNS qua agent, hỏi lần đầu",ms,17,0.912
+"DNS qua agent, hỏi lần đầu",ms,18,0.943
+"DNS qua agent, hỏi lần đầu",ms,19,0.924
+"DNS qua agent, hỏi lần đầu",ms,20,0.974
+"DNS qua agent, hỏi lần đầu",ms,21,0.926
+"DNS qua agent, hỏi lần đầu",ms,22,0.941
+"DNS qua agent, hỏi lần đầu",ms,23,1.045
+"DNS qua agent, hỏi lần đầu",ms,24,2.765
+"DNS qua agent, hỏi lần đầu",ms,25,1.228
+"DNS qua agent, hỏi lần đầu",ms,26,1.022
+"DNS qua agent, hỏi lần đầu",ms,27,1.006
+"DNS qua agent, hỏi lần đầu",ms,28,0.999
+"DNS qua agent, hỏi lần đầu",ms,29,0.943
+"DNS qua agent, hỏi lần đầu",ms,30,0.925
+"DNS qua agent, hỏi lần đầu",ms,31,0.938
+"DNS qua agent, hỏi lần đầu",ms,32,0.933
+"DNS qua agent, hỏi lần đầu",ms,33,0.946
+"DNS qua agent, hỏi lần đầu",ms,34,1.002
+"DNS qua agent, hỏi lần đầu",ms,35,1.306
+"DNS qua agent, hỏi lần đầu",ms,36,1.062
+"DNS qua agent, hỏi lần đầu",ms,37,0.951
+"DNS qua agent, hỏi lần đầu",ms,38,1.205
+"DNS qua agent, hỏi lần đầu",ms,39,0.904
+"DNS qua agent, hỏi lần đầu",ms,40,0.893
+"DNS qua agent, hỏi lần đầu",ms,41,0.940
+"DNS qua agent, hỏi lần đầu",ms,42,6.120
+"DNS qua agent, hỏi lần đầu",ms,43,2.143
+"DNS qua agent, hỏi lần đầu",ms,44,0.977
+"DNS qua agent, hỏi lần đầu",ms,45,0.909
+"DNS qua agent, hỏi lần đầu",ms,46,0.934
+"DNS qua agent, hỏi lần đầu",ms,47,0.883
+"DNS qua agent, hỏi lần đầu",ms,48,0.899
+"DNS qua agent, hỏi lần đầu",ms,49,0.978
+"DNS qua agent, hỏi lần đầu",ms,50,0.814
+"DNS qua agent, hỏi lần đầu",ms,51,1.080
+"DNS qua agent, hỏi lần đầu",ms,52,0.880
+"DNS qua agent, hỏi lần đầu",ms,53,0.860
+"DNS qua agent, hỏi lần đầu",ms,54,0.910
+"DNS qua agent, hỏi lần đầu",ms,55,0.883
+"DNS qua agent, hỏi lần đầu",ms,56,0.922
+"DNS qua agent, hỏi lần đầu",ms,57,0.884
+"DNS qua agent, hỏi lần đầu",ms,58,1.079
+"DNS qua agent, hỏi lần đầu",ms,59,2.525
+"DNS qua agent, hỏi lần đầu",ms,60,2.086
+"DNS qua agent, hỏi lần đầu",ms,61,2.286
+"DNS qua agent, hỏi lần đầu",ms,62,2.041
+"DNS qua agent, hỏi lần đầu",ms,63,2.672
+"DNS qua agent, hỏi lần đầu",ms,64,2.749
+"DNS qua agent, hỏi lần đầu",ms,65,2.372
+"DNS qua agent, hỏi lần đầu",ms,66,1.603
+"DNS qua agent, hỏi lần đầu",ms,67,1.541
+"DNS qua agent, hỏi lần đầu",ms,68,4.570
+"DNS qua agent, hỏi lần đầu",ms,69,1.473
+"DNS qua agent, hỏi lần đầu",ms,70,1.077
+"DNS qua agent, hỏi lần đầu",ms,71,0.944
+"DNS qua agent, hỏi lần đầu",ms,72,0.911
+"DNS qua agent, hỏi lần đầu",ms,73,0.933
+"DNS qua agent, hỏi lần đầu",ms,74,1.007
+"DNS qua agent, hỏi lần đầu",ms,75,0.937
+"DNS qua agent, hỏi lần đầu",ms,76,0.949
+"DNS qua agent, hỏi lần đầu",ms,77,0.966
+"DNS qua agent, hỏi lần đầu",ms,78,0.956
+"DNS qua agent, hỏi lần đầu",ms,79,1.187
+"DNS qua agent, hỏi lần đầu",ms,80,1.527
+"DNS qua agent, hỏi lần đầu",ms,81,1.090
+"DNS qua agent, hỏi lần đầu",ms,82,1.035
+"DNS qua agent, hỏi lần đầu",ms,83,0.982
+"DNS qua agent, hỏi lần đầu",ms,84,0.951
+"DNS qua agent, hỏi lần đầu",ms,85,0.935
+"DNS qua agent, hỏi lần đầu",ms,86,0.946
+"DNS qua agent, hỏi lần đầu",ms,87,0.927
+"DNS qua agent, hỏi lần đầu",ms,88,0.922
+"DNS qua agent, hỏi lần đầu",ms,89,0.937
+"DNS qua agent, hỏi lần đầu",ms,90,0.964
+"DNS qua agent, hỏi lần đầu",ms,91,0.966
+"DNS qua agent, hỏi lần đầu",ms,92,0.973
+"DNS qua agent, hỏi lần đầu",ms,93,0.956
+"DNS qua agent, hỏi lần đầu",ms,94,1.181
+"DNS qua agent, hỏi lần đầu",ms,95,1.228
+"DNS qua agent, hỏi lần đầu",ms,96,0.997
+"DNS qua agent, hỏi lần đầu",ms,97,0.888
+"DNS qua agent, hỏi lần đầu",ms,98,0.859
+"DNS qua agent, hỏi lần đầu",ms,99,1.112
+"DNS qua agent, hỏi lần đầu",ms,100,0.882
+"DNS qua agent, hỏi lần đầu",ms,101,0.886
+"DNS qua agent, hỏi lần đầu",ms,102,1.049
+"DNS qua agent, hỏi lần đầu",ms,103,0.900
+"DNS qua agent, hỏi lần đầu",ms,104,0.913
+"DNS qua agent, hỏi lần đầu",ms,105,0.878
+"DNS qua agent, hỏi lần đầu",ms,106,0.884
+"DNS qua agent, hỏi lần đầu",ms,107,0.879
+"DNS qua agent, hỏi lần đầu",ms,108,0.909
+"DNS qua agent, hỏi lần đầu",ms,109,0.931
+"DNS qua agent, hỏi lần đầu",ms,110,0.882
+"DNS qua agent, hỏi lần đầu",ms,111,0.896
+"DNS qua agent, hỏi lần đầu",ms,112,0.927
+"DNS qua agent, hỏi lần đầu",ms,113,0.887
+"DNS qua agent, hỏi lần đầu",ms,114,0.878
+"DNS qua agent, hỏi lần đầu",ms,115,0.871
+"DNS qua agent, hỏi lần đầu",ms,116,0.891
+"DNS qua agent, hỏi lần đầu",ms,117,0.905
+"DNS qua agent, hỏi lần đầu",ms,118,0.917
+"DNS qua agent, hỏi lần đầu",ms,119,0.947
+"DNS qua agent, hỏi lần đầu",ms,120,0.884
+"DNS qua agent, hỏi lần đầu",ms,121,0.887
+"DNS qua agent, hỏi lần đầu",ms,122,0.951
+"DNS qua agent, hỏi lần đầu",ms,123,0.866
+"DNS qua agent, hỏi lần đầu",ms,124,0.873
+"DNS qua agent, hỏi lần đầu",ms,125,0.893
+"DNS qua agent, hỏi lần đầu",ms,126,0.863
+"DNS qua agent, hỏi lần đầu",ms,127,0.885
+"DNS qua agent, hỏi lần đầu",ms,128,0.901
+"DNS qua agent, hỏi lần đầu",ms,129,0.873
+"DNS qua agent, hỏi lần đầu",ms,130,0.861
+"DNS qua agent, hỏi lần đầu",ms,131,0.947
+"DNS qua agent, hỏi lần đầu",ms,132,0.891
+"DNS qua agent, hỏi lần đầu",ms,133,0.890
+"DNS qua agent, hỏi lần đầu",ms,134,0.901
+"DNS qua agent, hỏi lần đầu",ms,135,0.897
+"DNS qua agent, hỏi lần đầu",ms,136,0.888
+"DNS qua agent, hỏi lần đầu",ms,137,0.936
+"DNS qua agent, hỏi lần đầu",ms,138,0.917
+"DNS qua agent, hỏi lần đầu",ms,139,0.879
+"DNS qua agent, hỏi lần đầu",ms,140,0.888
+"DNS qua agent, hỏi lần đầu",ms,141,0.894
+"DNS qua agent, hỏi lần đầu",ms,142,0.868
+"DNS qua agent, hỏi lần đầu",ms,143,0.895
+"DNS qua agent, hỏi lần đầu",ms,144,0.910
+"DNS qua agent, hỏi lần đầu",ms,145,1.072
+"DNS qua agent, hỏi lần đầu",ms,146,0.898
+"DNS qua agent, hỏi lần đầu",ms,147,0.881
+"DNS qua agent, hỏi lần đầu",ms,148,0.936
+"DNS qua agent, hỏi lần đầu",ms,149,0.886
+"DNS qua agent, hỏi lần đầu",ms,150,0.910
+"DNS qua agent, hỏi lần đầu",ms,151,0.858
+"DNS qua agent, hỏi lần đầu",ms,152,0.879
+"DNS qua agent, hỏi lần đầu",ms,153,0.872
+"DNS qua agent, hỏi lần đầu",ms,154,1.938
+"DNS qua agent, hỏi lần đầu",ms,155,1.036
+"DNS qua agent, hỏi lần đầu",ms,156,0.931
+"DNS qua agent, hỏi lần đầu",ms,157,0.880
+"DNS qua agent, hỏi lần đầu",ms,158,0.919
+"DNS qua agent, hỏi lần đầu",ms,159,0.926
+"DNS qua agent, hỏi lần đầu",ms,160,0.935
+"DNS qua agent, hỏi lần đầu",ms,161,1.037
+"DNS qua agent, hỏi lần đầu",ms,162,0.954
+"DNS qua agent, hỏi lần đầu",ms,163,0.915
+"DNS qua agent, hỏi lần đầu",ms,164,0.918
+"DNS qua agent, hỏi lần đầu",ms,165,0.906
+"DNS qua agent, hỏi lần đầu",ms,166,0.926
+"DNS qua agent, hỏi lần đầu",ms,167,0.879
+"DNS qua agent, hỏi lần đầu",ms,168,0.854
+"DNS qua agent, hỏi lần đầu",ms,169,1.171
+"DNS qua agent, hỏi lần đầu",ms,170,1.283
+"DNS qua agent, hỏi lần đầu",ms,171,0.936
+"DNS qua agent, hỏi lần đầu",ms,172,0.901
+"DNS qua agent, hỏi lần đầu",ms,173,0.926
+"DNS qua agent, hỏi lần đầu",ms,174,0.914
+"DNS qua agent, hỏi lần đầu",ms,175,0.908
+"DNS qua agent, hỏi lần đầu",ms,176,0.883
+"DNS qua agent, hỏi lần đầu",ms,177,0.963
+"DNS qua agent, hỏi lần đầu",ms,178,1.136
+"DNS qua agent, hỏi lần đầu",ms,179,0.857
+"DNS qua agent, hỏi lần đầu",ms,180,0.884
+"DNS qua agent, hỏi lần đầu",ms,181,0.919
+"DNS qua agent, hỏi lần đầu",ms,182,0.870
+"DNS qua agent, hỏi lần đầu",ms,183,0.898
+"DNS qua agent, hỏi lần đầu",ms,184,0.874
+"DNS qua agent, hỏi lần đầu",ms,185,1.060
+"DNS qua agent, hỏi lần đầu",ms,186,1.400
+"DNS qua agent, hỏi lần đầu",ms,187,0.983
+"DNS qua agent, hỏi lần đầu",ms,188,0.985
+"DNS qua agent, hỏi lần đầu",ms,189,0.987
+"DNS qua agent, hỏi lần đầu",ms,190,0.901
+"DNS qua agent, hỏi lần đầu",ms,191,0.933
+"DNS qua agent, hỏi lần đầu",ms,192,1.039
+"DNS qua agent, hỏi lần đầu",ms,193,0.971
+"DNS qua agent, hỏi lần đầu",ms,194,0.903
+"DNS qua agent, hỏi lần đầu",ms,195,0.886
+"DNS qua agent, hỏi lần đầu",ms,196,0.919
+"DNS qua agent, hỏi lần đầu",ms,197,0.885
+"DNS qua agent, hỏi lần đầu",ms,198,0.991
+"DNS qua agent, hỏi lần đầu",ms,199,0.931
+"DNS qua agent, hỏi lần đầu",ms,200,0.927
+"DNS qua agent, hỏi lại",ms,1,1.108
+"DNS qua agent, hỏi lại",ms,2,0.966
+"DNS qua agent, hỏi lại",ms,3,0.674
+"DNS qua agent, hỏi lại",ms,4,0.528
+"DNS qua agent, hỏi lại",ms,5,0.463
+"DNS qua agent, hỏi lại",ms,6,0.402
+"DNS qua agent, hỏi lại",ms,7,0.401
+"DNS qua agent, hỏi lại",ms,8,0.394
+"DNS qua agent, hỏi lại",ms,9,0.380
+"DNS qua agent, hỏi lại",ms,10,0.396
+"DNS qua agent, hỏi lại",ms,11,0.385
+"DNS qua agent, hỏi lại",ms,12,0.403
+"DNS qua agent, hỏi lại",ms,13,0.404
+"DNS qua agent, hỏi lại",ms,14,0.438
+"DNS qua agent, hỏi lại",ms,15,0.396
+"DNS qua agent, hỏi lại",ms,16,0.430
+"DNS qua agent, hỏi lại",ms,17,0.414
+"DNS qua agent, hỏi lại",ms,18,0.416
+"DNS qua agent, hỏi lại",ms,19,0.458
+"DNS qua agent, hỏi lại",ms,20,0.399
+"DNS qua agent, hỏi lại",ms,21,0.399
+"DNS qua agent, hỏi lại",ms,22,0.406
+"DNS qua agent, hỏi lại",ms,23,0.412
+"DNS qua agent, hỏi lại",ms,24,0.679
+"DNS qua agent, hỏi lại",ms,25,0.407
+"DNS qua agent, hỏi lại",ms,26,0.403
+"DNS qua agent, hỏi lại",ms,27,0.442
+"DNS qua agent, hỏi lại",ms,28,0.402
+"DNS qua agent, hỏi lại",ms,29,0.403
+"DNS qua agent, hỏi lại",ms,30,0.396
+"DNS qua agent, hỏi lại",ms,31,0.411
+"DNS qua agent, hỏi lại",ms,32,0.404
+"DNS qua agent, hỏi lại",ms,33,0.400
+"DNS qua agent, hỏi lại",ms,34,0.392
+"DNS qua agent, hỏi lại",ms,35,0.394
+"DNS qua agent, hỏi lại",ms,36,0.399
+"DNS qua agent, hỏi lại",ms,37,0.386
+"DNS qua agent, hỏi lại",ms,38,0.420
+"DNS qua agent, hỏi lại",ms,39,0.378
+"DNS qua agent, hỏi lại",ms,40,0.374
+"DNS qua agent, hỏi lại",ms,41,0.377
+"DNS qua agent, hỏi lại",ms,42,0.507
+"DNS qua agent, hỏi lại",ms,43,0.481
+"DNS qua agent, hỏi lại",ms,44,0.398
+"DNS qua agent, hỏi lại",ms,45,0.388
+"DNS qua agent, hỏi lại",ms,46,0.387
+"DNS qua agent, hỏi lại",ms,47,0.390
+"DNS qua agent, hỏi lại",ms,48,0.373
+"DNS qua agent, hỏi lại",ms,49,0.394
+"DNS qua agent, hỏi lại",ms,50,0.755
+"DNS qua agent, hỏi lại",ms,51,0.406
+"DNS qua agent, hỏi lại",ms,52,0.360
+"DNS qua agent, hỏi lại",ms,53,0.394
+"DNS qua agent, hỏi lại",ms,54,0.391
+"DNS qua agent, hỏi lại",ms,55,0.405
+"DNS qua agent, hỏi lại",ms,56,0.394
+"DNS qua agent, hỏi lại",ms,57,0.401
+"DNS qua agent, hỏi lại",ms,58,3.646
+"DNS qua agent, hỏi lại",ms,59,0.738
+"DNS qua agent, hỏi lại",ms,60,0.720
+"DNS qua agent, hỏi lại",ms,61,0.729
+"DNS qua agent, hỏi lại",ms,62,0.910
+"DNS qua agent, hỏi lại",ms,63,1.132
+"DNS qua agent, hỏi lại",ms,64,1.050
+"DNS qua agent, hỏi lại",ms,65,1.296
+"DNS qua agent, hỏi lại",ms,66,0.569
+"DNS qua agent, hỏi lại",ms,67,0.986
+"DNS qua agent, hỏi lại",ms,68,1.557
+"DNS qua agent, hỏi lại",ms,69,0.578
+"DNS qua agent, hỏi lại",ms,70,0.446
+"DNS qua agent, hỏi lại",ms,71,0.433
+"DNS qua agent, hỏi lại",ms,72,0.417
+"DNS qua agent, hỏi lại",ms,73,0.424
+"DNS qua agent, hỏi lại",ms,74,0.421
+"DNS qua agent, hỏi lại",ms,75,0.419
+"DNS qua agent, hỏi lại",ms,76,0.424
+"DNS qua agent, hỏi lại",ms,77,0.416
+"DNS qua agent, hỏi lại",ms,78,0.406
+"DNS qua agent, hỏi lại",ms,79,0.591
+"DNS qua agent, hỏi lại",ms,80,0.594
+"DNS qua agent, hỏi lại",ms,81,0.432
+"DNS qua agent, hỏi lại",ms,82,0.425
+"DNS qua agent, hỏi lại",ms,83,0.416
+"DNS qua agent, hỏi lại",ms,84,0.402
+"DNS qua agent, hỏi lại",ms,85,0.414
+"DNS qua agent, hỏi lại",ms,86,0.437
+"DNS qua agent, hỏi lại",ms,87,0.407
+"DNS qua agent, hỏi lại",ms,88,0.410
+"DNS qua agent, hỏi lại",ms,89,0.416
+"DNS qua agent, hỏi lại",ms,90,0.473
+"DNS qua agent, hỏi lại",ms,91,0.404
+"DNS qua agent, hỏi lại",ms,92,0.420
+"DNS qua agent, hỏi lại",ms,93,0.401
+"DNS qua agent, hỏi lại",ms,94,0.450
+"DNS qua agent, hỏi lại",ms,95,0.424
+"DNS qua agent, hỏi lại",ms,96,0.409
+"DNS qua agent, hỏi lại",ms,97,0.410
+"DNS qua agent, hỏi lại",ms,98,0.383
+"DNS qua agent, hỏi lại",ms,99,0.386
+"DNS qua agent, hỏi lại",ms,100,0.411
+"DNS qua agent, hỏi lại",ms,101,0.379
+"DNS qua agent, hỏi lại",ms,102,0.387
+"DNS qua agent, hỏi lại",ms,103,0.394
+"DNS qua agent, hỏi lại",ms,104,0.399
+"DNS qua agent, hỏi lại",ms,105,0.409
+"DNS qua agent, hỏi lại",ms,106,0.368
+"DNS qua agent, hỏi lại",ms,107,0.443
+"DNS qua agent, hỏi lại",ms,108,0.387
+"DNS qua agent, hỏi lại",ms,109,0.402
+"DNS qua agent, hỏi lại",ms,110,0.409
+"DNS qua agent, hỏi lại",ms,111,0.379
+"DNS qua agent, hỏi lại",ms,112,0.384
+"DNS qua agent, hỏi lại",ms,113,0.389
+"DNS qua agent, hỏi lại",ms,114,0.394
+"DNS qua agent, hỏi lại",ms,115,0.418
+"DNS qua agent, hỏi lại",ms,116,0.386
+"DNS qua agent, hỏi lại",ms,117,0.410
+"DNS qua agent, hỏi lại",ms,118,0.395
+"DNS qua agent, hỏi lại",ms,119,0.416
+"DNS qua agent, hỏi lại",ms,120,0.399
+"DNS qua agent, hỏi lại",ms,121,0.379
+"DNS qua agent, hỏi lại",ms,122,0.384
+"DNS qua agent, hỏi lại",ms,123,0.391
+"DNS qua agent, hỏi lại",ms,124,0.390
+"DNS qua agent, hỏi lại",ms,125,0.394
+"DNS qua agent, hỏi lại",ms,126,0.380
+"DNS qua agent, hỏi lại",ms,127,0.386
+"DNS qua agent, hỏi lại",ms,128,0.393
+"DNS qua agent, hỏi lại",ms,129,0.412
+"DNS qua agent, hỏi lại",ms,130,0.397
+"DNS qua agent, hỏi lại",ms,131,0.385
+"DNS qua agent, hỏi lại",ms,132,0.399
+"DNS qua agent, hỏi lại",ms,133,0.397
+"DNS qua agent, hỏi lại",ms,134,0.405
+"DNS qua agent, hỏi lại",ms,135,0.389
+"DNS qua agent, hỏi lại",ms,136,0.512
+"DNS qua agent, hỏi lại",ms,137,0.396
+"DNS qua agent, hỏi lại",ms,138,0.392
+"DNS qua agent, hỏi lại",ms,139,0.382
+"DNS qua agent, hỏi lại",ms,140,0.384
+"DNS qua agent, hỏi lại",ms,141,0.390
+"DNS qua agent, hỏi lại",ms,142,0.398
+"DNS qua agent, hỏi lại",ms,143,0.404
+"DNS qua agent, hỏi lại",ms,144,0.382
+"DNS qua agent, hỏi lại",ms,145,0.418
+"DNS qua agent, hỏi lại",ms,146,0.397
+"DNS qua agent, hỏi lại",ms,147,0.392
+"DNS qua agent, hỏi lại",ms,148,0.365
+"DNS qua agent, hỏi lại",ms,149,0.386
+"DNS qua agent, hỏi lại",ms,150,0.397
+"DNS qua agent, hỏi lại",ms,151,0.372
+"DNS qua agent, hỏi lại",ms,152,0.378
+"DNS qua agent, hỏi lại",ms,153,0.384
+"DNS qua agent, hỏi lại",ms,154,0.741
+"DNS qua agent, hỏi lại",ms,155,0.394
+"DNS qua agent, hỏi lại",ms,156,0.400
+"DNS qua agent, hỏi lại",ms,157,0.379
+"DNS qua agent, hỏi lại",ms,158,0.380
+"DNS qua agent, hỏi lại",ms,159,0.394
+"DNS qua agent, hỏi lại",ms,160,0.457
+"DNS qua agent, hỏi lại",ms,161,0.417
+"DNS qua agent, hỏi lại",ms,162,0.379
+"DNS qua agent, hỏi lại",ms,163,0.416
+"DNS qua agent, hỏi lại",ms,164,0.461
+"DNS qua agent, hỏi lại",ms,165,0.478
+"DNS qua agent, hỏi lại",ms,166,0.393
+"DNS qua agent, hỏi lại",ms,167,0.381
+"DNS qua agent, hỏi lại",ms,168,0.391
+"DNS qua agent, hỏi lại",ms,169,1.099
+"DNS qua agent, hỏi lại",ms,170,0.425
+"DNS qua agent, hỏi lại",ms,171,0.409
+"DNS qua agent, hỏi lại",ms,172,0.380
+"DNS qua agent, hỏi lại",ms,173,0.391
+"DNS qua agent, hỏi lại",ms,174,0.379
+"DNS qua agent, hỏi lại",ms,175,0.383
+"DNS qua agent, hỏi lại",ms,176,0.377
+"DNS qua agent, hỏi lại",ms,177,0.388
+"DNS qua agent, hỏi lại",ms,178,0.399
+"DNS qua agent, hỏi lại",ms,179,0.370
+"DNS qua agent, hỏi lại",ms,180,0.381
+"DNS qua agent, hỏi lại",ms,181,0.387
+"DNS qua agent, hỏi lại",ms,182,0.382
+"DNS qua agent, hỏi lại",ms,183,0.379
+"DNS qua agent, hỏi lại",ms,184,0.389
+"DNS qua agent, hỏi lại",ms,185,0.766
+"DNS qua agent, hỏi lại",ms,186,0.453
+"DNS qua agent, hỏi lại",ms,187,0.419
+"DNS qua agent, hỏi lại",ms,188,0.409
+"DNS qua agent, hỏi lại",ms,189,0.405
+"DNS qua agent, hỏi lại",ms,190,0.407
+"DNS qua agent, hỏi lại",ms,191,0.426
+"DNS qua agent, hỏi lại",ms,192,0.536
+"DNS qua agent, hỏi lại",ms,193,0.398
+"DNS qua agent, hỏi lại",ms,194,0.401
+"DNS qua agent, hỏi lại",ms,195,0.383
+"DNS qua agent, hỏi lại",ms,196,0.419
+"DNS qua agent, hỏi lại",ms,197,0.492
+"DNS qua agent, hỏi lại",ms,198,0.412
+"DNS qua agent, hỏi lại",ms,199,0.406
+"DNS qua agent, hỏi lại",ms,200,0.463
+"DNS qua agent, miền bị chặn",ms,1,0.469
+"DNS qua agent, miền bị chặn",ms,2,0.463
+"DNS qua agent, miền bị chặn",ms,3,0.417
+"DNS qua agent, miền bị chặn",ms,4,0.402
+"DNS qua agent, miền bị chặn",ms,5,0.391
+"DNS qua agent, miền bị chặn",ms,6,0.399
+"DNS qua agent, miền bị chặn",ms,7,0.405
+"DNS qua agent, miền bị chặn",ms,8,0.397
+"DNS qua agent, miền bị chặn",ms,9,0.394
+"DNS qua agent, miền bị chặn",ms,10,0.390
+"DNS qua agent, miền bị chặn",ms,11,0.381
+"DNS qua agent, miền bị chặn",ms,12,0.391
+"DNS qua agent, miền bị chặn",ms,13,0.375
+"DNS qua agent, miền bị chặn",ms,14,0.370
+"DNS qua agent, miền bị chặn",ms,15,0.379
+"DNS qua agent, miền bị chặn",ms,16,0.446
+"DNS qua agent, miền bị chặn",ms,17,0.391
+"DNS qua agent, miền bị chặn",ms,18,0.416
+"DNS qua agent, miền bị chặn",ms,19,0.380
+"DNS qua agent, miền bị chặn",ms,20,0.383
+"DNS qua agent, miền bị chặn",ms,21,0.377
+"DNS qua agent, miền bị chặn",ms,22,0.383
+"DNS qua agent, miền bị chặn",ms,23,0.377
+"DNS qua agent, miền bị chặn",ms,24,0.386
+"DNS qua agent, miền bị chặn",ms,25,0.397
+"DNS qua agent, miền bị chặn",ms,26,0.399
+"DNS qua agent, miền bị chặn",ms,27,0.389
+"DNS qua agent, miền bị chặn",ms,28,0.387
+"DNS qua agent, miền bị chặn",ms,29,0.376
+"DNS qua agent, miền bị chặn",ms,30,0.387
+"DNS qua agent, miền bị chặn",ms,31,0.377
+"DNS qua agent, miền bị chặn",ms,32,0.381
+"DNS qua agent, miền bị chặn",ms,33,0.387
+"DNS qua agent, miền bị chặn",ms,34,0.435
+"DNS qua agent, miền bị chặn",ms,35,0.395
+"DNS qua agent, miền bị chặn",ms,36,0.442
+"DNS qua agent, miền bị chặn",ms,37,0.389
+"DNS qua agent, miền bị chặn",ms,38,0.397
+"DNS qua agent, miền bị chặn",ms,39,0.378
+"DNS qua agent, miền bị chặn",ms,40,0.392
+"DNS qua agent, miền bị chặn",ms,41,0.386
+"DNS qua agent, miền bị chặn",ms,42,0.394
+"DNS qua agent, miền bị chặn",ms,43,0.395
+"DNS qua agent, miền bị chặn",ms,44,0.378
+"DNS qua agent, miền bị chặn",ms,45,0.474
+"DNS qua agent, miền bị chặn",ms,46,0.381
+"DNS qua agent, miền bị chặn",ms,47,0.390
+"DNS qua agent, miền bị chặn",ms,48,0.392
+"DNS qua agent, miền bị chặn",ms,49,0.378
+"DNS qua agent, miền bị chặn",ms,50,0.395
+Đổi chính sách → máy trẻ áp dụng,ms,1,140.080
+Đổi chính sách → máy trẻ áp dụng,ms,2,657.942
+Đổi chính sách → máy trẻ áp dụng,ms,3,322.853
+Đổi chính sách → máy trẻ áp dụng,ms,4,357.228
+Đổi chính sách → máy trẻ áp dụng,ms,5,999.144
+Đổi chính sách → máy trẻ áp dụng,ms,6,87.141
+Đổi chính sách → máy trẻ áp dụng,ms,7,308.256
+Đổi chính sách → máy trẻ áp dụng,ms,8,374.319
+Đổi chính sách → máy trẻ áp dụng,ms,9,495.554
+Đổi chính sách → máy trẻ áp dụng,ms,10,695.231
+Đổi chính sách → máy trẻ áp dụng,ms,11,589.389
+Đổi chính sách → máy trẻ áp dụng,ms,12,100.589
+Đổi chính sách → máy trẻ áp dụng,ms,13,201.031
+Đổi chính sách → máy trẻ áp dụng,ms,14,385.572
+Đổi chính sách → máy trẻ áp dụng,ms,15,996.355
+Đổi chính sách → máy trẻ áp dụng,ms,16,837.889
+Đổi chính sách → máy trẻ áp dụng,ms,17,420.762
+Đổi chính sách → máy trẻ áp dụng,ms,18,933.253
+Đổi chính sách → máy trẻ áp dụng,ms,19,129.454
+Đổi chính sách → máy trẻ áp dụng,ms,20,458.139
+Đổi chính sách → máy trẻ áp dụng,ms,21,394.021
+Đổi chính sách → máy trẻ áp dụng,ms,22,87.556
+Đổi chính sách → máy trẻ áp dụng,ms,23,279.587
+Đổi chính sách → máy trẻ áp dụng,ms,24,847.474
+Đổi chính sách → máy trẻ áp dụng,ms,25,482.591
+Đổi chính sách → máy trẻ áp dụng,ms,26,875.086
+Đổi chính sách → máy trẻ áp dụng,ms,27,109.663
+Đổi chính sách → máy trẻ áp dụng,ms,28,679.725
+Đổi chính sách → máy trẻ áp dụng,ms,29,913.672
+Đổi chính sách → máy trẻ áp dụng,ms,30,837.663
+Lệnh khẩn → máy trẻ áp dụng,ms,1,279.289
+Lệnh khẩn → máy trẻ áp dụng,ms,2,397.337
+Lệnh khẩn → máy trẻ áp dụng,ms,3,657.899
+Lệnh khẩn → máy trẻ áp dụng,ms,4,241.581
+Lệnh khẩn → máy trẻ áp dụng,ms,5,80.120
+Lệnh khẩn → máy trẻ áp dụng,ms,6,778.371
+Lệnh khẩn → máy trẻ áp dụng,ms,7,534.364
+Lệnh khẩn → máy trẻ áp dụng,ms,8,725.049
+Lệnh khẩn → máy trẻ áp dụng,ms,9,709.688
+Lệnh khẩn → máy trẻ áp dụng,ms,10,725.214
+Lệnh khẩn → máy trẻ áp dụng,ms,11,442.718
+Lệnh khẩn → máy trẻ áp dụng,ms,12,817.934
+Lệnh khẩn → máy trẻ áp dụng,ms,13,749.250
+Lệnh khẩn → máy trẻ áp dụng,ms,14,901.784
+Lệnh khẩn → máy trẻ áp dụng,ms,15,654.399
+Lệnh khẩn → máy trẻ áp dụng,ms,16,924.823
+Lệnh khẩn → máy trẻ áp dụng,ms,17,593.496
+Lệnh khẩn → máy trẻ áp dụng,ms,18,622.304
+Lệnh khẩn → máy trẻ áp dụng,ms,19,546.829
+Lệnh khẩn → máy trẻ áp dụng,ms,20,450.597
+Lệnh khẩn → máy trẻ áp dụng,ms,21,886.394
+Lệnh khẩn → máy trẻ áp dụng,ms,22,541.767
+Lệnh khẩn → máy trẻ áp dụng,ms,23,633.023
+Lệnh khẩn → máy trẻ áp dụng,ms,24,416.421
+Lệnh khẩn → máy trẻ áp dụng,ms,25,258.308
+Lệnh khẩn → máy trẻ áp dụng,ms,26,615.737
+Lệnh khẩn → máy trẻ áp dụng,ms,27,832.020
+Lệnh khẩn → máy trẻ áp dụng,ms,28,363.964
+Lệnh khẩn → máy trẻ áp dụng,ms,29,785.132
+Lệnh khẩn → máy trẻ áp dụng,ms,30,974.906
