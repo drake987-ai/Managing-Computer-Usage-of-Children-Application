@@ -12,6 +12,7 @@ param(
     [string]$ServerPython = "",
     [string]$AgentPython = "",
     [string]$DemoPassword = "",
+    [string]$DnsUpstream = "",
     [switch]$NoBrowser,
     [switch]$DryRun
 )
@@ -40,6 +41,7 @@ function Resolve-Python([string]$Explicit, [string[]]$Candidates, [string]$Label
 
 function Get-UpstreamDns {
     # DNS IPv4 cua card mang dang ra Internet; bo loc chuyen cac ten mien duoc phep toi day.
+    if ($DnsUpstream) { return $DnsUpstream }
     if ($env:OGK_DNS_UPSTREAM) { return $env:OGK_DNS_UPSTREAM }
     $routes = Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue | Sort-Object RouteMetric
     $servers = foreach ($r in $routes) {
@@ -175,7 +177,7 @@ try {
     Write-Host "[6/6] Khoi chay Agent Service va Tray UI..." -ForegroundColor Yellow
     $UpstreamDns = Get-UpstreamDns
     if (-not $UpstreamDns) {
-        Write-Warning "Khong tim thay DNS cua may: bo loc web se TAT. Dat `$env:OGK_DNS_UPSTREAM = '<IP DNS cua router>' roi chay lai."
+        Write-Warning "Khong tim thay DNS cua may: bo loc web se TAT. Chay lai voi -DnsUpstream <IP DNS cua router>."
     }
     $AgentCmd = "Set-Location '$RepoRoot'; `$Host.UI.RawUI.WindowTitle = 'OGK-Agent Service (Demo)'; `$env:OGK_AGENT_DATA_DIR = '$AgentDataDir'; `$env:OGK_DNS_PORT = '15353'; `$env:OGK_DNS_UPSTREAM = '$UpstreamDns'; `$env:PYTHONPATH = '$AgentSrc'; & '$AgentPy' -m service run"
     Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $AgentCmd

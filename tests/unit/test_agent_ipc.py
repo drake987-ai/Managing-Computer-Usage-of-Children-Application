@@ -382,6 +382,7 @@ def test_http_client_snapshot_requests_and_uninstall(ipc: Setup, tmp_path: Path)
         ipc.link.push(AppBlockNotice("game.exe", "Ứng dụng bị chặn", "Bố Minh", "app_rule"))
         snap = client.get_snapshot()
         assert snap.latest_block is not None and snap.latest_block.rule_owner == "Bố Minh"
+        assert snap.latest_block.policy_id == snap.policy_version > 0  # not "#0"
         client.dismiss_block_notice()
         assert client.get_snapshot().latest_block is None
         item = client.submit_more_time("homework")

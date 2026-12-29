@@ -32,6 +32,7 @@ DEV_PORT = 15353
 PROD_PORT = 53
 BLOCKED_V4 = "0.0.0.0"  # noqa: S104 — an answer, not a bind address (D-006)
 BLOCKED_V6 = "::"
+LISTEN_V4, LISTEN_V6 = "127.0.0.1", "::1"  # the adapters get both (winapi.netdns.LOCAL_DNS)
 BLOCK_TTL = 30
 SAFESEARCH_TTL = 300  # seconds: an unblock by the parent shows up quickly
 QUERY_EVENT_WINDOW = 300.0  # one domain_query per domain per 5 minutes (data minimization)
@@ -252,7 +253,9 @@ class FilteringResolver(BaseResolver):
 
 
 class DnsProxy:
-    """UDP + TCP listeners sharing one resolver. ``start`` / ``stop`` / ``update_rules``."""
+    """UDP + TCP listeners sharing one resolver. ``start`` / ``stop`` / ``update_rules``.
+
+    On 127.0.0.1 with a fixed port it also answers on ::1 (best effort: IPv6 may be off)."""
 
     def __init__(
         self,
@@ -279,14 +282,18 @@ class DnsProxy:
     def start(self) -> None:
         if self._servers:
             return
+        self._listen(self.config.listen_host)
+        if self.config.listen_host == LISTEN_V4 and self.config.port:
+            try:
+                self._listen(LISTEN_V6)
+            except OSError as exc:  # no IPv6 on this computer: 127.0.0.1 is enough
+                log.warning("bộ lọc DNS không nghe được ở ::1: %s", type(exc).__name__)
+
+    def _listen(self, host: str) -> None:
         logger = _quiet_logger()
         for tcp in (False, True):
             server = DNSServer(
-                self.resolver,
-                address=self.config.listen_host,
-                port=self.config.port,
-                tcp=tcp,
-                logger=logger,
+                self.resolver, address=host, port=self.config.port, tcp=tcp, logger=logger
             )
             server.start_thread()
             self._servers.append(server)
@@ -294,7 +301,7 @@ class DnsProxy:
     @property
     def ports(self) -> tuple[int, int]:
         """(udp, tcp) ports actually bound — differ only when configured with port 0 (tests)."""
-        udp, tcp = (s.server.server_address[1] for s in self._servers)
+        udp, tcp = (s.server.server_address[1] for s in self._servers[:2])
         return udp, tcp
 
     def stop(self) -> None:
