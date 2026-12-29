@@ -31,9 +31,9 @@ Trong mỗi kịch bản, chờ 1 phút cho ổn định rồi mới gây sự c
 python -m tools.resilience mang --server <IP server>:8443
 ```
 
-1. Trong cửa sổ quản trị: `Disable-NetAdapter -Name "Ethernet" -Confirm:$false`
+1. Trong cửa sổ quản trị: `Get-NetAdapter | Disable-NetAdapter -Confirm:$false` (tắt mọi card của máy ảo)
 2. Chờ 5 phút. Mở vài ứng dụng để tạo sự kiện.
-3. `Enable-NetAdapter -Name "Ethernet"`
+3. `Get-NetAdapter | Enable-NetAdapter`
 4. Chờ script có dòng kết nối lại, thêm tối đa 6 phút để đồng bộ, rồi bấm Ctrl+C.
 5. Trên dashboard, kiểm tra các ứng dụng vừa mở có trong báo cáo và không bị lặp.
 

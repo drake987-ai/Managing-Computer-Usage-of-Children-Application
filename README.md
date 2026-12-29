@@ -87,4 +87,4 @@ Sau khi ghép đôi, trong PowerShell **Run as Administrator** ở thư mục g�
 - Chạy thử không cần service (dev/demo): `python -m service run` (dev: `$env:OGK_DNS_PORT = "15353"`, `$env:OGK_DNS_UPSTREAM = "<DNS router>"`).
 - **Gỡ** (F4-5): `.\agent\scripts\uninstall_service.ps1 -Python …` — hỏi mật khẩu phụ huynh (server kiểm; mất mạng → mật khẩu mở khóa tại máy), sai 5 lần → khóa 15 phút; đúng → dừng service, trả DNS như cũ, xóa service + dữ liệu. Mỗi lần gỡ/thử sai đều ghi nhật ký phụ huynh và trẻ xem được.
 
-*(Hướng dẫn cài tray + bấm giờ 15 phút sẽ bổ sung ở P5.)*
+Cài trên máy ảo từ đầu, thứ tự kiểm thử và cách xử lý lỗi: `docs/CAI_DAT_VM.md`. Icon khay được cài cùng service và tự chạy khi đăng nhập.
