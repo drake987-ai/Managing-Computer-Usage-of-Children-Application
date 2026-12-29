@@ -6,7 +6,7 @@ Tài liệu này cho biết mỗi yêu cầu của đề được kiểm chứng
 
 | Loại test | Đề yêu cầu | Hiện có |
 |---|---|---|
-| Unit (`tests/unit/`) | ≥ 15 | 378 hàm test |
+| Unit (`tests/unit/`) | ≥ 15 | 380 hàm test |
 | Tích hợp (`tests/integration/`) | ≥ 5 kịch bản | 181 hàm test |
 
 Chạy toàn bộ: `python -m pytest -q -m "not admin"`. Pytest báo số ca lớn hơn số hàm vì một hàm có thể chạy với nhiều bộ dữ liệu.

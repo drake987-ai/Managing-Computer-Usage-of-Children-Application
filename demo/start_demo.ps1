@@ -38,6 +38,16 @@ function Resolve-Python([string]$Explicit, [string[]]$Candidates, [string]$Label
     throw "Khong tim thay $Label. Hay truyen -ServerPython / -AgentPython hoac cai venv theo README."
 }
 
+function Get-UpstreamDns {
+    # DNS IPv4 cua card mang dang ra Internet; bo loc chuyen cac ten mien duoc phep toi day.
+    if ($env:OGK_DNS_UPSTREAM) { return $env:OGK_DNS_UPSTREAM }
+    $routes = Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue | Sort-Object RouteMetric
+    $servers = foreach ($r in $routes) {
+        (Get-DnsClientServerAddress -InterfaceIndex $r.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).ServerAddresses
+    }
+    return (@($servers | Where-Object { $_ -and $_ -notlike "127.*" } | Select-Object -Unique) -join ",")
+}
+
 $ServerPy = Resolve-Python $ServerPython @(
     $env:OGK_SERVER_PYTHON,
     "C:\venvs\ogk-server\Scripts\python.exe",
@@ -105,13 +115,10 @@ try {
 
     # 3. Migration DB + Seed du lieu demo & lay ma ghep doi 8 ky tu
     Write-Host "[3/6] Cap nhat CSDL (alembic) va seed du lieu demo..." -ForegroundColor Yellow
-    Push-Location $ServerDir
-    try {
-        & $ServerPy -m alembic upgrade head
-        if ($LASTEXITCODE -ne 0) { throw "alembic upgrade head that bai" }
-    } finally {
-        Pop-Location
-    }
+    # Chay o thu muc goc: .env va sqlite:///./ogk_server.db deu tinh theo thu muc hien tai,
+    # va seed.py + run_server.py cung chay o day.
+    & $ServerPy -m alembic -c "server\alembic.ini" upgrade head
+    if ($LASTEXITCODE -ne 0) { throw "alembic upgrade head that bai" }
 
     $SeedOut = & $ServerPy (Join-Path $RepoRoot "server\scripts\seed.py") --password $DemoPassword 2>&1
     if ($LASTEXITCODE -ne 0) {
@@ -130,7 +137,7 @@ try {
 
     # 4. Khoi chay HTTPS Server o cua so rieng
     Write-Host "[4/6] Khoi chay OGK-Server ($ServerUrl)..." -ForegroundColor Yellow
-    $ServerCmd = "Set-Location '$RepoRoot'; `$Host.UI.RawUI.WindowTitle = 'OGK-Server (HTTPS :8443)'; & '$ServerPy' 'server\scripts\run_server.py'"
+    $ServerCmd = "Set-Location '$RepoRoot'; `$Host.UI.RawUI.WindowTitle = 'OGK-Server (HTTPS :8443)'; `$env:OGK_HOST = '127.0.0.1'; `$env:OGK_PORT = '8443'; & '$ServerPy' 'server\scripts\run_server.py'"
     Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $ServerCmd
 
     # Doi server san sang (/healthz) - xu ly loi trong Python de PowerShell 5.1 khong dung som
@@ -166,7 +173,11 @@ try {
 
     # 6. Khoi chay Agent Service (dev/demo, DNS port 15353) + Tray UI
     Write-Host "[6/6] Khoi chay Agent Service va Tray UI..." -ForegroundColor Yellow
-    $AgentCmd = "Set-Location '$RepoRoot'; `$Host.UI.RawUI.WindowTitle = 'OGK-Agent Service (Demo)'; `$env:OGK_AGENT_DATA_DIR = '$AgentDataDir'; `$env:OGK_DNS_PORT = '15353'; `$env:PYTHONPATH = '$AgentSrc'; & '$AgentPy' -m service run"
+    $UpstreamDns = Get-UpstreamDns
+    if (-not $UpstreamDns) {
+        Write-Warning "Khong tim thay DNS cua may: bo loc web se TAT. Dat `$env:OGK_DNS_UPSTREAM = '<IP DNS cua router>' roi chay lai."
+    }
+    $AgentCmd = "Set-Location '$RepoRoot'; `$Host.UI.RawUI.WindowTitle = 'OGK-Agent Service (Demo)'; `$env:OGK_AGENT_DATA_DIR = '$AgentDataDir'; `$env:OGK_DNS_PORT = '15353'; `$env:OGK_DNS_UPSTREAM = '$UpstreamDns'; `$env:PYTHONPATH = '$AgentSrc'; & '$AgentPy' -m service run"
     Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $AgentCmd
 
     Start-Sleep -Seconds 2
@@ -186,6 +197,11 @@ try {
     Write-Host "  Mat khau demo       : $DemoPassword"
     Write-Host "  (Neu tai khoan da ton tai tu lan chay truoc, dung mat khau cu cua ban)"
     Write-Host "  Ma ghep doi vua dung: $EnrollCode"
+    if ($UpstreamDns) {
+        Write-Host "  Thu bo loc web (phai ra 0.0.0.0):"
+        Write-Host "    $AgentPy -m dnslib.client --server 127.0.0.1:15353 www.tiktok.com"
+        Write-Host "  (Demo khong doi DNS cua Windows, nen trinh duyet tren may nay KHONG bi loc)"
+    }
     Write-Host ""
     Write-Host "  Cach dung an toan   : Dong 3 cua so PowerShell (Server / Agent / Tray)"
     Write-Host "                        hoac bam Ctrl+C tai tung cua so."

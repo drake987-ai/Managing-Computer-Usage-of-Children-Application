@@ -13,10 +13,14 @@ Script sẽ tự động thực hiện trọn bộ 6 bước:
 2. Chạy migration (`alembic upgrade head`) và seed dữ liệu mẫu (`me.lan@demo.example`, 2 bé Bin & Na).
 3. Mở cửa sổ **OGK-Server** (`https://127.0.0.1:8443`) và chờ `/healthz` sẵn sàng.
 4. Tự động ghép đôi Agent vào thư mục riêng `demo\.runtime\agent_data` (không đụng `C:\ProgramData`, không đổi DNS card mạng Windows).
-5. Mở cửa sổ **OGK-Agent Service** (cổng DNS thử nghiệm `15353`) và **OGK-Tray UI** (giao diện máy trẻ có mascot **4chi**).
+5. Mở cửa sổ **OGK-Agent Service** (bộ lọc web ở cổng thử nghiệm `15353`, tự lấy DNS của máy làm DNS gốc) và **OGK-Tray UI** (giao diện máy trẻ có mascot **4chi**).
 6. Mở trình duyệt tới `https://127.0.0.1:8443/login` và in sẵn email + mật khẩu phiên demo.
 
 > **Lưu ý khi trình duyệt hiện cảnh báo chứng chỉ tự ký (self-signed):** Đây là chứng chỉ CA lab (F5-3, không tốn phí mua domain thật). Chọn **Advanced → Proceed to 127.0.0.1** để vào Dashboard.
+
+> **Thử bộ lọc web:** chạy `C:\venvs\ogk-agent\Scripts\python.exe -m dnslib.client --server 127.0.0.1:15353 www.tiktok.com`, kết quả phải có `A 0.0.0.0` và khay hiện lý do chặn. Bản demo không đổi DNS của Windows nên trình duyệt trên máy này không bị lọc; muốn lọc cả trình duyệt thì cài bản đầy đủ trên máy ảo theo `docs/CAI_DAT_VM.md`.
+
+> **Agent demo khóa màn hình thật** khi hết hạn mức hoặc ngoài khung giờ của trẻ (mặc định 7:00–20:30, cuối tuần 8:00–21:00). Nên chạy trên máy ảo, hoặc chỉ chạy trong khung giờ đó.
 
 > **Cách dừng sau khi demo:** Nhấn `Ctrl + C` hoặc đóng 3 cửa sổ PowerShell (`OGK-Server`, `OGK-Agent Service`, `OGK-Tray UI`).
 

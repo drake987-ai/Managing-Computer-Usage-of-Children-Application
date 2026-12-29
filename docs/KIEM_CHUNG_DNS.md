@@ -13,10 +13,11 @@ Không gõ thử tên miền có nội dung người lớn thật.
 | Máy phát triển | `15353` | Không cần quyền admin, không đổi DNS của card mạng |
 | VM của trẻ (bản cài thật) | `53` | Card mạng trỏ DNS về `127.0.0.1` (P3-T6, người chạy với quyền admin) |
 
-Trên VM, `nslookup <tên> 127.0.0.1` dùng cổng 53. Trên máy phát triển, thêm `-port=15353`:
+Trên VM, `nslookup <tên> 127.0.0.1` dùng cổng 53. Trên máy phát triển, dùng công cụ của
+thư viện `dnslib`, vì `nslookup` trên Windows bỏ qua tùy chọn `-port` và luôn hỏi cổng 53:
 
 ```powershell
-nslookup -port=15353 www.tiktok.com 127.0.0.1
+C:\venvs\ogk-agent\Scripts\python.exe -m dnslib.client --server 127.0.0.1:15353 www.tiktok.com
 ```
 
 Chính sách dùng để thử: mặc định cho trẻ 6–11 tuổi (`server/app/data/default_policy_6_11.json`):
