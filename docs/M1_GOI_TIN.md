@@ -70,11 +70,13 @@ Dấu chấm ở cuối tên miền ngăn `nslookup` thử thêm hậu tố mạ
 
 | Ảnh | Bộ lọc hiển thị | Cần thấy |
 |---|---|---|
-| 1. Truy vấn bị chặn | `udp.port==53 && dns.qry.name contains "tiktok"` | Truy vấn từ 127.0.0.1 đến 127.0.0.1 cổng 53 |
+| 1. Truy vấn bị chặn | `udp.port==53 && dns.qry.name contains "tiktok"` | Truy vấn từ 127.0.0.1 đến 127.0.0.1 cổng 53; truy vấn của trình duyệt có thể đi từ ::1 đến ::1 |
 | 2. Phản hồi bị chặn | Như trên, mở phần *Answers* | `www.tiktok.com: type A, addr 0.0.0.0`, TTL 30, mã trả lời *No error* |
-| 3. Không lọt ra ngoài | Như trên, thêm `&& !(ip.addr==127.0.0.1)` | Danh sách trống |
+| 3. Không lọt ra ngoài | Như trên, thêm `&& !(ip.addr==127.0.0.1) && !(ipv6.addr==::1)` | Danh sách trống |
 | 4. Trang được phép | `udp.port==53 && dns.qry.name contains "wikipedia"` | Bốn gói: đến agent, agent đến DNS gốc, và hai phản hồi. Cặp ở card mạng nằm giữa cặp loopback |
 | 5. SafeSearch | `udp.port==53 && dns.qry.name contains "google"` | Phản hồi cho `www.google.com` có CNAME `forcesafesearch.google.com` |
+
+Bộ lọc nghe ở cả `127.0.0.1` và `::1`, nên ảnh 3 phải loại cả hai địa chỉ nội bộ.
 
 Nếu ảnh 3 không trống, trước hết kiểm tra trình duyệt có đang dùng DNS khác không, rồi báo lại nhóm: đó là một phát hiện cho M3. Nếu ảnh 4 chỉ có hai gói loopback, agent đang trả lời từ bộ nhớ đệm; chờ hơn 60 giây rồi hỏi lại.
 

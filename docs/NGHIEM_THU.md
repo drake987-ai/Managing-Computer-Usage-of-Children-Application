@@ -37,7 +37,7 @@ Chạy các lệnh dưới đây bằng tài khoản Windows của trẻ, không
 python -m tools.acceptance dns
 ```
 
-Script hỏi thẳng bộ lọc ở `127.0.0.1` cổng 53. Nếu có miền giáo dục "không phân giải được", hãy kiểm tra mạng của máy ảo rồi chạy lại: đó không phải là chặn nhầm. Phần kiểm tra bằng `nslookup` và trình duyệt nằm trong `docs/KIEM_CHUNG_DNS.md`.
+Script hỏi thẳng bộ lọc ở `127.0.0.1` cổng 53. Nếu có miền giáo dục "không phân giải được", hãy kiểm tra mạng của máy ảo rồi chạy lại: đó không phải là chặn nhầm. Tên mô phỏng (`.example`) không có trên Internet, nên script ghi riêng và không tính là lỗi. Phần kiểm tra bằng `nslookup` và trình duyệt nằm trong `docs/KIEM_CHUNG_DNS.md`.
 
 ## 4. Thời gian và khóa máy (F1)
 
